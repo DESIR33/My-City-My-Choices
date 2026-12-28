@@ -63,3 +63,11 @@ player's loading placeholder. The corner by day was taken just before the final
 colour balance, which made shade slightly less blue.
 
 ![Classic look beside the new look](new-look-step-2.webp)
+
+## New look, step 3 (2026-12-28)
+
+Rows 1 and 2 show the classic look on the left and the new look on the right,
+from the home and in front of the middle building. Row 3 is the new look at
+sunset and at night. Software renders with the player's loading placeholder.
+
+![New Maple Street buildings](new-look-step-3.webp)

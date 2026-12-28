@@ -244,6 +244,13 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
     }
     scene.environment=atmosphere.indoors?environment.texture:reflection.texture;
   }
+  // Shadows are redrawn once per frame, not once per render pass. The new look's
+  // three layers alternate frames, at most a sixtieth of a second behind.
+  let shadowFrame=0, shadowLook=null;
+  function shadowsDue() {
+    const on=!!layeredSun?.visible,changed=on!==shadowLook;shadowLook=on;shadowFrame++;
+    return !on||changed||shadowFrame%2===0;
+  }
   function updateLighting(position,{reduced=false,indoors=false}={}) {
     if(!capturing)atmosphere.setIndoors(indoors);
     syncNewLook();
@@ -377,8 +384,9 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
     scene.updateMatrixWorld(true);
     for (const root of groups) root.traverse(mesh => {
       if (!mesh.isMesh || mesh.isInstancedMesh || Array.isArray(mesh.material)) return;
-      const key = mesh.material.uuid + ':' + mesh.castShadow;
-      if (!batches.has(key)) batches.set(key, { material: mesh.material, castShadow: mesh.castShadow, geometry: [] });
+      // Buildings with a new-look replacement batch apart so they can be hidden.
+      const key = mesh.material.uuid + ':' + mesh.castShadow + ':' + !!root.userData.classicSkin;
+      if (!batches.has(key)) batches.set(key, { material: mesh.material, castShadow: mesh.castShadow, classicSkin: !!root.userData.classicSkin, geometry: [] });
       let geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
       geo.applyMatrix4(mesh.matrixWorld);
       for (const attribute of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(attribute)) geo.deleteAttribute(attribute);
@@ -389,7 +397,7 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
       if (!merged) throw new Error('Static architecture could not be combined.');
       const mesh = new THREE.Mesh(merged, batch.material);
       mesh.castShadow = batch.castShadow; mesh.receiveShadow = true;
-      mesh.name = 'Batched city architecture'; scene.add(mesh);
+      mesh.name = 'Batched city architecture'; mesh.userData.classicSkin = batch.classicSkin; scene.add(mesh);
       for (const geo of batch.geometry) geo.dispose();
     }
     for (const group of groups) scene.remove(group);
@@ -400,6 +408,6 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
     asphalt: surface('asphalt', 0x41484c), concrete: surface('concrete', 0x92948f),
     grass: surface('grass', 0x3c6335), masonry: hex => surface('stone', hex),
     brick: hex => surface('brick', hex), siding: hex => surface('siding', hex), roofing: hex => surface('roof', hex),
-    stucco:hex=>surface('stucco',hex),wood:hex=>surface('wood',hex),pbr,windowMaterial, shrub, contactShadow, treeModel, addForest, forestHeight, shopSign, decorateCity, batchArchitecture, updateLighting, captureVehicleEnvironment, atmosphere,
+    stucco:hex=>surface('stucco',hex),wood:hex=>surface('wood',hex),pbr,windowMaterial, shrub, contactShadow, treeModel, addForest, forestHeight, shopSign, decorateCity, batchArchitecture, updateLighting, shadowsDue, captureVehicleEnvironment, atmosphere,
   };
 }

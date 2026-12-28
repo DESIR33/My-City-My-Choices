@@ -6,7 +6,7 @@ Last updated: 2026-12-28 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-Proposed, not merged or published: branch `new-look-step-1` from main `9ff6cd5` (through merged #91) moves the runtime to Three.js 0.187.0 with the existing look preserved, and adds a desktop-only New look preview and frame-rate display. It is step 1 of the approved [Maple Street test block design](docs/superpowers/specs/2026-12-28-maple-street-test-block-design.md). Site parity is unverified. Branch `new-look-step-2` is stacked on it and adds the step 2 light, shadows and Ultra quality; also proposed only.
+Proposed, not merged or published: branch `new-look-step-1` from main `9ff6cd5` (through merged #91) moves the runtime to Three.js 0.187.0 with the existing look preserved, and adds a desktop-only New look preview and frame-rate display. It is step 1 of the approved [Maple Street test block design](docs/superpowers/specs/2026-12-28-maple-street-test-block-design.md). Site parity is unverified. Branch `new-look-step-2` is stacked on it and adds the step 2 light, shadows and Ultra quality, and `new-look-step-3` is stacked on that with new Maple Street buildings and a lower per-frame drawing cost. All are proposed only.
 
 Baseline is main `4249136` through merged #90, matching owner-private v88/source `0bc5b76454174ceebdb6ce5a707f9663fe4757d5`. The current airport overhaul responds to the owner's screenshot of an opaque, inaccessible terminal, poor arrival experience and need for a connected road/large parking. Replace the imported terminal exterior with a glazed, walk-through building matched to the actual hall, corridor and gate lounge; retain source files and the other airport models.
 
@@ -339,6 +339,10 @@ Character assets are six self-hosted textured Microsoft Rocketbox variants and c
 
 New look preview (proposed): desktop Settings offers **Classic look** (default) and **New look (preview)**, plus a **Frame rate display**. Its sky uses linear radiance scaled by sun height, with Three's drifting clouds that thicken in rain. `assets/city-sky.js` owns the sky response. It must be installed before the reflection capture in `city-visuals.js`; the classic look reapplies the older response curve that all city lighting was tuned against. Cars, the wardrobe preview and all rooms keep the classic capture (`scene.userData.skyEnvironment`). Three 0.187 adds bloom at three times its strength, so `BLOOM_STRENGTH` is .0256 (the former .16 squared), and `ENVIRONMENT_MATCH` (.9) offsets brighter environment filtering. Outdoors the new look also replaces the fill: `new-look-light.js` balances sun, sky fill and haze by hour, and `city-visuals.js` recaptures the sky plus a ground disc when the sky visibly changes. `layered-sun.js` swaps the single 140 m shadow map for three layers ending at 18, 60 and 200 m in one 6144 x 2048 atlas. It edits a layer-count constant in Three's shader before first use and falls back to the classic sun if that constant is missing. Switching looks recompiles materials, so a short pause is expected. Desktop **Ultra** quality draws up to 3 million pixels with four-sample edges instead of FXAA; sustained slow frames cut it to about 1.35 million, drop contact shading and halve far shadow reach. Do not move to 0.188 without replacing `GTAOPass`, which that release removes.
 
+New look buildings (proposed): `maple-block.js` replaces the four buildings at z=30, x -102, -78, -42 and -18 while New look is on. They keep the classic footprint, height and collisions, and nothing below head height passes the .35 m collision margin. Storefronts face the family home. Shops are scenery with CLOSED signs, not enterable. `room-windows.js` computes the room behind each pane in the shader, so do not add interior geometry. On desktop the classic four and their `architecture-detail.js` parts batch separately (`classicSkin`, `classicDetail`) so they can be hidden; phones keep one batch. `NATURAL_PALETTE` mutes the other downtown masonry colours in the new look only.
+
+Frame cost: `renderer.shadowMap.autoUpdate` is off. The frame loop requests shadows once through `visualKit.shadowsDue()`, because Three otherwise redraws them for every scene pass. New-look shadows update on alternate frames, and `CasterFrustum` drops small objects from the two far layers. Contact shading reads the depth of the buffer the scene was just drawn into instead of drawing the city again.
+
 ### Audio
 
 `city-audio.js` synthesizes original engine/RPM, rolling, bicycle chain, footsteps, surf, wind, café/crockery, pickup/collision and traffic/horn layers. Surface footsteps distinguish asphalt/concrete/grass/stone/sand/wood; airborne/seated/teleported/mounted movement does not emit walking steps. Web Audio initializes on user gesture, has saved master/category/mute settings, bounded continuous/one-shot allocations and graceful silent fallback. Menus/background pause world audio. No microphone, recorded speech or real engine recordings are required.
@@ -390,6 +394,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `police-force.js`, `police-vehicles.js` | Officer roster/patrols, cruisers/livery/emergency lights; police-force/vehicle/story tests |
 | `city-visuals.js`, `city-materials.js`, `city-atmosphere.js`, `architecture-detail.js`, `palm-trees.js` | PBR textures, terrain/trees/lighting and architecture detail; material/lighting/architecture/palm tests |
 | `city-sky.js`, `new-look.js`, `performance-readout.js` | Classic/new sky response, desktop look preferences and optional frame statistics; new-look tests |
+| `maple-block.js`, `room-windows.js` | New-look replacement buildings, window rooms and natural palette; maple-block tests |
 | `layered-sun.js`, `new-look-light.js` | Three-layer sun shadows and the new look's hourly light balance; layered-sun tests |
 | `city-time.js`, `local-sky.js` | Displayed clock, presets, sun/night progression; city-lighting/local-life tests |
 | `city-weather.js`, `rain-visuals.js`, `emergency-audio.js` | Weather persistence, wetness, indexed shelter, bounded rain rendering and spatial siren state; city-weather/emergency-audio tests |
@@ -529,7 +534,7 @@ Run targeted tests first, then the appropriate full suite once inputs settle. Va
 
 ### Immediate, grounded in owner feedback
 
-- Maple Street test block (approved 2026-12-28): after steps 1 and 2, build storefronts, ground/plants, then optional bounce light, one PR each. Before step 1 is published, check first load, car entry and house entry on an iPhone, because phones share the Three.js upgrade, and measure frame rate on the owner's M4 MacBook.
+- Maple Street test block (approved 2026-12-28): after steps 1 to 3, build ground/plants, then optional bounce light, one PR each. Before step 1 is published, check first load, car entry and house entry on an iPhone, because phones share the Three.js upgrade, and measure frame rate on the owner's M4 MacBook.
 
 1. Learning and tier money are merged (PRs #50/#51): playtest Chapter 1 with one younger (Sprout) and one older (Planner) child, then tune thresholds, hints, weekly rates and Planner prices. Both are already in the private playtest; keep parity verified as new changes ship.
 2. Review the house pilot, city scans and the new people/pets on a real desktop GPU and phone (load time, memory, frame rate). Decide whether to buy realistic animated pets.
@@ -573,6 +578,18 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-28 — New look step 3: Maple Street storefronts and a lower frame cost
+
+- Request / reason: owner asked to continue with the approved test block. The opening view showed the blank backs of four brightly coloured buildings.
+- Result and status: implemented on branch `new-look-step-3`, stacked on `new-look-step-2`, and proposed for merge. Not merged or published.
+- Behavior: four new buildings with shopfronts, awnings, recessed windows, cornices, rooftop plant, light wear and a paved forecourt. They are built when New look is first used and swapped back exactly in the classic look. If the build fails, the classic buildings stay.
+- Frame cost: measuring the full game showed shadows drawn twice per frame and an extra city pass for contact shading in Cinematic and Ultra. At the home view in Cinematic, draw calls fell from about 9,500 to 6,000 in the classic look, and from about 15,100 to an average of 5,900 in the new look with the new buildings included.
+- Affected files / systems: new `maple-block.js` and `room-windows.js`; `city-materials.js`, `city-visuals.js`, `architecture-detail.js`, `cinematic-renderer.js`, `layered-sun.js`, `index.html`, tests, plan and comparison image. No new downloads.
+- Compatibility: no save, collision, navigation or price change. Contact shading now rebuilds surface direction from depth, so it can differ slightly in the classic look too. Smooth and Basic have no contact shading.
+- Validation: full `npm test` suite passes, including new `maple-block` tests. Full-game software renders in Cinematic covered the home and storefront by day in both looks, and the corner at sunset and home at night in the new look. Draw calls were counted in the running game.
+- Limits: no GPU, so frame rate and memory are unmeasured. Moving shadows can trail by one frame in the new look. Walking and driving past the block were not viewed. Shop goods are generic in every window.
+- Remaining work: owner check of look and frame rate, then step 4 ground and plants.
 
 ### 2026-12-28 — New look step 2: sky light, layered shadows and Ultra quality
 
