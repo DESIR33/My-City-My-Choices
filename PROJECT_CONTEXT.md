@@ -6,7 +6,7 @@ Last updated: 2026-12-28 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-Proposed, not merged or published: branch `new-look-step-1` from main `9ff6cd5` (through merged #91) moves the runtime to Three.js 0.187.0 with the existing look preserved, and adds a desktop-only New look preview and frame-rate display. It is step 1 of the approved [Maple Street test block design](docs/superpowers/specs/2026-12-28-maple-street-test-block-design.md). Site parity is unverified. Branch `new-look-step-2` is stacked on it and adds the step 2 light, shadows and Ultra quality, and `new-look-step-3` is stacked on that with new Maple Street buildings and a lower per-frame drawing cost. All are proposed only.
+Proposed, not merged or published: branch `new-look-step-1` from main `9ff6cd5` (through merged #91) moves the runtime to Three.js 0.187.0 with the existing look preserved, and adds a desktop-only New look preview and frame-rate display. It is step 1 of the approved [Maple Street test block design](docs/superpowers/specs/2026-12-28-maple-street-test-block-design.md). Site parity is unverified. Branch `new-look-step-2` is stacked on it and adds the step 2 light, shadows and Ultra quality, and `new-look-step-3` is stacked on that with new Maple Street buildings and a lower per-frame drawing cost, and `new-look-step-4` on that with grass, trees, street wear and hills. All are proposed only.
 
 Baseline is main `4249136` through merged #90, matching owner-private v88/source `0bc5b76454174ceebdb6ce5a707f9663fe4757d5`. The current airport overhaul responds to the owner's screenshot of an opaque, inaccessible terminal, poor arrival experience and need for a connected road/large parking. Replace the imported terminal exterior with a glazed, walk-through building matched to the actual hall, corridor and gate lounge; retain source files and the other airport models.
 
@@ -341,6 +341,8 @@ New look preview (proposed): desktop Settings offers **Classic look** (default) 
 
 New look buildings (proposed): `maple-block.js` replaces the four buildings at z=30, x -102, -78, -42 and -18 while New look is on. They keep the classic footprint, height and collisions, and nothing below head height passes the .35 m collision margin. Storefronts face the family home. Shops are scenery with CLOSED signs, not enterable. `room-windows.js` computes the room behind each pane in the shader, so do not add interior geometry. On desktop the classic four and their `architecture-detail.js` parts batch separately (`classicSkin`, `classicDetail`) so they can be hidden; phones keep one batch. `NATURAL_PALETTE` mutes the other downtown masonry colours in the new look only.
 
+New look ground (proposed): `new-look-ground.js` owns four parts, each built on first use and each able to fail alone. Grass (`grass-field.js`) draws up to 220,000 blades within 26 m in two draws; position wrapping and wind run in the vertex shader. A 120 m picture taken from knee height marks lawn (`surfaceKind: grass`) and its height, and is retaken only after the player moves about 26 m or changes level. Anything solid drawn over a lawn is respected automatically; transparent and MeshBasic objects, people and vehicles are ignored. Full density applies to Ultra and Cinematic, 45% to Smooth, 35% after an automatic slowdown and none in Basic. `street-trees.js` replaces every `userData.tree` in the Maple Street and Maple Grove area with three shared kinds; trunks keep their classic positions and collisions. `street-wear.js` holds road marks and the hill material. Grass and new trees stop at `GROUND_AREA`, so other districts keep classic ones.
+
 Frame cost: `renderer.shadowMap.autoUpdate` is off. The frame loop requests shadows once through `visualKit.shadowsDue()`, because Three otherwise redraws them for every scene pass. New-look shadows update on alternate frames, and `CasterFrustum` drops small objects from the two far layers. Contact shading reads the depth of the buffer the scene was just drawn into instead of drawing the city again.
 
 ### Audio
@@ -394,6 +396,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `police-force.js`, `police-vehicles.js` | Officer roster/patrols, cruisers/livery/emergency lights; police-force/vehicle/story tests |
 | `city-visuals.js`, `city-materials.js`, `city-atmosphere.js`, `architecture-detail.js`, `palm-trees.js` | PBR textures, terrain/trees/lighting and architecture detail; material/lighting/architecture/palm tests |
 | `city-sky.js`, `new-look.js`, `performance-readout.js` | Classic/new sky response, desktop look preferences and optional frame statistics; new-look tests |
+| `new-look-ground.js`, `grass-field.js`, `street-trees.js`, `street-wear.js` | New-look grass, trees, road wear and hills; new-look-ground tests |
 | `maple-block.js`, `room-windows.js` | New-look replacement buildings, window rooms and natural palette; maple-block tests |
 | `layered-sun.js`, `new-look-light.js` | Three-layer sun shadows and the new look's hourly light balance; layered-sun tests |
 | `city-time.js`, `local-sky.js` | Displayed clock, presets, sun/night progression; city-lighting/local-life tests |
@@ -534,7 +537,7 @@ Run targeted tests first, then the appropriate full suite once inputs settle. Va
 
 ### Immediate, grounded in owner feedback
 
-- Maple Street test block (approved 2026-12-28): after steps 1 to 3, build ground/plants, then optional bounce light, one PR each. Before step 1 is published, check first load, car entry and house entry on an iPhone, because phones share the Three.js upgrade, and measure frame rate on the owner's M4 MacBook.
+- Maple Street test block (approved 2026-12-28): after steps 1 to 4, decide on optional bounce light, one PR each. Before step 1 is published, check first load, car entry and house entry on an iPhone, because phones share the Three.js upgrade, and measure frame rate on the owner's M4 MacBook.
 
 1. Learning and tier money are merged (PRs #50/#51): playtest Chapter 1 with one younger (Sprout) and one older (Planner) child, then tune thresholds, hints, weekly rates and Planner prices. Both are already in the private playtest; keep parity verified as new changes ship.
 2. Review the house pilot, city scans and the new people/pets on a real desktop GPU and phone (load time, memory, frame rate). Decide whether to buy realistic animated pets.
@@ -578,6 +581,18 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-28 — New look step 4: grass, trees, worn streets and hills
+
+- Request / reason: owner asked to continue with the approved test block.
+- Result and status: implemented on branch `new-look-step-4`, stacked on `new-look-step-3`, and proposed for merge. Not merged or published.
+- Behavior: with New look on, lawns grow blades that sway, bend around the player and stop at paths; trees have branching limbs, full crowns and light through the leaves; roads near Maple Street show cracks, repairs, oil, scuffed crossings and gutter grime, with leaves on pavements; distant hills are wooded with rock on steep faces.
+- Frame cost: at the home view in Cinematic, draw calls average about 5,800 per frame against 5,900 in step 3, because trees now share models. Triangles rise from about 12.5 to 14 million per frame.
+- Affected files / systems: new `new-look-ground.js`, `grass-field.js`, `street-trees.js`, `street-wear.js`; `city-visuals.js`, `index.html`, tests, plan and comparison image. All art is original and drawn in code; no new downloads.
+- Compatibility: no save, collision or navigation change. The classic look gets its trees and hill materials back when switched. Phones get none of this.
+- Validation: full `npm test` suite passes, including new `new-look-ground` tests. Full-game software renders covered the home, corner, lawn and Maple Grove by day and the home at sunset.
+- Limits: no GPU, so frame rate is unmeasured; grass is the main risk. Moving about 26 m triggers a lawn capture that could cause a brief hitch. Wind and bending were not viewed in motion. Rain, night grass and driving were not viewed. Soil along lawn edges was planned but not built.
+- Remaining work: owner check, then decide whether baked bounce light is needed.
 
 ### 2026-12-28 — New look step 3: Maple Street storefronts and a lower frame cost
 

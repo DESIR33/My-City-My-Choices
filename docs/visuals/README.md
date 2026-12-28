@@ -71,3 +71,11 @@ from the home and in front of the middle building. Row 3 is the new look at
 sunset and at night. Software renders with the player's loading placeholder.
 
 ![New Maple Street buildings](new-look-step-3.webp)
+
+## New look, step 4 (2026-12-28)
+
+Rows 1 and 2 show the classic look on the left and all four new-look steps on the
+right. Row 3 is the new look on the home lawn by day and from the home at sunset.
+Software renders in Cinematic with the player's loading placeholder.
+
+![Grass, trees and worn streets](new-look-step-4.webp)
