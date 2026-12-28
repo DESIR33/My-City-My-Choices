@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import {SHADOW_LAYERS,sliceSphere,enableThreeLayers,createLayeredSun} from '../assets/layered-sun.js';
+import {newLookLight,skyChanged} from '../assets/new-look-light.js';
+import {createCityAtmosphere} from '../assets/city-atmosphere.js';
+import {createCinematicRenderer,restoreGraphics,renderPixelScale,RENDER_PIXEL_BUDGET} from '../assets/cinematic-renderer.js';
+import {Sky} from 'three/addons/objects/Sky.js';
+
+const view=new THREE.PerspectiveCamera(64,16/9,.1,2600);
+const tanY=Math.tan(32*Math.PI/180),tanX=tanY*16/9;
+
+test('the shader layer count matches the shadow object and unknown shaders are refused',()=>{
+ assert.ok(enableThreeLayers());assert.ok(enableThreeLayers(),'Safe to repeat');
+ assert.match(THREE.ShaderChunk.shadowmap_pars_fragment,/#define SUN_LIGHT_CASCADES 3/);
+ assert.equal(enableThreeLayers({shadowmap_pars_fragment:'other'}),false);
+ const s=createLayeredSun().shadow;assert.equal(s.getViewportCount(),3);assert.equal(s.getFrameExtents().x,3);
+});
+
+test('every visible point within reach falls inside its own shadow layer',()=>{
+ const light=createLayeredSun();light.position.set(-.5,.6,.4);light.updateMatrixWorld();
+ for(const [yaw,pitch] of [[0,0],[1.1,-.4],[2.7,.5],[-2,-1.2]]){
+  view.position.set(840,3,-1200);view.rotation.set(pitch,yaw,0,'YXZ');view.updateMatrixWorld();light.shadow.updateMatrices(light,view);
+  for(let i=0;i<3;i++){
+   const near=i?SHADOW_LAYERS[i-1]:.1,m=light.shadow.getMatrix(i);
+   for(const depth of [near,(near+SHADOW_LAYERS[i])/2,SHADOW_LAYERS[i]])for(const x of [-1,1])for(const y of [-1,1]){
+    const p=new THREE.Vector3(x*tanX*depth,y*tanY*depth,-depth).applyMatrix4(view.matrixWorld).applyMatrix4(m);
+    assert.ok(p.x>i/3&&p.x<(i+1)/3&&p.y>0&&p.y<1&&p.z>0&&p.z<1,`Layer ${i} at ${depth} m`);
+   }
+  }
+ }
+});
+
+test('near shadows are sharper than the classic map, none are coarser out to its edge, and size ignores turning',()=>{
+ const texel=i=>2*sliceSphere(i?SHADOW_LAYERS[i-1]*.9:.1,SHADOW_LAYERS[i],tanX,tanY).radius/2048,classic=140/2048;
+ assert.ok(texel(0)<classic*.4);assert.ok(texel(1)<classic*1.2);assert.equal(SHADOW_LAYERS.at(-1),200);
+ const light=createLayeredSun();light.position.set(.3,.8,.2);light.updateMatrixWorld();const sizes=new Set();
+ for(let a=0;a<6;a+=.7){view.rotation.set(.2,a,0,'YXZ');view.updateMatrixWorld();light.shadow.updateMatrices(light,view);sizes.add(light.shadow.getCamera(0).right.toFixed(6));}
+ assert.equal(sizes.size,1);
+ light.shadow.reach=.5;light.shadow.updateMatrices(light,view);assert.ok(light.shadow._cascadeData[2].y===100&&light.shadow._cascadeData[1].y===30&&light.shadow._cascadeData[0].y===18);
+ for(const y of [0,1,-1]){light.position.set(0,y||.055,y?0:1);light.updateMatrixWorld();light.shadow.updateMatrices(light,view);assert.ok(light.shadow.getMatrix(2).elements.every(Number.isFinite));}
+});
+
+test('the light balance is continuous all day and rain softens the sun',()=>{
+ let last=null;for(let h=0;h<=24;h+=.05){const l=newLookLight(h);for(const k of ['sun','hemi','env'])assert.ok(l[k]>0&&(!last||Math.abs(l[k]-last[k])<.2),`${k} at ${h}`);last=l;}
+ const dry=newLookLight(15),wet=newLookLight(15,1);assert.ok(wet.sun<dry.sun&&wet.hemi>dry.hemi&&wet.fogDensity>dry.fogDensity);
+ const a={x:0,y:.5,rain:0,night:0};assert.ok(skyChanged(null,a));assert.ok(!skyChanged(a,{...a,x:.01}));assert.ok(skyChanged(a,{...a,x:.05}));assert.ok(skyChanged(a,{...a,rain:.3}));
+});
+
+test('switching back restores every classic light value',()=>{
+ const scene=new THREE.Scene();scene.background=new THREE.Color();scene.fog=new THREE.FogExp2();const sky=new Sky(),sun=new THREE.DirectionalLight(),hemisphere=new THREE.HemisphereLight(),renderer={toneMappingExposure:1};
+ const kit=createCityAtmosphere({renderer,scene,sky,sun,hemisphere,lightDirection:new THREE.Vector3()});
+ for(const hour of [7,15,18.25,22])for(const rain of [0,1]){
+  const read=()=>[sun.intensity,hemisphere.intensity,scene.environmentIntensity,scene.fog.density,scene.fog.color.getHex(),scene.background.getHex()],args={hour,rain,position:new THREE.Vector3(),dt:.02};
+  kit.update(args);const classic=read();kit.setNewLook(true);assert.notDeepEqual(read(),classic);assert.equal(kit.rain,rain);
+  kit.setIndoors(true);assert.deepEqual(read().slice(1,3),classic.slice(1,3),'Rooms keep their designed fill');assert.notEqual(sun.intensity,classic[0]);kit.setIndoors(false);
+  kit.setNewLook(false);assert.deepEqual(read(),classic);
+ }
+});
+
+test('Ultra draws up to 3 million pixels on computers, steps down when slow and never runs on phones',()=>{
+ assert.equal(RENDER_PIXEL_BUDGET.ultra,3e6);assert.equal(restoreGraphics({quality:'ultra'}).quality,'ultra');assert.equal(restoreGraphics({quality:'ultra'},true).quality,'basic');
+ const w=1470,h=830,s=renderPixelScale(w,h,2,'ultra'),slow=renderPixelScale(w,h,2,'ultra',false,true);
+ assert.ok(w*h*s*s<=3e6+1&&w*h*s*s>2.9e6);assert.ok(w*h*slow*slow<1.4e6);assert.ok(1920*1080*renderPixelScale(1920,1080,1,'ultra')**2<=1920*1080);
+ let ratio=1;const renderer={getPixelRatio:()=>ratio,getSize:v=>v.set(w,h),setSize(){},setPixelRatio(v){ratio=v},getRenderTarget:()=>null,setRenderTarget(){},render(){}};
+ const p=createCinematicRenderer(renderer,new THREE.Scene(),new THREE.PerspectiveCamera(),{width:w,height:h,pixelRatio:2}),names=()=>p.passes.map(x=>x.constructor.name);
+ p.setQuality('cinematic');assert.equal(names().length,6);p.setQuality('ultra');assert.deepEqual(names(),['RenderPass','GTAOPass','UnrealBloomPass','ShaderPass','OutputPass']);
+ for(const x of p.passes)x.render=()=>{};for(let i=0;i<130;i++)p.render(.06);assert.ok(p.adaptive&&w*h*ratio*ratio<1.4e6);
+ p.setQuality('cinematic');assert.equal(names().length,6);assert.equal(names().at(-1),'ShaderPass','FXAA returns outside Ultra');p.dispose();
+ const phone=createCinematicRenderer(renderer,new THREE.Scene(),new THREE.PerspectiveCamera(),{mobile:true,width:400,height:800});assert.equal(phone.setQuality('ultra'),'cinematic');phone.dispose();
+});

@@ -54,3 +54,12 @@ are software renders at reduced size in Smooth mode, taken before the player's
 detailed model finished loading.
 
 ![Classic look on both versions, then the new sky preview](new-look-step-1.webp)
+
+## New look, step 2 (2026-12-28)
+
+Classic on the left, new look on the right: home by day, the corner by day, the
+corner at sunset and home at night. Software renders at reduced size with the
+player's loading placeholder. The corner by day was taken just before the final
+colour balance, which made shade slightly less blue.
+
+![Classic look beside the new look](new-look-step-2.webp)

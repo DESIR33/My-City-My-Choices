@@ -3,7 +3,7 @@
 // look keeps linear radiance, scaled to the city's exposure, so blue sky and
 // clouds are not compressed to white. Night colour overrides both.
 const OUTPUT='gl_FragColor = vec4( texColor, 1.0 );';
-export const NEW_LOOK_SKY=Object.freeze({coverage:.42,rainCoverage:.5,density:.45,elevation:.5});
+export const NEW_LOOK_SKY=Object.freeze({coverage:.42,rainCoverage:.58,density:.45,elevation:.5});
 // Exposure follows the sun: a low sun needs a brighter sky, a high sun a darker one.
 const GAIN=[[.05,1.7],[.12,1.1],[.32,.45],[.75,.27]];
 export function skyGain(sunHeight){

@@ -6,7 +6,7 @@ Last updated: 2026-12-28 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-Proposed, not merged or published: branch `new-look-step-1` from main `9ff6cd5` (through merged #91) moves the runtime to Three.js 0.187.0 with the existing look preserved, and adds a desktop-only New look preview and frame-rate display. It is step 1 of the approved [Maple Street test block design](docs/superpowers/specs/2026-12-28-maple-street-test-block-design.md). Site parity is unverified.
+Proposed, not merged or published: branch `new-look-step-1` from main `9ff6cd5` (through merged #91) moves the runtime to Three.js 0.187.0 with the existing look preserved, and adds a desktop-only New look preview and frame-rate display. It is step 1 of the approved [Maple Street test block design](docs/superpowers/specs/2026-12-28-maple-street-test-block-design.md). Site parity is unverified. Branch `new-look-step-2` is stacked on it and adds the step 2 light, shadows and Ultra quality; also proposed only.
 
 Baseline is main `4249136` through merged #90, matching owner-private v88/source `0bc5b76454174ceebdb6ce5a707f9663fe4757d5`. The current airport overhaul responds to the owner's screenshot of an opaque, inaccessible terminal, poor arrival experience and need for a connected road/large parking. Replace the imported terminal exterior with a glazed, walk-through building matched to the actual hall, corridor and gate lounge; retain source files and the other airport models.
 
@@ -337,7 +337,7 @@ Seated life (merged, PR #56): every seated character (player, Commons crowd, caf
 
 Character assets are six self-hosted textured Microsoft Rocketbox variants and compatible animation clips with notices in `assets/characters/`. Detailed GLS/Senna browser assets derive from owner-supplied Blender files lacking external textures; runtime materials replace them. Keep provenance/license notices; supplied assets do not automatically grant unrelated redistribution rights. Premium vehicle source preparation lives in `tools/prepare-premium-vehicles.py` and `assets/vehicles/README.md`. Existing visual captures in `docs/visuals/` are historical asset/software-rendering evidence, not a current full-device acceptance test.
 
-New look preview (proposed): desktop Settings offers **Classic look** (default) and **New look (preview)**, plus a **Frame rate display**. So far the preview changes only the sky: linear radiance scaled by sun height, with Three's drifting clouds that thicken in rain. `assets/city-sky.js` owns the sky response. It must be installed before the reflection capture in `city-visuals.js`; the classic look reapplies the older response curve that all city lighting was tuned against. Car reflections and ambient light always use the classic sky. Three 0.187 adds bloom at three times its strength, so `BLOOM_STRENGTH` is .0256 (the former .16 squared), and `ENVIRONMENT_MATCH` (.9) offsets brighter environment filtering. Do not move to 0.188 without replacing `GTAOPass`, which that release removes.
+New look preview (proposed): desktop Settings offers **Classic look** (default) and **New look (preview)**, plus a **Frame rate display**. Its sky uses linear radiance scaled by sun height, with Three's drifting clouds that thicken in rain. `assets/city-sky.js` owns the sky response. It must be installed before the reflection capture in `city-visuals.js`; the classic look reapplies the older response curve that all city lighting was tuned against. Cars, the wardrobe preview and all rooms keep the classic capture (`scene.userData.skyEnvironment`). Three 0.187 adds bloom at three times its strength, so `BLOOM_STRENGTH` is .0256 (the former .16 squared), and `ENVIRONMENT_MATCH` (.9) offsets brighter environment filtering. Outdoors the new look also replaces the fill: `new-look-light.js` balances sun, sky fill and haze by hour, and `city-visuals.js` recaptures the sky plus a ground disc when the sky visibly changes. `layered-sun.js` swaps the single 140 m shadow map for three layers ending at 18, 60 and 200 m in one 6144 x 2048 atlas. It edits a layer-count constant in Three's shader before first use and falls back to the classic sun if that constant is missing. Switching looks recompiles materials, so a short pause is expected. Desktop **Ultra** quality draws up to 3 million pixels with four-sample edges instead of FXAA; sustained slow frames cut it to about 1.35 million, drop contact shading and halve far shadow reach. Do not move to 0.188 without replacing `GTAOPass`, which that release removes.
 
 ### Audio
 
@@ -390,6 +390,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `police-force.js`, `police-vehicles.js` | Officer roster/patrols, cruisers/livery/emergency lights; police-force/vehicle/story tests |
 | `city-visuals.js`, `city-materials.js`, `city-atmosphere.js`, `architecture-detail.js`, `palm-trees.js` | PBR textures, terrain/trees/lighting and architecture detail; material/lighting/architecture/palm tests |
 | `city-sky.js`, `new-look.js`, `performance-readout.js` | Classic/new sky response, desktop look preferences and optional frame statistics; new-look tests |
+| `layered-sun.js`, `new-look-light.js` | Three-layer sun shadows and the new look's hourly light balance; layered-sun tests |
 | `city-time.js`, `local-sky.js` | Displayed clock, presets, sun/night progression; city-lighting/local-life tests |
 | `city-weather.js`, `rain-visuals.js`, `emergency-audio.js` | Weather persistence, wetness, indexed shelter, bounded rain rendering and spatial siren state; city-weather/emergency-audio tests |
 | `cinematic-renderer.js`, `graphics-recovery.js` | Effects/pixel budgets/adaptation and context-loss/startup recovery; cinematic-renderer/graphics-recovery tests |
@@ -528,7 +529,7 @@ Run targeted tests first, then the appropriate full suite once inputs settle. Va
 
 ### Immediate, grounded in owner feedback
 
-- Maple Street test block (approved 2026-12-28): after step 1, build sky/shadows/sharpness, storefronts, ground/plants, then optional bounce light, one PR each. Before step 1 is published, check first load, car entry and house entry on an iPhone, because phones share the Three.js upgrade, and measure frame rate on the owner's M4 MacBook.
+- Maple Street test block (approved 2026-12-28): after steps 1 and 2, build storefronts, ground/plants, then optional bounce light, one PR each. Before step 1 is published, check first load, car entry and house entry on an iPhone, because phones share the Three.js upgrade, and measure frame rate on the owner's M4 MacBook.
 
 1. Learning and tier money are merged (PRs #50/#51): playtest Chapter 1 with one younger (Sprout) and one older (Planner) child, then tune thresholds, hints, weekly rates and Planner prices. Both are already in the private playtest; keep parity verified as new changes ship.
 2. Review the house pilot, city scans and the new people/pets on a real desktop GPU and phone (load time, memory, frame rate). Decide whether to buy realistic animated pets.
@@ -572,6 +573,17 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-28 — New look step 2: sky light, layered shadows and Ultra quality
+
+- Request / reason: owner asked to continue with the approved Maple Street test block after step 1.
+- Result and status: implemented on branch `new-look-step-2`, stacked on `new-look-step-1`, and proposed for merge. Not merged or published.
+- Behavior: with New look on, nearby shadows are about three times finer and shadows reach 200 m instead of 70 m; shade takes its colour from the current sky and ground; haze follows the horizon by hour; rain thickens cloud and haze. Rooms keep their designed fill. Ultra is a new desktop picture mode and works with either look.
+- Affected files / systems: new `layered-sun.js` and `new-look-light.js`; `city-visuals.js`, `city-atmosphere.js`, `city-sky.js`, `cinematic-renderer.js`, `index.html` (Ultra option, lighting arguments, fixed reflection source for cars and wardrobe), tests, plan and comparison image.
+- Compatibility: classic look values are restored exactly when switching back. `mapleStreetGraphicsV1` may now hold `quality: ultra`; an older build reads that as Cinematic. No story save change. Phones cannot select Ultra or New look and allocate none of this.
+- Validation: full `npm test` suite passes, including new `layered-sun` tests. Full-game software renders compared both looks at the home, corner and inside 101 across day, sunset and night. One long render session failed when the test machine ran out of memory; the same night switches passed in a fresh session with no shader errors.
+- Limits: no GPU, so frame rate, memory and the pause when switching looks are unmeasured. Shadows now draw the scene up to three times per frame, which is the main speed risk. Driving, rain and districts beyond Maple Street and Maple Grove were not viewed. Fill light changes at once when entering or leaving a building.
+- Remaining work: owner frame-rate check in Ultra, then step 3 storefronts.
 
 ### 2026-12-28 — Three.js 0.187 with the look preserved, New look preview and frame-rate display
 

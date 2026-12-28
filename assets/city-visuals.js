@@ -7,6 +7,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {createCityMaterials} from './city-materials.js';
 import { createCityAtmosphere } from './city-atmosphere.js';
 import { installCitySky } from './city-sky.js';
+import { createLayeredSun } from './layered-sun.js';
+import { skyChanged } from './new-look-light.js';
 
 // All surface textures are original, deterministic, and generated locally.
 function randomSequence(seed = 1) {
@@ -207,7 +209,8 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
   const environmentScene = new THREE.Scene(); environmentScene.add(sky.clone());
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(environmentScene, .06, .1, 10000);
-  scene.environment = environment.texture; scene.environmentIntensity = .42; pmrem.dispose();
+  // Materials that keep their own reference use this fixed daytime capture.
+  scene.environment = scene.userData.skyEnvironment = environment.texture; scene.environmentIntensity = .42; pmrem.dispose();
   const hemisphere = new THREE.HemisphereLight(0xbdd7ee, 0x38432f, .58);
   scene.add(hemisphere);
   const sun = new THREE.DirectionalLight(0xffe1ad, 2.5);
@@ -219,7 +222,33 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
   scene.add(sun, sun.target);
   let lastX = Infinity, lastZ = Infinity;
   const lastLightDirection=new THREE.Vector3();
-  function updateLighting(position) {
+  // New look only: one layered sun replaces the single shadow map, and the sky
+  // reflection follows the time of day. Both are created on first use and the
+  // classic light and capture stay intact for switching back.
+  let layeredSun, reflectedSky=null, reflection=null, reflectionClock=Infinity, capturing=false, groundDisc=null, skyCapture=null;
+  function syncNewLook() {
+    const on=!mobile&&atmosphere.newLook;
+    if(on&&layeredSun===undefined){layeredSun=createLayeredSun();if(layeredSun)scene.add(layeredSun);}
+    if(layeredSun){layeredSun.visible=on;sun.visible=!on;layeredSun.color.copy(sun.color);layeredSun.intensity=sun.intensity;layeredSun.position.copy(lightDirection);}
+    if(capturing)return;
+    if(!on){scene.environment=environment.texture;reflectionClock=Infinity;return;}
+    const {sunDirection,skyNight}=atmosphere.sample,now={x:sunDirection.x,y:sunDirection.y,rain:atmosphere.rain,night:skyNight};
+    if(!reflectedSky||performance.now()-reflectionClock>700&&skyChanged(reflectedSky,now)||reflectionClock===Infinity){
+      reflectedSky=now;reflectionClock=performance.now();const old=reflection;
+      if(!groundDisc){groundDisc=new THREE.Mesh(new THREE.CircleGeometry(4000,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({fog:false}));groundDisc.position.y=-3;environmentScene.add(groundDisc);}
+      // Without ground, everything below the horizon reflects bright sky.
+      groundDisc.material.color.setHex(0x8f8672).multiplyScalar(.02+.8*Math.min(1,sun.intensity/3.7));
+      skyCapture??=new THREE.PMREMGenerator(renderer);const disc=uniforms.showSunDisc.value;uniforms.showSunDisc.value=0;
+      try{reflection=skyCapture.fromScene(environmentScene,.04,.1,10000);}finally{uniforms.showSunDisc.value=disc;}
+      old?.dispose();
+    }
+    scene.environment=atmosphere.indoors?environment.texture:reflection.texture;
+  }
+  function updateLighting(position,{reduced=false,indoors=false}={}) {
+    if(!capturing)atmosphere.setIndoors(indoors);
+    syncNewLook();
+    // Shorter far shadows accompany the automatic drop in picture detail.
+    if(layeredSun)layeredSun.shadow.reach=reduced?.5:1;
     const x = Math.round(position.x / 6) * 6, z = Math.round(position.z / 6) * 6;
     if (x === lastX && z === lastZ && lastLightDirection.distanceToSquared(lightDirection)<1e-8) return;
     lastX = x; lastZ = z;lastLightDirection.copy(lightDirection);
@@ -244,12 +273,14 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
       renderer.shadowMap.enabled=false;
       // Capture a neutral daytime reference even when a saved game opens at
       // night. Its intensity follows the current time without six new renders.
+      capturing=true;
       vehicleEnvironment=atmosphere.captureDaylight(()=>{
         updateLighting(position);probe.update(renderer,scene);
         return generator.fromCubemap(target.texture);
       });
       return vehicleEnvironment.texture;
     } finally {
+      capturing=false;
       visibility.forEach(([object,visible])=>object.visible=visible);
       renderer.shadowMap.enabled=shadows;
       updateLighting(position);
