@@ -79,3 +79,11 @@ right. Row 3 is the new look on the home lawn by day and from the home at sunset
 Software renders in Cinematic with the player's loading placeholder.
 
 ![Grass, trees and worn streets](new-look-step-4.webp)
+
+## Lifelike people (2026-12-28)
+
+Top row is before, bottom row is after, in the same light and with the same chosen
+colours: two players, Mom's model and the cafe cashier. Software renders in Cinematic
+with New look on.
+
+![Characters before and after](lifelike-people.webp)
