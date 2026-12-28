@@ -101,7 +101,7 @@ The current build is a single-player browser prototype. It includes a procedural
 
 ## City graphics
 
-The city uses the pinned Three.js 0.180.0 renderer. `assets/city-visuals.js` provides original, deterministic surface textures, a physical sky and reflection environment, a local sun-shadow region, window interiors and glass, leaf-card tree canopies, and street furniture. Architectural surfaces use world-scale texture tiling, and static buildings and shop signs are merged by material to reduce draw calls. Detailed Mustang meshes use physical paint, glass, and metal materials.
+The city uses the pinned Three.js 0.187.0 renderer. `assets/city-visuals.js` provides original, deterministic surface textures, a physical sky and reflection environment, a local sun-shadow region, window interiors and glass, leaf-card tree canopies, and street furniture. Architectural surfaces use world-scale texture tiling, and static buildings and shop signs are merged by material to reduce draw calls. Detailed Mustang meshes use physical paint, glass, and metal materials.
 
 The graphics pass also corrects the tower floor stack, porch supports, roof fascia, and home paths. Street details include curb blocks that stop at intersections, tactile pavement, connected benches, bins, drain grates, and manhole covers. Maple Homes has a physical office and matching interaction/map location outside the road.
 
@@ -325,7 +325,7 @@ Validation includes the shipped character skeleton, finite geometry and draw bud
 
 ### Cinematic architecture and roads
 
-**Picture & roads** offers Cinematic, Smooth and Basic modes plus dry streets or **After rain**. Desktop Cinematic uses the pinned Three.js 0.180.0 add-ons: EffectComposer, GTAO contact shading, restrained HDR bloom, a light split-tone/vignette grade, OutputPass and FXAA. Smooth omits contact shading; phones never allocate its unused buffers. Basic renders directly. Sustained slow frames disable contact shading and lower render resolution. Quality and road conditions persist independently of the game save.
+**Picture & roads** offers Cinematic, Smooth and Basic modes plus dry streets or **After rain**. Desktop Cinematic uses the pinned Three.js 0.187.0 add-ons: EffectComposer, GTAO contact shading, restrained HDR bloom, a light split-tone/vignette grade, OutputPass and FXAA. Smooth omits contact shading; phones never allocate its unused buffers. Basic renders directly. Sustained slow frames disable contact shading and lower render resolution. Quality and road conditions persist independently of the game save.
 
 `city-materials.js` supplies shared, original, seamless colour/normal/occlusion/roughness textures for asphalt, concrete, brick, stone, stucco, roofing, siding and wood. Material tint, dielectric/metal behaviour and wet-road clearcoat use physical Three.js materials. UVs are projected in world metres after instance transforms so bricks and paving do not stretch over large buildings. These are procedural material approximations, not photogrammetry or downloaded scans. The bridge uses the same wetness settings as city streets.
 
