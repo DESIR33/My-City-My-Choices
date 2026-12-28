@@ -87,3 +87,11 @@ colours: two players, Mom's model and the cafe cashier. Software renders in Cine
 with New look on.
 
 ![Characters before and after](lifelike-people.webp)
+
+## New look downtown (2026-12-28)
+
+Rows 1 and 2 show the classic look on the left and New look on the right, from the same
+spots in the full game. Row 3 shows two shopfronts in a small test scene, where shops use
+their fallback names. Oil stains were softened after row 1 was taken. Software renders.
+
+![Downtown before and after](new-look-downtown.webp)
