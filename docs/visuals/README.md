@@ -161,3 +161,10 @@ The last row is the west side of the cafe in the full game and the bakery in a s
 scene. Software renders.
 
 ![Cafe and bakery before and after lamp light](new-look-room-light.webp)
+
+## Grounded people, cloth and hair (2026-12-29)
+
+Before on the left, after on the right. The first two rows are the full game, at night under a
+street lamp and by day. The rest are close-ups in a small test scene. Software renders.
+
+![People before and after ground shadows, cloth texture and finer hair](new-look-grounded-people.webp)

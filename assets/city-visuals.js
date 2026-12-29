@@ -425,6 +425,6 @@ export function createCityVisuals(renderer, scene, {mobile = false, water = null
     asphalt: surface('asphalt', 0x41484c), concrete: surface('concrete', 0x92948f),
     grass: surface('grass', 0x3c6335), masonry: hex => surface('stone', hex),
     brick: hex => surface('brick', hex), siding: hex => surface('siding', hex), roofing: hex => surface('roof', hex),
-    stucco:hex=>surface('stucco',hex),wood:hex=>surface('wood',hex),pbr,windowMaterial, shrub, contactShadow, treeModel, addForest, forestHeight, shopSign, decorateCity, batchArchitecture, updateLighting, get roomShade(){return roomShade;}, get roomLevel(){return roomLamps.level;}, shadowsDue, lightDirection, sun, captureVehicleEnvironment, atmosphere,
+    stucco:hex=>surface('stucco',hex),wood:hex=>surface('wood',hex),pbr,windowMaterial, shrub, contactShadow, treeModel, addForest, forestHeight, shopSign, decorateCity, batchArchitecture, updateLighting, lamps:()=>[...atmosphere.lampLights,...roomLamps.lights.filter(l=>!l.userData.day)], get roomShade(){return roomShade;}, get roomLevel(){return roomLamps.level;}, shadowsDue, lightDirection, sun, captureVehicleEnvironment, atmosphere,
   };
 }
