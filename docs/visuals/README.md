@@ -146,3 +146,10 @@ The first row is the cafe in New look, with the old furniture on the left and th
 right, in the full game. The rest are close-ups in a small test scene. Software renders.
 
 ![Cafe and bakery interiors](new-look-cafe-bakery.webp)
+
+## Late afternoon as the default light (2026-12-29)
+
+Three views in New look in the full game: `main` with its Daylight choice on the left, the new
+Late afternoon default on the right. Software renders.
+
+![Daylight before and late afternoon after](new-look-golden-light.webp)

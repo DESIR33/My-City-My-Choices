@@ -8,11 +8,11 @@ import {CITY_LIGHT_PRESETS,CITY_LIGHT_STORAGE,CITY_DAY_SECONDS,restoreCityTime,a
 import {mountVehicle,updateVehicleVisual} from '../assets/vehicles.js';
 import {bridgeHeight,bridgePitch} from '../assets/world-rules.js';
 
-assert.deepEqual(restoreCityTime(),{hour:15,cycling:false});
-assert.deepEqual(restoreCityTime({hour:Infinity,cycling:'true'}),{hour:15,cycling:false});
+assert.deepEqual(restoreCityTime(),{hour:15.5,cycling:false});
+assert.deepEqual(restoreCityTime({hour:Infinity,cycling:'true'}),{hour:15.5,cycling:false});
 assert.equal(restoreCityTime({hour:-1}).hour,23);
 assert.equal(formatCityTime(0),'12:00 AM');assert.equal(formatCityTime(12),'12:00 PM');assert.equal(formatCityTime(18.25),'6:15 PM');
-const clock=restoreCityTime();assert.equal(setCityLightPreset(clock,'bogus'),false);assert.equal(clock.hour,15);
+const clock=restoreCityTime();assert.equal(setCityLightPreset(clock,'bogus'),false);assert.equal(clock.hour,15.5);
 for(const key of Object.keys(CITY_LIGHT_PRESETS)){assert.ok(setCityLightPreset(clock,key));assert.equal(clock.cycling,false);}
 for(const hz of [30,60,120]) {
   const time={hour:23.99,cycling:true};
@@ -101,7 +101,7 @@ for(const saved of [null,'{broken',JSON.stringify({hour:22,cycling:true})]) {
     localStorage:{getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)},addEventListener(){},show:s=>shown=s,
     gameplayBlocked:()=>blocked,visualKit:{atmosphere:{update:arg=>lastUpdate=arg,finalizeStreetLights(){}}},player:{position:new THREE.Vector3()},vehicleRefs:[],driving:null};
   context.window=context;vm.createContext(context);vm.runInContext(controls+';window.state=cityTime;window.tick=updateCityLight;',context);
-  context.openCityLight();assert.ok(shown.includes('Daylight')&&shown.includes('Sunset')&&shown.includes('Night'));
+  context.openCityLight();assert.ok(shown.includes('Late afternoon')&&shown.includes('Sunset')&&shown.includes('Night'));
   const singleQuotedHandlers=[...shown.matchAll(/onclick="([^"]+)"/g)].map(m=>m[1]);
   assert.ok(singleQuotedHandlers.includes("chooseCityLight('sunset')"),'Rendered buttons contain executable preset handlers');
   context.chooseCityLight('sunset');assert.equal(context.state.hour,18.25);assert.equal(context.state.cycling,false);
@@ -110,6 +110,18 @@ for(const saved of [null,'{broken',JSON.stringify({hour:22,cycling:true})]) {
   blocked=false;context.tick(.04);assert.ok(context.state.hour>18.25);assert.equal(lastUpdate.hour,context.state.hour);
   context.document.hidden=true;const before=context.state.hour;context.tick(.04);assert.equal(context.state.hour,before);
   assert.equal(store.size,1,'Visual preferences never write to the story save or wallet');
+}
+// The city opens in late-afternoon light. Only a player who chose My clock follows the real hour, because
+// earlier versions wrote followClock for everyone.
+for(const [saved,follows,hour] of [[null,false,15.5],['{broken',false,15.5],[JSON.stringify({hour:2,followClock:true}),false,15.5],[JSON.stringify({hour:2,followClock:true,clockChosen:true}),true,null],[JSON.stringify({hour:22,held:true}),false,22]]) {
+  const store=new Map(saved?[[CITY_LIGHT_STORAGE,saved]]:[]),context={CITY_LIGHT_STORAGE,CITY_LIGHT_PRESETS,restoreCityTime,setCityLightPreset,formatCityTime,JSON,Math,Date,show(){},localStorage:{getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)}};
+  context.window=context;vm.createContext(context);
+  const from=html.indexOf('function persistCityLight('),handlers=html.slice(from,html.indexOf('window.__setCityClock',from));
+  const run=()=>vm.runInContext('{'+html.slice(clockStart,html.indexOf('\n',clockStart))+'\n'+handlers+';window.state=cityTime;window.save=persistCityLight;}',context);
+  run();assert.equal(context.state.followClock,follows,saved);if(hour!==null)assert.equal(context.state.hour,hour);
+  context.save();run();assert.equal(context.state.followClock,follows,'The choice survives a reload');
+  context.followMyClock();run();assert.equal(context.state.followClock,true,'My clock is remembered once chosen');
+  context.chooseCityLight('day');run();assert.equal(context.state.followClock,false);assert.equal(context.state.hour,15.5);
 }
 console.log('City lighting passed: timeline, midnight, persistence, menus/background pause, real light budgets, bridge-aligned low beams, brake/reverse states, reflection levels, hot model replacement, and actual menu handlers.');
 // Overcast applies and clears at a fixed hour, without drifting the time palette.
