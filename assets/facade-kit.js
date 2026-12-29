@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {plankFloor} from './ground-detail.js';
 import {ROOM_LAMPS,roomGlow} from './room-lamps.js';
-import {createRoomGlass,roomPane,roomPanesGeometry} from './room-windows.js';
+import {createRoomGlass,roomPane,roomPanesGeometry,buildingGlass} from './room-windows.js';
 // Real rooms darken where walls, floor and ceiling meet. Contact shading only reaches about a metre on screen,
 // so the broad part is worked out from the room's own box. A surface is not darkened by the plane it lies on.
 const ROOM_SHADE=`
@@ -30,7 +30,7 @@ export function solidSpans(from,to,openings,y){
 }
 // Drawing tools for buildings with walls along x or z. Pieces that share a material merge by `chunk`.
 export function createFacadeKit({visualKit,name='Facade'}){
- const parts=new Map(),panes=[],extras=[],shade=new THREE.Color();let seed=1,chunk='';
+ const parts=new Map(),panes=[],extras=[],shade=new THREE.Color();let seed=1,chunk='',glassStyle=buildingGlass(1);
  const plain=(label,roughness,metalness=0)=>new THREE.MeshStandardMaterial({name:label,color:0xffffff,roughness,metalness,vertexColors:true});
  const materials={paint:plain('Painted timber',.5),metal:plain('Metalwork',.5,.5),cloth:plain('Awning canvas',.92),plaster:plain('Plaster',.9),leaf:plain('Window box planting',.85),inside:Object.assign(plain('Lamplit interior',.85),{envMapIntensity:.4}),
   blue:new THREE.MeshStandardMaterial({name:'Police lamps',color:0x4f83d8,emissive:0x2f6fe0,emissiveIntensity:.25,roughness:.25}),
@@ -71,7 +71,7 @@ export function createFacadeKit({visualKit,name='Facade'}){
   const tx=nz,tz=-nx,at=(u,out)=>[cx+tx*u+nx*out,cz+tz*u+nz*out];
   const f={n:[nx,nz],at,
    box(material,colour,u,y,out,w,h,d,low=1,high=1,shadow=true){const [x,z]=at(u,out);box(material,colour,x,y,z,nz?w:d,h,nz?d:w,low,high,shadow);},
-   pane(u,y,out,w,h,o){const [x,z]=at(u,out);panes.push(roomPane({centre:[x,y,z],normal:[nx,nz],width:w,height:h,seed:seed++,...o}));},
+   pane(u,y,out,w,h,o){const [x,z]=at(u,out);panes.push(roomPane({centre:[x,y,z],normal:[nx,nz],width:w,height:h,seed:seed++,x:u,glass:glassStyle,...o}));},
    mesh(geometry,material,u,y,out,label){const [x,z]=at(u,out),m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.rotation.y=Math.atan2(nx,nz);m.name=label;m.receiveShadow=true;extras.push(m);return m;},
    // Masonry between two heights with real openings; `foot` darkens the base. Cladding on a wall that
    // already casts a shadow can pass shadow:false and skip being drawn into the shadow maps.
@@ -104,7 +104,8 @@ export function createFacadeKit({visualKit,name='Facade'}){
   const glass=createRoomGlass();glass.material.shadowSide=THREE.DoubleSide;if(panes.length){const m=new THREE.Mesh(roomPanesGeometry(panes),glass.material);m.name=name+': windows';m.castShadow=m.receiveShadow=true;group.add(m);}
   if(extras.length)group.add(...extras);return {group,panes,setNight:glass.setNight};
  }
- return {box,shape,face,lettering,finish,materials,start(key){chunk=key;}};
+ return {box,shape,face,lettering,finish,materials,// `id` names the building when a chunk holds several; it picks that building's glass.
+  start(key,id=key){chunk=key;let n=0;for(const c of String(id))n=(n*31+c.charCodeAt(0))%9973;glassStyle=buildingGlass(n);}};
 }
 
 // Several finished sets treated as one, so they switch and light up together.

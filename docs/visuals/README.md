@@ -182,3 +182,11 @@ Before on the left and after on the right, enlarged from the full game: Northsta
 mountains at the end of the street at sunset, and Northstar at night. Software renders.
 
 ![Distant towers and mountains before and after sky-matched haze](new-look-horizon-haze.webp)
+
+## Rooms behind the glass
+
+Before on the left and after on the right for Maple Diner and Flower & Root in the full game, by day
+in shade. The last row is the new look only, in a small test scene, seen at an angle and at sunset.
+Software renders.
+
+![Shop windows before and after modelled rooms](new-look-window-rooms.webp)

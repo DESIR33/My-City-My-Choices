@@ -149,6 +149,7 @@ import {sampleRoadSurface} from "./assets/road-surfaces.js";
 import {createCinematicRenderer,restoreGraphics,GRAPHICS_STORAGE,renderPixelScale} from "./assets/cinematic-renderer.js";
 import {LOOK_STORAGE,restoreLook} from "./assets/new-look.js";
 import {createMapleBlock,isMapleBlock} from "./assets/maple-block.js";
+import {loadWindowRooms} from "./assets/room-windows.js";
 import {createNewLookGround} from "./assets/new-look-ground.js";
 import {createPerformanceReadout} from "./assets/performance-readout.js";
 import {createGraphicsRecovery,showGraphicsUnavailable} from "./assets/graphics-recovery.js";
@@ -396,11 +397,12 @@ globalThis.landmarkHome=createLandmarkHouse({scene,visualKit,obstacles,groundSur
 // stays fully usable with plain materials if either download fails.
 // Share one decoder pool, including the neighborhood sofas. Wait for every job
 // before terminating workers; an optional asset failure must not stop the others.
+const KTX2_TRANSCODER="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/";
 (async()=>{
  if(mobileGraphics)return;
  const home=globalThis.landmarkHome,sofas=plannedCommunity.sofaSets;let loader;
  try{
-  loader=new KTX2Loader();loader.setWorkerLimit(mobileGraphics?1:2).setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/basis/").detectSupport(renderer);
+  loader=new KTX2Loader();loader.setWorkerLimit(mobileGraphics?1:2).setTranscoderPath(KTX2_TRANSCODER).detectSupport(renderer);
   const scans=new Map(),scanLoad=u=>{if(!scans.has(u))scans.set(u,loader.loadAsync(u));return scans.get(u)},options={load:scanLoad,size:mobileGraphics?512:1024,anisotropy:Math.min(mobileGraphics?2:8,renderer.capabilities.getMaxAnisotropy())};
   const job=(label,run)=>Promise.resolve().then(run).catch(error=>console.warn(label,error));
   await Promise.all([
@@ -1019,7 +1021,9 @@ window.toggleCitySound=function(){cityAudio.setSettings({muted:!cityAudio.settin
 window.setCityVolume=function(key,value){if(!['master','ambience','vehicles','effects'].includes(key))return;const n=Number(value);if(!Number.isFinite(n))return;const a=cityAudio.setSettings({[key]:n/100});document.querySelector('#audio-value-'+key).textContent=Math.round(a[key]*100)+'%';cityAudio.unlock();};
 function saveLook(){try{localStorage.setItem(LOOK_STORAGE,JSON.stringify(look));}catch{}}
 function applyPeopleLook(){if(!mobileGraphics)characters.setRealistic(look.newLook,{smooth:graphics.quality==='ultra'});}
-window.chooseNewLook=function(value){if(mobileGraphics)return;look.newLook=value===true;visualKit.atmosphere.setNewLook(look.newLook);if(streetWater){streetWater.active=look.newLook;visualKit.pbr.setWetness(graphics.wetness);}mapleBlock.set(look.newLook);newLookGround.set(look.newLook);applyPeopleLook();saveLook();openGraphics();};
+// Pictures of the rooms behind windows, fetched the first time New look is on.
+let windowRoomsAsked=false;function furnishWindows(){if(mobileGraphics||!look.newLook||windowRoomsAsked)return;windowRoomsAsked=true;const loader=new KTX2Loader().setWorkerLimit(2).setTranscoderPath(KTX2_TRANSCODER).detectSupport(renderer);loadWindowRooms(url=>loader.loadAsync(url)).finally(()=>loader.dispose());}
+window.chooseNewLook=function(value){if(mobileGraphics)return;look.newLook=value===true;furnishWindows();visualKit.atmosphere.setNewLook(look.newLook);if(streetWater){streetWater.active=look.newLook;visualKit.pbr.setWetness(graphics.wetness);}mapleBlock.set(look.newLook);newLookGround.set(look.newLook);applyPeopleLook();saveLook();openGraphics();};
 window.togglePerformance=function(){if(mobileGraphics)return;look.performance=!look.performance;performanceReadout.set(look.performance);saveLook();openGraphics();};
 window.chooseGraphics=function(value){graphics.quality=cinema.setQuality(value);applyPeopleLook();saveGraphics();openGraphics();};
 window.chooseRoadCondition=function(value){selectWeather(weather,'manual');weather.wetness=value===1?1:0;persistWeather();graphics.wetness=weather.wetness;visualKit.pbr.setWetness(graphics.wetness);saveGraphics();openGraphics();};
@@ -1124,7 +1128,7 @@ const mapCtx=document.querySelector("#map").getContext("2d");function drawMap(){
 }
 
 document.querySelector('#intro').dataset.cityPhase='scene';
-visualKit.decorateCity(streets,buildings,obstacles,civicWorld.seats);if(!mobileGraphics)visualKit.setStreet(createStreetReflection(buildings));cityNavigation.refreshObstacles(obstacles);const architectureBoxes=cameraArchitectureBoxes(scene);cameraWorld.rebuild(architectureBoxes);rainVisuals=createRainVisuals({scene,mobile:mobileGraphics,shelter:createRainShelter(architectureBoxes,groundHeight)});batchSignalLenses();console.info("Architecture batching",visualKit.batchArchitecture());const mapleBlock=createMapleBlock({scene,buildings,visualKit,detail:architectureDetail,ledge:hex=>M(new THREE.Color(hex).multiplyScalar(.74),.87),streets,document,civic:{classic:[...civicWorld.classic,...cafeActivity.classic,...clothingWorld.classic],build:()=>joinExteriors(buildCivicExteriors({visualKit,document}),buildCivicInteriors({visualKit,document,furniture:civicWorld.furniture}),buildHomeExteriors({visualKit}))}});mapleBlock.set(look.newLook);const newLookGround=createNewLookGround({scene,renderer,visualKit,streets,groundLevel:p=>groundHeight(p.x,p.z),document,detail:groundDetail});newLookGround.set(look.newLook);applyPeopleLook();
+visualKit.decorateCity(streets,buildings,obstacles,civicWorld.seats);if(!mobileGraphics)visualKit.setStreet(createStreetReflection(buildings));cityNavigation.refreshObstacles(obstacles);const architectureBoxes=cameraArchitectureBoxes(scene);cameraWorld.rebuild(architectureBoxes);rainVisuals=createRainVisuals({scene,mobile:mobileGraphics,shelter:createRainShelter(architectureBoxes,groundHeight)});batchSignalLenses();console.info("Architecture batching",visualKit.batchArchitecture());const mapleBlock=createMapleBlock({scene,buildings,visualKit,detail:architectureDetail,ledge:hex=>M(new THREE.Color(hex).multiplyScalar(.74),.87),streets,document,civic:{classic:[...civicWorld.classic,...cafeActivity.classic,...clothingWorld.classic],build:()=>joinExteriors(buildCivicExteriors({visualKit,document}),buildCivicInteriors({visualKit,document,furniture:civicWorld.furniture}),buildHomeExteriors({visualKit}))}});mapleBlock.set(look.newLook);const newLookGround=createNewLookGround({scene,renderer,visualKit,streets,groundLevel:p=>groundHeight(p.x,p.z),document,detail:groundDetail});newLookGround.set(look.newLook);applyPeopleLook();furnishWindows();
 // City lighting is a visual preference; it never advances the business story.
 function persistCityLight(){try{localStorage.setItem(CITY_LIGHT_STORAGE,JSON.stringify({hour:cityTime.hour,cycling:!!cityTime.cycling,followClock:!!cityTime.followClock,held:!!cityTime.held,clockChosen:!!cityTime.followClock&&!!cityTime.clockChosen}));}catch(e){}}
 function clockFromHour(hour){const when=new Date(),whole=Math.floor(hour),minutes=Math.min(59,Math.max(0,Math.round((hour-whole)*60)));when.setHours(((whole%24)+24)%24,minutes,0,0);return when;}
