@@ -37,6 +37,8 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     if(!material?.emissive)return;
     if(color!==undefined)material.emissive.setHex(color);
     glows.set(material,{day,night});
+    // Lamps that arrive after the hour was set, such as on a game opened at night, light up at once.
+    if(Number.isFinite(lastHour))material.emissiveIntensity=day+(night-day)*sample.night;
   }
   function finalizeStreetLights() {
     if(poolMesh){scene.remove(poolMesh);poolMesh.geometry.dispose();poolMesh.dispose();poolMesh=null;}
@@ -80,7 +82,9 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   moon.name='Moon';moon.visible=false;scene.add(moon);
 
   let sample=cityLightingAt(15), lastHour=NaN,lastRain=NaN, selectClock=Infinity;
-  let selectedLamps=[];
+  let selectedLamps=[],extraLamps=[];
+  // New look only: lamps that light people and cars nearby but bring their own light on the ground.
+  function setExtraLamps(list){extraLamps=list;selectClock=Infinity;}
   function applyPalette(hour,rain=0) {
     rain=THREE.MathUtils.clamp(Number(rain)||0,0,1);lastRain=rain;
     sample=cityLightingAt(hour);lastHour=hour;
@@ -152,13 +156,15 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     sky.position.set(position.x,0,position.z);stars.position.set(position.x,0,position.z);moon.position.set(position.x-820,900,position.z-1480);
     selectClock+=Math.max(0,dt);
     if(!mobile&&selectClock>=.2) {
-      selectedLamps=streetLamps.map(lamp=>({lamp,distance:Math.hypot(lamp.x-position.x,lamp.z-position.z)}))
+      selectedLamps=(newLook?[...streetLamps,...extraLamps]:streetLamps).map(lamp=>({lamp,distance:Math.hypot(lamp.x-position.x,lamp.z-position.z)}))
         .filter(entry=>entry.distance<32).sort((a,b)=>a.distance-b.distance).slice(0,lampLights.length).map(entry=>entry.lamp);
       selectClock=0;
     }
     lampLights.forEach((light,i)=>{
-      const lamp=selectedLamps[i];light.visible=!mobile&&!!lamp&&sample.night>.02;
-      light.intensity=light.visible?145*sample.night:0;
+      const lamp=selectedLamps[i];light.visible=!mobile&&(!!lamp||newLook)&&sample.night>.02;
+      // In the New look the count stays at four after dark: a changing count recompiles every material mid-walk.
+      const near=lamp?.fade?1-THREE.MathUtils.smoothstep(Math.hypot(lamp.x-position.x,lamp.z-position.z),...lamp.fade):1;
+      light.intensity=light.visible&&lamp?145*sample.night*near:0;
       if(lamp){light.position.set(lamp.x,lamp.y,lamp.z);light.target.position.set(lamp.x,lamp.groundY,lamp.z);light.target.updateMatrixWorld();}
     });
     updateVehicles(vehicles,focusVehicle);
@@ -185,6 +191,6 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   function setNewLook(value){value=!!value;if(value===newLook)return;newLook=value;if(Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
   function setIndoors(value){value=!!value;if(value===indoors)return;indoors=value;if(newLook&&Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
   function setLamplit(value){if(Math.abs(value-lamplit)<.004&&(value>0)===(lamplit>0))return;lamplit=value;if(newLook&&Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
-  return {setVehicleReflection,setNewLook,setIndoors,setLamplit,get indoors(){return indoors;},get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
+  return {setExtraLamps,setVehicleReflection,setNewLook,setIndoors,setLamplit,get indoors(){return indoors;},get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
     get sample(){return sample;},get rain(){return Number.isFinite(lastRain)?lastRain:0;},get streetLamps(){return streetLamps;},get lampLights(){return lampLights;},get headLights(){return headLights;},get poolMesh(){return poolMesh;},get headBeamMesh(){return headBeamMesh;}};
 }

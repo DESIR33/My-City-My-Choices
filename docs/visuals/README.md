@@ -205,3 +205,9 @@ lined up on one downtown street for the comparison, and the parked neighbour car
 All full game, software renders.
 
 ![Cars before and after dark glass, lamps, two-part wheels and contact shadows](vehicle-visual-floor.webp)
+
+## Neighborhood at night
+
+Before on the left and after on the right for Willow Way and Cedar Run at 10 PM. Full game, software renders.
+
+![Streets and homes before and after pole lamps and lantern light](new-look-neighborhood-night.webp)
