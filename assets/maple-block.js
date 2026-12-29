@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createRoomGlass,roomPane,roomPanesGeometry,shopKind} from './room-windows.js';
 
 import {BLOCK_STYLES,isMapleBlock,blockChunk} from './downtown-styles.js';
+import {pile} from './facade-kit.js';
 export {BLOCK_STYLES,isMapleBlock};
 
 // New-look replacements for downtown's shop buildings. Same footprints and heights as
@@ -27,18 +28,7 @@ function signSheet(document,names){
 }
 // How far a forecourt can run from a wall before it meets the pavement.
 export function forecourtDepth(b,side,streets){
- const face=b.z+side*b.d/2,gaps=streets.map(s=>(s-face)*side).filter(g=>g>0);return gaps.length?Math.max(0,Math.min(9.1,Math.min(...gaps)-10.9)):0;
-}
-// Collects flat-coloured pieces straight into arrays; thousands of small meshes would be slow to merge.
-function pile(){
- const position=[],normal=[],uv=[],color=[],shade=new THREE.Color();
- const FACES=[[0,1,1],[0,1,-1],[1,2,1],[1,2,-1],[2,0,1],[2,0,-1]];
- return {position,
-  box(x,y,z,w,h,d,colour,low,high){shade.set(colour);const c=[x,y,z],e=[w/2,h/2,d/2];
-   for(const [a,b,s] of FACES){const n=3-a-b,put=(i,j)=>{const p=[0,0,0];p[a]=c[a]+i*e[a];p[b]=c[b]+j*e[b];p[n]=c[n]+s*e[n];position.push(...p);normal.push(n===0?s:0,n===1?s:0,n===2?s:0);uv.push((i+1)/2,(j+1)/2);const k=low+(high-low)*(p[1]-y+h/2)/h;color.push(shade.r*k,shade.g*k,shade.b*k);};
-    if(s>0){put(-1,-1);put(1,-1);put(1,1);put(-1,-1);put(1,1);put(-1,1);}else{put(-1,-1);put(1,1);put(1,-1);put(-1,-1);put(-1,1);put(1,1);}}},
-  add(g){const m=g.index?g.toNonIndexed():g,n=m.attributes.position.count;for(const [k,list] of [['position',position],['normal',normal],['uv',uv],['color',color]])for(let i=0;i<m.attributes[k].array.length;i++)list.push(m.attributes[k].array[i]);return n;},
-  geometry(){const g=new THREE.BufferGeometry();for(const [k,list,size] of [['position',position,3],['normal',normal,3],['uv',uv,2],['color',color,3]])g.setAttribute(k,new THREE.Float32BufferAttribute(list,size));return g;}};
+ const face=b.z+side*b.d/2,gaps=streets.map(s=>(s-face)*side).filter(g=>g>0);return gaps.length?Math.max(0,Math.min(9.4,Math.min(...gaps)-10.6)):0;
 }
 export function buildMapleBlock({buildings,visualKit,groundY=.07,streets=[-120,-60,0,60,120],document=globalThis.document}){
  const group=new THREE.Group();group.name='New look downtown';group.userData.cameraIgnore=true;
@@ -139,16 +129,16 @@ export function buildMapleBlock({buildings,visualKit,groundY=.07,streets=[-120,-
  return {group,panes,setNight:glass.setNight};
 }
 // Swaps the classic buildings for the new ones. Built on first use only.
-export function createMapleBlock({scene,buildings,visualKit,detail,ledge,groundY,streets,document}){
+export function createMapleBlock({scene,buildings,visualKit,detail,ledge,groundY,streets,document,civic}){
  const list=buildings.filter(b=>b.mapleBlock);let built=null,on=false,failed=false,night=-1;
  function show(value){
-  for(const o of scene.children)if(o.userData.classicSkin)o.visible=!value;detail?.hideClassic?.(value);if(built)built.group.visible=value;
+  for(const o of scene.children)if(o.userData.classicSkin)o.visible=!value;for(const o of civic?.classic||[])o.visible=!value;detail?.hideClassic?.(value);if(built)built.group.visible=value;
   for(const [from,to] of Object.entries(NATURAL_PALETTE)){const hex=Number(from);visualKit.masonry(hex).color.setHex(value?to:hex);ledge?.(hex).color.setHex(value?to:hex).multiplyScalar(.74);}
  }
  function set(value){
   value=!!value&&!failed&&list.length>0;if(value===on)return on;
-  if(value&&!built){try{built=buildMapleBlock({buildings:list,visualKit,groundY,streets,document});scene.add(built.group);}catch(error){failed=true;console.warn('New look buildings unavailable; keeping the classic ones.',error);return on;}}
+  if(value&&!built){try{const next=buildMapleBlock({buildings:list,visualKit,groundY,streets,document});next.civic=civic?.build();if(next.civic)next.group.add(next.civic.group);built=next;scene.add(built.group);}catch(error){failed=true;console.warn('New look buildings unavailable; keeping the classic ones.',error);return on;}}
   on=value;show(on);return on;
  }
- return {set,update(value){if(on&&value!==night){night=value;built.setNight(value);}},get active(){return on;},get built(){return built;}};
+ return {set,update(value){if(on&&value!==night){night=value;built.setNight(value);built.civic?.setNight(value);}},get active(){return on;},get built(){return built;}};
 }

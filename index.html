@@ -112,6 +112,7 @@ import {createClothingWorld} from "./assets/clothing-world.js";
 import {TWO_WHEEL_SPECS,createTwoWheelState,advanceTwoWheeler,twoWheelFootprint} from "./assets/two-wheel-physics.js";
 import {createTwoWheelWorld,updateTwoWheelVisual,riderTargets} from "./assets/two-wheel-models.js";
 import {createCivicWorld} from "./assets/civic-world.js";
+import {buildCivicExteriors} from "./assets/civic-exteriors.js";
 import {CAFE,menuPrice,CAFE_MENU,BAKERY,BAKERY_MENU,buyBakeryOrder,FIRE_STATION,freshCityLife,restoreCityLife,buyCafeOrder,collectCafeOrder,recordCrash,policeResponseRoute,advanceResponse} from "./assets/city-rules.js";
 import {createCityNavigator,formatRouteDistance,communityResponseRoute} from "./assets/city-navigation.js";
 import {COURIER_JOBS,jobPay,freshCourier,restoreCourier,courierStop,acceptCourier,advanceCourier,cancelCourier} from "./assets/courier-jobs.js";
@@ -241,7 +242,7 @@ car(-145,-62.4,0x607b6c,Math.PI/2,true,6.5,"x");car(142,2.4,0xc4bba7,-Math.PI/2,
 for(const t of traffic)if(t.axis==='x'){const bounds=mapleTrafficBounds(t.mesh.position.z);if(bounds)Object.assign(t,bounds);}
 const garageCar=cars[0];{const old=obstacles.indexOf(garageCar.userData.obstacle);if(old>=0)obstacles.splice(old,1);garageCar.position.set(-86,0,115);garageCar.rotation.y=Math.PI/2;garageCar.userData.obstacle=parkedObstacle(garageCar);obstacles.push(garageCar.userData.obstacle)}
 function buildPoliceStation(){
-  const {x,z}=POLICE_STATION,station=new THREE.Group();station.position.set(x,0,z);station.rotation.y=-Math.PI/2;station.userData.staticArchitecture=true;
+  const {x,z}=POLICE_STATION,station=new THREE.Group();station.position.set(x,0,z);station.rotation.y=-Math.PI/2;station.userData.staticArchitecture=true;station.userData.classicSkin=!mobileGraphics;
   const stone=visualKit.masonry(0x596b70),trim=M(0xd0c9b5,.74),roof=visualKit.roofing(0x343c3f),glass=new THREE.MeshPhysicalMaterial({color:0x6d8b96,roughness:.2,metalness:.12,clearcoat:.8});
   cube(scene,127,-.055,z,14,.1,4.5,C.road,false);cube(scene,136.5,-.055,z,6, .1,27,C.road,false);
   for(const zz of [-43.5,-34.5,-25.5,-16.5])cube(scene,136.5,.05,zz,.12,.025,7.7,M(0xd8d5c8),false);
@@ -1117,7 +1118,7 @@ const mapCtx=document.querySelector("#map").getContext("2d");function drawMap(){
 }
 
 document.querySelector('#intro').dataset.cityPhase='scene';
-visualKit.decorateCity(streets,buildings,obstacles,civicWorld.seats);cityNavigation.refreshObstacles(obstacles);const architectureBoxes=cameraArchitectureBoxes(scene);cameraWorld.rebuild(architectureBoxes);rainVisuals=createRainVisuals({scene,mobile:mobileGraphics,shelter:createRainShelter(architectureBoxes,groundHeight)});batchSignalLenses();console.info("Architecture batching",visualKit.batchArchitecture());const mapleBlock=createMapleBlock({scene,buildings,visualKit,detail:architectureDetail,ledge:hex=>M(new THREE.Color(hex).multiplyScalar(.74),.87),streets,document});mapleBlock.set(look.newLook);const newLookGround=createNewLookGround({scene,renderer,visualKit,streets,groundLevel:p=>groundHeight(p.x,p.z),document});newLookGround.set(look.newLook);applyPeopleLook();
+visualKit.decorateCity(streets,buildings,obstacles,civicWorld.seats);cityNavigation.refreshObstacles(obstacles);const architectureBoxes=cameraArchitectureBoxes(scene);cameraWorld.rebuild(architectureBoxes);rainVisuals=createRainVisuals({scene,mobile:mobileGraphics,shelter:createRainShelter(architectureBoxes,groundHeight)});batchSignalLenses();console.info("Architecture batching",visualKit.batchArchitecture());const mapleBlock=createMapleBlock({scene,buildings,visualKit,detail:architectureDetail,ledge:hex=>M(new THREE.Color(hex).multiplyScalar(.74),.87),streets,document,civic:{classic:[...civicWorld.classic,...clothingWorld.classic],build:()=>buildCivicExteriors({visualKit,document})}});mapleBlock.set(look.newLook);const newLookGround=createNewLookGround({scene,renderer,visualKit,streets,groundLevel:p=>groundHeight(p.x,p.z),document});newLookGround.set(look.newLook);applyPeopleLook();
 // City lighting is a visual preference; it never advances the business story.
 function persistCityLight(){try{localStorage.setItem(CITY_LIGHT_STORAGE,JSON.stringify({hour:cityTime.hour,cycling:!!cityTime.cycling,followClock:!!cityTime.followClock,held:!!cityTime.held}));}catch(e){}}
 function clockFromHour(hour){const when=new Date(),whole=Math.floor(hour),minutes=Math.min(59,Math.max(0,Math.round((hour-whole)*60)));when.setHours(((whole%24)+24)%24,minutes,0,0);return when;}
