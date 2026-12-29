@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {foliageWind} from './foliage-wind.js';
+import {TURF} from './ground-detail.js';
 // Grass blades around the player. Blades wrap around the camera on the graphics
 // card, so walking uploads nothing. A picture taken from above says where lawn
 // is, which keeps blades off every path, road, porch and flower bed.
@@ -33,28 +34,32 @@ export function createGrassField({scene,renderer,groundLevel=()=>0}){
  const uniforms={grassMask:{value:null},grassMaskAt:{value:new THREE.Vector3(0,0,MASK_SPAN)},grassCentre:{value:new THREE.Vector2()},grassPlayer:{value:new THREE.Vector3()},...foliageWind};
  const meshes=GRASS_RINGS.map((ring,i)=>{
   const material=new THREE.MeshStandardMaterial({name:'Grass blades',color:0xffffff,roughness:.82,side:THREE.DoubleSide}),own={grassRing:{value:new THREE.Vector4(ring.size,ring.height,ring.width,i?GRASS_RINGS[i-1].size:0)}};
-  material.customProgramCacheKey=()=>'grass-blades-v1';
+  material.customProgramCacheKey=()=>'grass-blades-v2';
   material.onBeforeCompile=shader=>{Object.assign(shader.uniforms,uniforms,own);
    shader.vertexShader=`attribute vec4 blade;uniform sampler2D grassMask;uniform vec3 grassMaskAt;uniform vec2 grassCentre;uniform vec3 grassPlayer;uniform vec4 grassRing;uniform float foliageWindTime;uniform float foliageWindStrength;
-varying vec3 vBlade;
-`+shader.vertexShader.replace('#include <beginnormal_vertex>',`
+varying vec4 vBlade;varying vec2 vTurf;
+`+TURF+shader.vertexShader.replace('#include <beginnormal_vertex>',`
 vec2 grassAt=grassCentre+mod(blade.xy*grassRing.x-grassCentre+grassRing.x*.5,grassRing.x)-grassRing.x*.5;
+// Blades gather into tufts instead of standing evenly.
+vec2 tuftCell=floor(grassAt/.17);grassAt=mix(grassAt,(tuftCell+.2+.6*gdHash2(tuftCell))*.17,.5*gdHash(tuftCell+5.3));vec3 turf=gdTurf(grassAt);
 vec2 grassUv=(grassAt-grassMaskAt.xy)/grassMaskAt.z+.5;
 vec4 grassHere=textureLod(grassMask,vec2(grassUv.x,1.0-grassUv.y),0.0);
 float grassFar=length(grassAt-grassCentre),grassTall=(1.0-smoothstep(grassRing.x*.34,grassRing.x*.49,grassFar))*(grassRing.w>0.0?smoothstep(grassRing.w*.28,grassRing.w*.47,grassFar):1.0);
 if(grassHere.r<.6||any(lessThan(grassUv,vec2(0.0)))||any(greaterThan(grassUv,vec2(1.0))))grassTall=0.0;
 float grassPatch=sin(grassAt.x*.71+sin(grassAt.y*.43)*1.9)*sin(grassAt.y*.59+grassAt.x*.17);
-grassTall*=grassRing.y*(.62+.7*blade.z+.22*grassPatch);
+grassTall*=grassRing.y*(.5+.8*blade.z+.18*grassPatch)*mix(.72+.75*gdHash(tuftCell),1.45,turf.y*.6)*mix(1.,.58,turf.x);if(blade.w<turf.z*1.1+turf.x*.28)grassTall=0.0;
 float grassTurn=blade.w*6.2831853,grassTip=position.y*position.y;vec2 grassSide=vec2(cos(grassTurn),sin(grassTurn)),grassLean=vec2(-grassSide.y,grassSide.x)*(.25+.55*fract(blade.z*7.3));
 float gust=sin(foliageWindTime*1.5+grassAt.x*.31+grassAt.y*.23)*.5+sin(foliageWindTime*3.3+grassAt.x*1.1-grassAt.y*.7)*.25;
 grassLean+=vec2(.55,.35)*gust*foliageWindStrength;
 vec2 grassAway=grassAt-grassPlayer.xz;float grassNear=length(grassAway);grassLean+=grassAway/max(grassNear,.05)*(1.0-smoothstep(.12,.42,grassNear))*2.2*step(abs(grassHere.g-grassPlayer.y),.6);
-vBlade=vec3(position.y,blade.z,grassPatch);
+vBlade=vec4(position.y,blade.z,grassPatch,fract(blade.w*37.7));vTurf=turf.xy;
 vec3 objectNormal=normalize(vec3(grassLean.x*.35+grassSide.x*.12,1.0,grassLean.y*.35+grassSide.y*.12));
 `).replace('#include <begin_vertex>',`vec3 transformed=vec3(grassAt.x,grassHere.g-.004,grassAt.y);
 transformed.xz+=grassSide*position.x*grassRing.z*(grassTall>0.0?1.0:0.0)+grassLean*grassTall*grassTip;transformed.y+=grassTall*position.y*(1.0-.22*dot(grassLean,grassLean)*grassTip);`);
-   shader.fragmentShader='varying vec3 vBlade;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   shader.fragmentShader='varying vec4 vBlade;varying vec2 vTurf;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
 vec3 grassLow=vec3(.020,.050,.016),grassHigh=mix(vec3(.088,.185,.042),vec3(.205,.245,.082),clamp(vBlade.y*vBlade.y*.8+vBlade.z*.3,0.0,1.0));
+grassHigh=mix(grassHigh,vec3(.33,.29,.125),clamp(vTurf.x*(.35+.7*vBlade.w),0.0,1.0));grassHigh=mix(grassHigh,vec3(.052,.135,.036),vTurf.y*.65);
+grassHigh=mix(grassHigh,vec3(.42,.36,.19),step(.925,vBlade.w)*.8);grassHigh*=.8+.42*fract(vBlade.w*5.3);
 diffuseColor.rgb=mix(grassLow,grassHigh,smoothstep(0.0,.95,vBlade.x));`).replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
   };
   const mesh=new THREE.Mesh(bladeGeometry(ring.count,7+i),material);mesh.name='Grass ring '+i;mesh.frustumCulled=false;mesh.receiveShadow=true;group.add(mesh);return mesh;

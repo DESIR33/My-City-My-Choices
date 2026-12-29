@@ -31,9 +31,9 @@ function texture(image, anisotropy, color = false) {
   return map;
 }
 
-export function createCityVisuals(renderer, scene, {mobile = false, water = null} = {}) {
+export function createCityVisuals(renderer, scene, {mobile = false, water = null, detail = null} = {}) {
   const anisotropy = Math.min(mobile ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
-  const pbr=createCityMaterials({anisotropy,water:mobile?null:water});
+  const pbr=createCityMaterials({anisotropy,water:mobile?null:water,detail:mobile?null:detail});
   let shrubField=null;
   // Leaf-card shrubs, created on first use and shared by every planting bed.
   function shrub(x,y,z,options){shrubField??=createShrubField(scene,{anisotropy,mobile});return shrubField.add(x,y,z,options);}

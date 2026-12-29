@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {plankFloor} from './ground-detail.js';
 import {ROOM_LAMPS,roomGlow} from './room-lamps.js';
 import {createRoomGlass,roomPane,roomPanesGeometry} from './room-windows.js';
 // Real rooms darken where walls, floor and ceiling meet. Contact shading only reaches about a metre on screen,
@@ -42,6 +43,7 @@ export function createFacadeKit({visualKit,name='Facade'}){
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRoomAt;varying vec3 vRoomFacing;').replace('#include <begin_vertex>','#include <begin_vertex>\n vRoomAt=position;vRoomFacing=normal;');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+ROOM_SHADE).replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*='+Object.values(ROOM_LAMPS).map(r=>'roomCorners('+glslBox(r.box)+')').join('*')+';');
   if(shine)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n#if defined(RE_IndirectSpecular)\n radiance=mix(radiance,dot(radiance,vec3(.3333))*vec3(1.16,1.,.78),.85)*'+shine.toFixed(2)+';\n#endif');shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(.19,.163,.12)*roomGlow;');};m.customProgramCacheKey=()=>'lamplit-room'+shine;}
+ {const lit=materials.floor.onBeforeCompile;materials.floor.onBeforeCompile=shader=>{lit(shader);plankFloor(shader);};materials.floor.customProgramCacheKey=()=>'lamplit-planks';}
  // Lap siding: every board darkens towards the lip above it, and leans out a little at its foot. The pattern
  // fades to its average before boards get as small as a pixel, so distant walls don't shimmer.
  materials.boards=plain('Lap siding',.62);materials.boards.onBeforeCompile=shader=>{

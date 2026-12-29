@@ -94,7 +94,7 @@ export function createCommunityPlaza({scene,visualKit,obstacles,groundSurfaces,s
  }
  // A wall sign faces the street; its shallow plinth leaves the central path open.
  box(90,.21,-26.9,5,.65,.35,brick);label('MAPLE COMMONS',90,.69,-26.71,4.65,.5);
- for(const x of [84.9,95.1]){box(x,.21,-12.1,.07,3.8,.07,metal);box(x,3.92,-12.1,.5,.15,.5,metal);box(x,3.84,-12.1,.4,.08,.4,glow);solid(x,-12.1,.12,.12,'lamp');visualKit.atmosphere.addStreetLight({x,y:3.84,z:-12.1,groundY:.21});}
+ for(const x of [84.9,95.1]){box(x,.21,-12.1,.07,3.8,.07,metal);box(x,3.92,-12.1,.5,.15,.5,metal);box(x,3.84,-12.1,.4,.08,.4,glow);solid(x,-12.1,.12,.12,'lamp');visualKit.atmosphere.addStreetLight({x,y:3.84,z:-12.1,groundY:.25});}
  // Existing character and seat systems supply people without a new simulation.
  const neighbors=[];
  if(characters){for(const [i,seat] of [plazaSeats[0],plazaSeats[3]].entries()){

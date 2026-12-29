@@ -6,7 +6,7 @@ import {createStreetWear,hillMaterial} from './street-wear.js';
 export const GROUND_AREA=Object.freeze({minX:-325,maxX:170,minZ:-250,maxZ:170});
 export const inGround=(p,a=GROUND_AREA)=>p.x>=a.minX&&p.x<=a.maxX&&p.z>=a.minZ&&p.z<=a.maxZ;
 export function grassShare(quality,adaptive){return quality==='basic'?0:quality==='smooth'?.45:adaptive?.35:1;}
-export function createNewLookGround({scene,renderer,visualKit,streets,groundLevel,document,warn=console.warn}){
+export function createNewLookGround({scene,renderer,visualKit,streets,groundLevel,document,detail=null,warn=console.warn}){
  let on=false,parts=null,classicTrees=[],hills=[];
  function attempt(name,build){try{return build();}catch(error){warn('New look '+name+' unavailable; keeping the classic version.',error);return null;}}
  function build(){
@@ -16,7 +16,7 @@ export function createNewLookGround({scene,renderer,visualKit,streets,groundLeve
    wear:attempt('street wear',()=>createStreetWear({scene,streets,trees,document})),hill:attempt('hills',hillMaterial),grass:attempt('grass',()=>createGrassField({scene,renderer,groundLevel}))};
  }
  function set(value){
-  value=!!value;if(value===on)return;on=value;if(on&&!parts)build();
+  value=!!value;if(value===on)return;on=value;if(on&&!parts)build();detail?.set(on);
   if(parts.trees){parts.trees.group.visible=on;for(const t of classicTrees)t.visible=!on;}
   if(parts.wear)parts.wear.mesh.visible=on;if(parts.grass){parts.grass.group.visible=on;parts.grass.refresh();}
   if(parts.hill)for(const h of hills){h.userData.classicMaterial??=h.material;h.material=on?parts.hill:h.userData.classicMaterial;}
