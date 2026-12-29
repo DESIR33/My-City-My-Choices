@@ -5,8 +5,9 @@ import {footContactLift,advanceJumpPose} from './character-grounding.js';
 import { characterFacingYaw } from './character-controls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MODELS, crowdModel } from './character-roster.js';
-import { CHARACTER_TONES, avatarUniforms, eyeColor, hairstyle, makeAvatarMaterial, makeCrowdMaterial, makeHairMaterial, maskFile, materialPart } from './character-looks.js';
-import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, curlPaths, bunPaths } from './character-hair.js';
+import { CHARACTER_TONES, avatarUniforms, clothScale, eyeColor, hairstyle, makeAvatarMaterial, makeCrowdMaterial, makeHairMaterial, maskFile, materialPart } from './character-looks.js';
+import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, ribbonGeometry, lockPaths, curlPaths, bunPaths } from './character-hair.js';
+import { createCharacterShadows, lampShadows, SHADOW_RANGE } from './character-shadows.js';
 import { createFace, FACE_RANGE } from './character-face.js';
 import { AMBIENT_MOTIONS, PHONE_MOTIONS, ambientMotion, SEATED_MOTIONS, seatedMotion } from './crowd-life.js';
 export { MODELS, CROWD_ADULTS, CROWD_CHILDREN, crowdModel } from './character-roster.js';
@@ -24,13 +25,16 @@ function growHair(hair,styles,{mesh,actor,origin,isHair,detail}) {
   const cap=tailCap(mesh,actor,origin),join=new THREE.Vector3(0,.08,-.08);
   const add=(group,paths,sides,name)=>{const m=new THREE.Mesh(strandGeometry(paths,sides),hair.material);m.name=name;m.castShadow=m.receiveShadow=true;group.add(m);};
   const rooted=count=>{const roots=scalpRoots(mesh,actor,origin,isHair,count);if(cap)roots.push(...capRoots(cap,Math.round(count*.07)));return roots;};
-  const layer=(group,roots,options)=>{const paths=curlPaths(roots,options);add(group,paths.filter(p=>p.crown<hair.hatLine),3,'Lower hair');add(group,paths.filter(p=>p.crown>=hair.hatLine),3,'Crown hair');};
+  const layer=(group,roots,options)=>{
+    // Computers wear locks of fine flat strands; phones keep a few thick tubes.
+    if(detail){const paths=lockPaths(roots,options);for(const [name,own] of [['Lower hair',p=>p.crown<hair.hatLine],['Crown hair',p=>p.crown>=hair.hatLine]]){const m=new THREE.Mesh(ribbonGeometry(paths.filter(own)),hair.strands);m.name=name;m.castShadow=m.receiveShadow=true;group.add(m);}return;}
+    const paths=curlPaths(roots,options);add(group,paths.filter(p=>p.crown<hair.hatLine),3,'Lower hair');add(group,paths.filter(p=>p.crown>=hair.hatLine),3,'Crown hair');};
   if(cap){const m=new THREE.Mesh(cap,hair.material);m.name='Hair cap';hair.cap.add(m);cap.computeBoundingBox();cap.boundingBox.getCenter(join);}
   // Roots are measured now, in the resting pose; each style is modelled the first time it is worn.
   const make={};
-  if(styles.includes('curls')){const roots=rooted(detail?900:190);make.curls=()=>layer(hair.curls,roots,detail?{}:{segments:11,radius:.0066,coil:.0095});}
-  if(styles.includes('short')){const roots=rooted(detail?2600:260);make.short=()=>layer(hair.short,roots,detail?{length:.03,segments:6,coil:.0032,radius:.0022,turns:.5}:{length:.036,segments:5,coil:.004,radius:.0075,turns:.4});}
-  if(styles.includes('bun'))make.bun=()=>add(hair.bun,bunPaths(join.add(new THREE.Vector3(0,.018,-.016)),detail?{}:{strands:16,segments:12}),detail?5:3,'Bun');
+  if(styles.includes('curls')){const roots=rooted(detail?640:190);make.curls=()=>layer(hair.curls,roots,detail?{strands:6}:{segments:11,radius:.0066,coil:.0095});}
+  if(styles.includes('short')){const roots=rooted(detail?1900:260);make.short=()=>layer(hair.short,roots,detail?{strands:3,length:.032,segments:7,coil:.0036,width:.0013,turns:.6}:{length:.036,segments:5,coil:.004,radius:.0075,turns:.4});}
+  if(styles.includes('bun'))make.bun=()=>add(hair.bun,bunPaths(join.add(new THREE.Vector3(0,.018,-.016)),detail?{strands:70,rope:.075,loose:1}:{strands:16,segments:12}),detail?4:3,'Bun');
   hair.grow=style=>{const build=make[style];if(build){delete make[style];build();}};
 }
 
@@ -48,7 +52,7 @@ function makeAccessories(real) {
     backpack.add(new THREE.Mesh(new THREE.TubeGeometry(curve,14,.012,5,false),clothMaterial(0x41586b)));
   }
   hat.traverse(o=>{if(o.isMesh)o.castShadow=true}); backpack.traverse(o=>{if(o.isMesh)o.castShadow=true});
-  const hair = {curls:new THREE.Group(),short:new THREE.Group(),bun:new THREE.Group(),cap:new THREE.Group(),material:makeHairMaterial(real),hatLine:.165}; head.add(hair.curls,hair.short,hair.bun,hair.cap,hat); torso.add(backpack);
+  const hair = {curls:new THREE.Group(),short:new THREE.Group(),bun:new THREE.Group(),cap:new THREE.Group(),material:makeHairMaterial(real),strands:makeHairMaterial(real,true),hatLine:.165}; head.add(hair.curls,hair.short,hair.bun,hair.cap,hat); torso.add(backpack);
   const uniform = clothMaterial(0x172b45), uniformTrim = new THREE.MeshStandardMaterial({color:0xb6a56d,roughness:.42,metalness:.48});
   const cap = new THREE.Mesh(new RoundedBoxGeometry(.25,.14,.27,4,.035),uniform); cap.position.set(0,.195,-.015); policeCap.add(cap);
   const visor = new THREE.Mesh(new RoundedBoxGeometry(.27,.025,.19,3,.01),uniform); visor.position.set(0,.132,.065); policeCap.add(visor);
@@ -102,6 +106,7 @@ export function retargetMotion(clip, source, target) {
 export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError = console.warn, baseURL = new URL('./characters/',import.meta.url).href, crowdLimit = {}, detailRadius=Infinity, detailConcurrency=Infinity, drawRadius=Infinity, detailDrawRadius=Infinity, detailDrawLimit=Infinity, residencyRadius=Infinity, realistic=false } = {}) {
   const loader = new GLTFLoader();
   const templates = new Map(), animations = new Map(), actors = [];
+  const shadows = createCharacterShadows(scene);
   const masks = new Map(), maskLoader = new THREE.TextureLoader();
   // `real` is shared by every person's materials; devices that never get the new look compile without it.
   const real = realistic ? { value: 0 } : null;
@@ -170,7 +175,7 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     data.accessories.hatMaterial.color.setHex(a.hatColor??0xe0b957);data.accessories.backpackMaterial.color.setHex(a.backpackColor??0x657e92);
     const style=data.tone?hairstyle(data.tone,a.style):a.style;data.accessories.hair.grow?.(style);if(data.uniforms.avatarTail)data.uniforms.avatarTail.value=style?0:1;
     data.accessories.hair.curls.visible=style==='curls'; data.accessories.hair.bun.visible=style==='bun';if(data.accessories.hair.cap){data.accessories.hair.cap.visible=!!style;data.accessories.hair.short.visible=style==='short';}
-    data.accessories.hair.material.color.setHex(a.hair??0x483c35);
+    data.accessories.hair.material.color.setHex(a.hair??0x483c35);data.accessories.hair.strands?.color.setHex(a.hair??0x483c35);
     if(data.accessories.rideHelmet){data.accessories.rideHelmet.visible=!!data.riding;data.accessories.cycleHelmet.visible=data.riding?.kind==='bicycle';data.accessories.motorHelmet.visible=data.riding?.kind==='motorcycle';if(data.riding)for(const name of ['curls','short','bun'])if(data.accessories.hair[name])data.accessories.hair[name].visible=false;}
     data.accessories.hat.visible=!!a.wardrobe?.hat&&!data.riding;for(const strands of [data.accessories.hair.curls,data.accessories.hair.short])for(const part of strands?.children||[])part.visible=part.name!=='Crown hair'||!(data.accessories.hat.visible||data.police||data.firefighter);data.accessories.backpack.visible=!!a.wardrobe?.backpack;
   }
@@ -214,7 +219,8 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         const prepare=m=>{const part=materialPart(m.name),mat=data.customizable?makeAvatarMaterial(m,part,data.uniforms,maps[part],real):makeCrowdMaterial(m,part,real);if(part==='strands'){mat.userData.strands=true;mat.alphaToCoverage=smoothHair;}return mat;};
         mesh.material=Array.isArray(mesh.material)?mesh.material.map(prepare):prepare(mesh.material);
       });
-      actor.updateMatrixWorld(true);data.contacts=[];data.jumpBones=[];source.traverse(bone=>{if(bone.isBone&&/[ _](L|R)[ _](Thigh|Calf|UpperArm)$/.test(bone.name))data.jumpBones.push(bone);if(bone.isBone&&/[ _](L|R)[ _]Foot$/.test(bone.name)){const pos=bone.getWorldPosition(new THREE.Vector3());data.contacts.push({bone,soleDepth:pos.y-actor.position.y});}});
+      actor.updateMatrixWorld(true);data.contacts=[];data.jumpBones=[];source.traverse(bone=>{if(bone.isBone&&/[ _](L|R)[ _](Thigh|Calf|UpperArm)$/.test(bone.name))data.jumpBones.push(bone);if(bone.isBone&&/[ _](L|R)[ _]Foot$/.test(bone.name)){const pos=bone.getWorldPosition(new THREE.Vector3());data.contacts.push({bone,soleDepth:pos.y-actor.position.y,toe:bone.children.find(b=>b.isBone&&/Toe0$/.test(b.name))||null});}});
+      if(data.uniforms)source.traverse(m=>{if(m.isMesh&&/body/i.test(m.material.name))data.uniforms.avatarCloth.value=clothScale(m.geometry,data.height);});
       data.mixer=new THREE.AnimationMixer(source);data.actions={};
       for(const {name,gltf:motion} of clips){const clip=retargetMotion(motion.animations[0],motion.scene,source);clip.name=name;data.actions[name]=data.mixer.clipAction(clip);}
       if(data.customizable){
@@ -309,7 +315,26 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
     for(const resource of active)releasedResources.delete(resource);
     for(const resource of all)if(!active.has(resource)&&!releasedResources.has(resource)){resource.dispose();releasedResources.add(resource);}
   }
-  function update(dt,player) {
+  const footAt=new THREE.Vector3(),toeAt=new THREE.Vector3();
+  // After every pose is final, so patches never trail the shoes.
+  function groundPeople(player,lights){
+    shadows.begin();
+    for(const actor of actors){
+      const data=actor.userData.character;if(!actor.visible||!actor.parent||!data.renderRoot.visible||data.riding||data.resting)continue;
+      if(player&&actor!==player&&actor.position.distanceTo(player.position)>SHADOW_RANGE)continue;
+      const p=actor.position,ground=groundHeight(p.x,p.z,p.y),lift=Math.max(0,p.y-ground),height=data.height||1.4,size=height/1.6;
+      if(data.detailRoot.visible&&data.contacts)for(const {bone,soleDepth,toe} of data.contacts){
+        bone.getWorldPosition(footAt);let ax=Math.sin(actor.rotation.y),az=Math.cos(actor.rotation.y),reach=.09*size;
+        if(toe){toe.getWorldPosition(toeAt);const dx=toeAt.x-footAt.x,dz=toeAt.z-footAt.z,d=Math.hypot(dx,dz);if(d>.02){ax=dx/d;az=dz/d;reach=d*.55;}}
+        const x=footAt.x+ax*reach,z=footAt.z+az*reach,floor=groundHeight(x,z,p.y);shadows.foot(x,floor,z,ax,az,Math.min(footAt.y-soleDepth,toe?toeAt.y-.015*size:Infinity)-floor,size);
+      }
+      if(data.seated)continue;
+      shadows.body(p.x,ground,p.z,lift,size);
+      for(const s of lampShadows(p,ground,height,lights))shadows.cast(p.x,ground,p.z,s,lift,size);
+    }
+    shadows.end();
+  }
+  function update(dt,player,lights=[]) {
     updateResidency(player);
     const detailed=new Set(actors.filter(actor=>actor.visible&&actor.userData.character.ready&&(!player||actor.position.distanceTo(player.position)<=detailDrawRadius)).sort((a,b)=>a===player?-1:b===player?1:!player?0:a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position)).slice(0,detailDrawLimit));
     for(const actor of actors){
@@ -350,11 +375,12 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(data.anchors)for(const frame of data.anchors)updateAnchor(actor,frame);
       if(data.face){if(real.value&&range<FACE_RANGE)data.face.update(dt,data.life,{seed:data.seed,talking:/^talk/.test(data.active),asleep:!!data.resting,target:player&&actor!==player&&range<5?eyeLevel.set(player.position.x,player.position.y+(player.userData.character?.height||1.4)*.92,player.position.z):null});else data.face.reset();}
     }
+    groundPeople(player,lights);
   }
   // Skin, eyes, hair shine and moving faces. `smooth` softens hair edges when the picture is multisampled.
   function setRealistic(on,{smooth=false}={}) {
     if(!real)return;real.value=on?1:0;const next=on&&smooth;if(next===smoothHair)return;smoothHair=next;
     for(const actor of actors)actor.userData.character.source?.traverse(m=>{if(m.isMesh)for(const mat of [m.material].flat())if(mat.userData.strands){mat.alphaToCoverage=next;mat.needsUpdate=true;}});
   }
-  return { create,setRealistic,setAppearance,setSeated,setResting,setRiding,setActivity,update,actors,ready:()=>Promise.all([...pending]) };
+  return { shadows,create,setRealistic,setAppearance,setSeated,setResting,setRiding,setActivity,update,actors,ready:()=>Promise.all([...pending]) };
 }

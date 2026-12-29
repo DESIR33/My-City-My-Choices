@@ -61,13 +61,47 @@ export function curlPaths(roots,{segments=20,seed=11,length=.09,coil=.0078,radiu
  });
 }
 
+// Curls as locks: several fine strands wind down together around one spiral, a little out of step with each other,
+// with a few loose ones. That is what separates curls from single thick tubes.
+export function lockPaths(roots,{strands=6,segments=15,seed=11,length=.094,coil=.0082,width=.0017,turns:wind=1}={}){
+ const random=hairRandom(seed),guides=curlPaths(roots,{segments,seed,length,coil,radius:width,turns:wind}),paths=[],push=new THREE.Vector3(),along=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3();
+ guides.forEach((guide,g)=>{
+  const tone=.72+random()*.5,warm=.94+random()*.14,last=guide.points.length-1;
+  for(let s=0;s<strands;s++){
+   const loose=s===strands-1&&g%3===0,angle=s/strands*Math.PI*2+random()*.9,spread=width*(loose?3.4:1.05+random()*.7),slip=random()*.12,cut=loose?1:.84+random()*.16,points=[];
+   for(let i=0;i<=last;i++){
+    const t=i/last*cut,f=t*last,k=Math.min(last-1,Math.floor(f)),point=guide.points[k].clone().lerp(guide.points[k+1],f-k);
+    along.copy(guide.points[k+1]).sub(guide.points[k]).normalize();a.set(1,0,0).addScaledVector(along,-along.x).normalize();b.crossVectors(along,a);
+    const turn=angle+t*(2.2+slip*8),r=spread*(.45+Math.min(1,t*3))*(loose?1+t:1.15-.45*t);push.copy(a).multiplyScalar(Math.cos(turn)*r).addScaledVector(b,Math.sin(turn)*r);points.push(point.add(push));
+   }
+   paths.push({points,radius:width*(loose?.5:.8+random()*.4),shade:tone*(.86+random()*.28),warm,crown:guide.crown});
+  }
+ });
+ return paths;
+}
+// Flat strands lying on the surface of the hair, two triangles a step. Their normals fan out across the width, so
+// each one still shades like something round, and `flow` carries its direction for the shine.
+export function ribbonGeometry(paths,centre=new THREE.Vector3(0,.09,-.01)){
+ const position=[],normal=[],color=[],flow=[],index=[],t=new THREE.Vector3(),out=new THREE.Vector3(),side=new THREE.Vector3(),n=new THREE.Vector3();
+ for(const {points,radius,shade=1,warm=1} of paths){
+  const base=position.length/3,last=points.length-1;
+  points.forEach((p,i)=>{
+   t.copy(points[Math.min(last,i+1)]).sub(points[Math.max(0,i-1)]).normalize();out.copy(p).sub(centre).normalize();side.crossVectors(t,out);if(side.lengthSq()<1e-5)side.set(1,0,0);side.normalize();out.crossVectors(side,t).normalize();
+   const k=i/last,w=radius*Math.min(1,.6+k*3)*(1-Math.pow(k,4)*.85),tone=shade*(.34+.72*Math.pow(k,.7));
+   for(const e of [-1,1]){position.push(p.x+side.x*w*e,p.y+side.y*w*e,p.z+side.z*w*e);n.copy(out).addScaledVector(side,e*.95).normalize();normal.push(n.x,n.y,n.z);color.push(tone*warm,tone,tone*(2-warm));flow.push(t.x,t.y,t.z);}
+   if(i){const a=base+i*2;index.push(a-2,a-1,a,a-1,a+1,a);}
+  });
+ }
+ const g=new THREE.BufferGeometry();for(const [name,list] of [['position',position],['normal',normal],['color',color],['flow',flow]])g.setAttribute(name,new THREE.Float32BufferAttribute(list,3));g.setIndex(index);return g;
+}
+
 // A wound bun: ropes of hair spiralling over a flattened ball behind the crown.
-export function bunPaths(centre,{size=.042,strands=30,segments=26,seed=5}={}){
+export function bunPaths(centre,{size=.042,strands=30,segments=26,seed=5,rope=.135,loose=0}={}){
  const random=hairRandom(seed),axis=new THREE.Vector3(0,.45,-1).normalize(),x=new THREE.Vector3(1,0,0),y=new THREE.Vector3().crossVectors(axis,x),paths=[];
  for(let s=0;s<strands;s++){
-  const start=s/strands*Math.PI*2,layer=.93+random()*.1,points=[];
-  for(let i=0;i<=segments;i++){const t=i/segments,theta=.12+t*2.1,angle=start+t*2.6+Math.sin(t*5+s)*.06,r=size*layer*Math.sin(theta);points.push(centre.clone().addScaledVector(axis,size*.78*Math.cos(theta)).addScaledVector(x,Math.cos(angle)*r).addScaledVector(y,Math.sin(angle)*r));}
-  paths.push({points:points.reverse(),radius:size*.135*(.85+random()*.3),shade:.8+random()*.35});
+  const start=s/strands*Math.PI*2+loose*(random()-.5)*.35,layer=.93+random()*.1+loose*(random()-.35)*.12,wander=loose*(random()-.5),points=[];
+  for(let i=0;i<=segments;i++){const t=i/segments,theta=.12+t*2.1,angle=start+t*2.6+Math.sin(t*5+s)*.06+wander*Math.sin(t*3.1+start)*.9,r=size*layer*Math.sin(theta);points.push(centre.clone().addScaledVector(axis,size*.78*Math.cos(theta)).addScaledVector(x,Math.cos(angle)*r).addScaledVector(y,Math.sin(angle)*r));}
+  paths.push({points:points.reverse(),radius:size*rope*(.85+random()*.3),shade:.8+random()*.35});
  }
  return paths;
 }

@@ -14,7 +14,7 @@ export const roomGlow={value:1};
 export function createRoomLamps(scene){
  let lights=null,level=0,room=null,shown=null;
  function build(){lights=Array.from({length:POOL},()=>{const l=new THREE.SpotLight(0xffc88c,0,9,1.12,1,2);l.name='Room lamp';l.castShadow=false;l.visible=false;scene.add(l,l.target);return l;});}
- function aim(name){const r=ROOM_LAMPS[name];lights.forEach((l,i)=>{l.userData.power=0;l.color.setHex(0xffc88c);l.angle=.9;l.distance=9;
+ function aim(name){const r=ROOM_LAMPS[name];lights.forEach((l,i)=>{l.userData.power=0;l.userData.day=false;l.color.setHex(0xffc88c);l.angle=.9;l.distance=9;
    if(i===POOL-1){l.position.set(...r.window[0]);l.target.position.set(...r.window[1]);l.color.setHex(0xcfe0f2);l.angle=1.3;l.distance=16;l.userData.power=34;l.userData.day=true;}
    else if(i<r.pendants.length){const [x,z]=r.pendants[i];l.position.set(x,LAMP_HEIGHT,z);l.target.position.set(x,0,z);l.userData.power=30;}
    else{const t=r.tracks[i-r.pendants.length];if(t){l.position.set(...t[0]);l.target.position.set(...t[1]);l.angle=.95;l.userData.power=34;}}
