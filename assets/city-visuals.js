@@ -1,4 +1,5 @@
 import { addFoliageWind } from './foliage-wind.js';
+import {createEnvironmentFade} from './street-reflection.js';
 import { createShrubField } from './shrubs.js';
 import * as THREE from 'three';
 import {MAPLE_GROVE,COMMUNITY_HOMES,COMMUNITY_ROADS,communityRoadRect,mapleOnRoad,communityDriveway,communityReserved,withinRect} from './world-rules.js';
@@ -8,7 +9,7 @@ import {createCityMaterials} from './city-materials.js';
 import { createCityAtmosphere } from './city-atmosphere.js';
 import { installCitySky,SKY_FILL_NEUTRAL } from './city-sky.js';
 import { createLayeredSun } from './layered-sun.js';
-import { skyChanged } from './new-look-light.js';
+import { skyChanged,skyJumped } from './new-look-light.js';
 
 // All surface textures are original, deterministic, and generated locally.
 function randomSequence(seed = 1) {
@@ -226,26 +227,31 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
   // New look only: one layered sun replaces the single shadow map, and the sky
   // reflection follows the time of day. Both are created on first use and the
   // classic light and capture stay intact for switching back.
-  let layeredSun, reflectedSky=null, reflection=null, reflectionClock=Infinity, capturing=false, groundDisc=null, skyCapture=null;
-  function syncNewLook() {
+  let layeredSun, reflectedSky=null, fade=null, fadeClock=0, reflectionClock=Infinity, capturing=false, groundDisc=null, skyCapture=null, street=null;
+  // Nearby buildings join the sky capture. See street-reflection.js.
+  function setStreet(next){if(!mobile){street=next;reflectionClock=Infinity;}}
+  function syncNewLook(position) {
     const on=!mobile&&atmosphere.newLook;
     if(on&&layeredSun===undefined){layeredSun=createLayeredSun();if(layeredSun)scene.add(layeredSun);}
     if(layeredSun){layeredSun.visible=on;sun.visible=!on;layeredSun.color.copy(sun.color);layeredSun.intensity=sun.intensity;layeredSun.position.copy(lightDirection);}
     if(capturing)return;
     if(!on){scene.environment=environment.texture;reflectionClock=Infinity;return;}
-    const {sunDirection,skyNight}=atmosphere.sample,now={x:sunDirection.x,y:sunDirection.y,rain:atmosphere.rain,night:skyNight};
-    if(!reflectedSky||performance.now()-reflectionClock>700&&skyChanged(reflectedSky,now)||reflectionClock===Infinity){
-      reflectedSky=now;reflectionClock=performance.now();const old=reflection;
-      if(!groundDisc){groundDisc=new THREE.Mesh(new THREE.CircleGeometry(4000,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({fog:false}));groundDisc.position.y=-3;environmentScene.add(groundDisc);}
+    fade??=createEnvironmentFade(renderer);const tick=performance.now();fade.update(Math.min(.1,(tick-fadeClock)/1000));fadeClock=tick;
+    const {sunDirection,skyNight}=atmosphere.sample,now={x:sunDirection.x,y:sunDirection.y,rain:atmosphere.rain,night:skyNight},age=performance.now()-reflectionClock;
+    const travelled=street?street.moved(position):0,walked=!atmosphere.indoors&&age>500&&travelled>4;
+    const jumped=skyJumped(reflectedSky,now);
+    if(jumped||age>700&&skyChanged(reflectedSky,now)||walked||reflectionClock===Infinity){
+      const snap=!fade.texture||jumped||reflectionClock===Infinity||travelled>60;reflectedSky=now;reflectionClock=performance.now();
+      if(!groundDisc){groundDisc=new THREE.Mesh(new THREE.CircleGeometry(4000,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({fog:false}));groundDisc.position.y=-3.5;environmentScene.add(groundDisc);}
       // Without ground, everything below the horizon reflects bright sky.
       groundDisc.material.color.setHex(0x9c8868).multiplyScalar(.02+1.15*Math.min(1,sun.intensity/5.2));
+      if(street){if(street.mesh.parent!==environmentScene)environmentScene.add(street.mesh);street.place(position);street.light({direction:lightDirection,sun,environmentIntensity:scene.environmentIntensity,night:skyNight});}
       skyCapture??=new THREE.PMREMGenerator(renderer);const disc=uniforms.showSunDisc.value;uniforms.showSunDisc.value=0;
       // The sky model is far bluer than real skylight, which turned all shade blue. Only the capture is corrected.
       uniforms.citySkyFill.value=SKY_FILL_NEUTRAL;
-      try{reflection=skyCapture.fromScene(environmentScene,.04,.1,10000);}finally{uniforms.showSunDisc.value=disc;uniforms.citySkyFill.value=0;}
-      old?.dispose();
+      try{fade.show(skyCapture.fromScene(environmentScene,.04,.1,10000),snap);}finally{uniforms.showSunDisc.value=disc;uniforms.citySkyFill.value=0;}
     }
-    scene.environment=atmosphere.indoors?environment.texture:reflection.texture;
+    scene.environment=atmosphere.indoors?environment.texture:fade.texture;
   }
   // Shadows are redrawn once per frame, not once per render pass. The new look's
   // three layers alternate frames, at most a sixtieth of a second behind.
@@ -256,7 +262,7 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
   }
   function updateLighting(position,{reduced=false,indoors=false}={}) {
     if(!capturing)atmosphere.setIndoors(indoors);
-    syncNewLook();
+    syncNewLook(position);
     // Shorter far shadows accompany the automatic drop in picture detail.
     if(layeredSun)layeredSun.shadow.reach=reduced?.5:1;
     const x = Math.round(position.x / 6) * 6, z = Math.round(position.z / 6) * 6;
@@ -408,6 +414,7 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
   }
 
   return {
+    setStreet,
     asphalt: surface('asphalt', 0x41484c), concrete: surface('concrete', 0x92948f),
     grass: surface('grass', 0x3c6335), masonry: hex => surface('stone', hex),
     brick: hex => surface('brick', hex), siding: hex => surface('siding', hex), roofing: hex => surface('roof', hex),

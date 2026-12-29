@@ -118,3 +118,10 @@ Both columns are New look: before the light rebalance on the left, after on the 
 Full game, software renders.
 
 ![Daylight before and after](new-look-daylight.webp)
+
+## New look street light (2026-12-28)
+
+Both columns are New look: light captured from sky alone on the left, with the nearby street
+on the right. Look at the upper windows, most clearly at night. Full game, software renders.
+
+![Street light before and after](new-look-street-light.webp)
