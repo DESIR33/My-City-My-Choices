@@ -1,3 +1,4 @@
+import {homeCloset} from './boutique.js';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {textileStyle} from './home-life.js';
@@ -229,6 +230,16 @@ export function createLandmarkHouse({scene,visualKit,obstacles,groundSurfaces,su
  const groupOf=m=>{for(let p=m.parent;p&&p!==root;p=p.parent)if(p.userData.dynamicHouse)return p;return m;};
  const boxesFor=m=>{const b=new THREE.Box3().setFromObject(m,true);return b.max.y-b.min.y>.03?{minX:b.min.x,maxX:b.max.x,minY:b.min.y,maxY:b.max.y,minZ:b.min.z,maxZ:b.max.z}:null;};
  const bake=mergeHouseStatic(staticMeshes,dynamicMeshes,{boxesFor,groupOf});for(const p of proxies)p.bakeUv=bake.probeUv(p.group);for(const m of staticMeshes)m.removeFromParent();for(const mesh of bake.meshes){scene.add(mesh);batches.push(mesh);}
+ // The fitted cabinet uses the dresser footprint. Keep the lightmap UVs of
+ // the original furniture and walls stable by attaching its trim after batching.
+ const closet=homeCloset();closet.position.set(-4.3,H.upper,1);root.add(closet);
+ const center=closet.localToWorld(new THREE.Vector3(0,1.2,.32));
+ const nearestProbe=bake.layout.charts.filter(c=>c.kind==='probe').reduce((a,b)=>
+  a.center.distanceToSquared(center)<b.center.distanceToSquared(center)?a:b);
+ const uv=new Float32Array(closet.geometry.attributes.position.count*2);
+ for(let i=0;i<uv.length;i+=2)uv.set(nearestProbe.uv,i);
+ closet.geometry.setAttribute('houseBakeUv',new THREE.BufferAttribute(uv,2));
+ closet.material.onBeforeCompile=addHouseBake;
  // Baked indirect light: the lightmap, plus a coarse probe grid for characters.
  let probes=null;
  function applyBake(texture,data=null){if(texture){houseBakeUniforms.houseBakeMap.value=texture;houseBakeUniforms.houseBakeStrength.value=1;}if(data?.probes)probes=data.probes;}

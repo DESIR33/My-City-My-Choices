@@ -1,0 +1,180 @@
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {CLOTHES} from './wardrobe.js';
+
+const tops=CLOTHES.filter(item=>item.slot==='top'&&item.price);
+const oak=0x895538,walnut=0x472d23,brass=0xd8ac68,linen=0xeee0c7,ink=0x203735;
+const TAU=Math.PI*2;
+
+// Bake the static displays into a single vertex-coloured mesh per fixture.
+// No lights, texture fetches or extra skeletons are needed for shop stock.
+function display(name){
+ const parts=[];
+ function add(geometry,color,x,y,z,rotation=0){
+  const g=geometry.index?geometry.toNonIndexed():geometry;
+  g.rotateZ(rotation);g.translate(x,y,z);g.deleteAttribute('uv');
+  const rgb=new THREE.Color(color),colors=[];
+  for(let i=0;i<g.attributes.position.count;i++)colors.push(rgb.r,rgb.g,rgb.b);
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));parts.push(g);
+ }
+ const box=(color,x,y,z,w,h,d,r=0)=>add(new THREE.BoxGeometry(w,h,d),color,x,y,z,r);
+ const rod=(color,x,y,z,r,len,turn=0)=>add(new THREE.CylinderGeometry(r,r,len,10),color,x,y,z,turn);
+ function finish(){
+  const m=new THREE.Mesh(mergeGeometries(parts),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.74}));
+  m.name=name;m.castShadow=m.receiveShadow=true;return m;
+ }
+ // Cross-sections are [height, half width, depth radius, sideways offset].
+ function cloth(x,y,z,rows,item,folds=.008){
+  const pos=[],ix=[],colors=[],steps=24;
+  for(let j=0;j<rows.length;j++){
+   const [h,w,d,offset=0]=rows[j];
+   for(let i=0;i<steps;i++){
+    const a=TAU*i/steps,crease=Math.sin(7*a+.8*h)+.37*Math.cos(11*a-4*h);
+    const f=crease*folds*(1-j/rows.length);
+    pos.push(x+offset+(w+f)*Math.cos(a),y+h+f*.65,z+(d+f)*Math.sin(a));
+    const dyed=item.pattern&&j%4<2?0xe3e0cc:item.color;
+    const c=new THREE.Color(dyed).multiplyScalar((j===0||j===rows.length-1?.67:1)*(1+crease*.11));
+    colors.push(c.r,c.g,c.b);
+    const u=j*steps+i,v=j*steps+(i+1)%steps;
+    if(j)ix.push(u-steps,u,v,v,v-steps,u-steps);
+   }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(ix);g.computeVertexNormals();parts.push(g.toNonIndexed());
+ }
+ function shirt(x,y,z,item,model=false){
+  const t=model?.139:.048;
+  const rows=[[0,.25,t],[.018,.25,t],[.024,.248,t]];
+  for(let j=1;j<=17;j++)rows.push([.024+j*.03,.245-.026*Math.sin(j*.21),t+.012*Math.cos(j*.37)]);
+  rows.push([.575,.226,t],[.61,.108,.075],[.63,.107,.076]);
+  cloth(x,y,z,rows,item);
+  for(const s of [-1,1])cloth(x,y,z,[[.338,.084,t,s*.302],[.355,.084,t,s*.297],[.47,.092,t,s*.252],[.553,.076,t,s*.205],[.575,.038,t,s*.193]],item,.004);
+  if(!model){
+   for(const s of [-1,1])box(oak,x+s*.114,y+.609,z,.25,.026,.025,-s*.34);
+   add(new THREE.TorusGeometry(.047,.006,5,14,4.6),brass,x,y+.703,z);
+  }
+ }
+ return {add,box,rod,shirt,cloth,finish};
+}
+
+export function rack(){
+ const d=display('Thread & Sole · hanging collection');
+ for(let i=0;i<5;i++)d.shirt(0,1.42,(i-2)*.65,tops[i]);
+ return d.finish();
+}
+export function mannequin(itemIndex){
+ const d=display('Tailored window display');
+ for(const s of [-1,1]){
+  d.cloth(0,.39,0,[[0,.086,.091,s*.126],[.035,.087,.093,s*.126],[.36,.08,.088,s*.119],[.47,.09,.099,s*.111],[.75,.111,.10,s*.106],[.81,.105,.097,s*.1]],{color:itemIndex===3?0x80614b:0x344457},.004);
+  d.add(new RoundedBoxGeometry(.17,.1,.29,2,.044),linen,s*.127,.39,.044);
+  d.rod(linen,s*.317,1.35,0,.053,.44,s*.12);
+  d.add(new THREE.SphereGeometry(.061,10,8).scale(.8,1.5,.72),linen,s*.344,1.104,0);
+ }
+ d.rod(linen,0,1.805,0,.07,.18);
+ d.add(new THREE.SphereGeometry(.133,18,12).scale(.88,1.25,.96),linen,0,1.985,0);
+ d.shirt(0,1.13,0,tops[itemIndex],true);
+ const mesh=d.finish();mesh.rotation.y=-.62;return mesh;
+}
+
+export function homeCloset(){
+ const d=display('101 Maple Grove · fitted oak wardrobe');
+ d.box(walnut,0,1.67,-.25,3,1.45,.06);
+ for(const side of [-1,1]){
+  d.box(oak,1.46*side,1.67,0,.08,1.45,.6);
+  d.box(oak,side*.99,1.65,.27,.85,1.39,.066);
+  for(let j=0;j<10;j++)d.box(walnut,side*(.62+.078*j),1.65,.306,.013,1.33,.01);
+  d.rod(brass,side*.62,1.54,.328,.014,.28);
+ }
+ d.box(oak,0,2.41,0,3.02,.085,.61);
+ d.rod(brass,0,2.245,0,.015,1.2,Math.PI/2);
+ for(let i=0;i<3;i++)d.shirt((i-1)*.16,1.5,-.15+i*.155,tops[3-i]);
+ for(let i=0;i<4;i++)d.add(new RoundedBoxGeometry(.69,.086,.37,1,.019),[linen,ink,oak,linen][i],0,1.01+i*.092,0);
+ for(let i=0;i<3;i++)for(const x of [-.99,0,.99]){
+  d.box(oak,x,.19+i*.3,.315,.971,.28,.034);
+  d.rod(brass,x,.2+i*.3,.348,.011,.176,Math.PI/2);
+ }
+ return d.finish();
+}
+
+export function fittingRoom(scene){
+ const room=new THREE.Group();scene.add(room);
+ const d=display('Fitting room · walnut and brushed brass');
+ d.box(0x314641,0,1,-1.2,16,6,.1);
+ d.box(0x635041,0,-.063,0,16,.1,8);
+ for(const side of [-1,1]){
+  for(let i=0;i<18;i++)d.box(i%2?oak:0x754931,side*(1.04+i*.084),1.6,-1.08,.073,3.2,.13);
+  d.box(brass,side*.946,1.6,-1.08,.016,3.2,.05);
+ }
+ d.box(brass,0,.06,-1.12,12,.024,.06);
+ d.add(new THREE.CylinderGeometry(.855,.855,.021,96),0x96836a,0,-.012,0);
+ d.add(new THREE.TorusGeometry(.831,.004,5,96).rotateX(Math.PI/2),linen,0,0,0);
+ room.add(d.finish());
+ // Radial contact shadow on the mat, without a shadow pass.
+ const alpha=new Uint8Array(64*64*4);
+ for(let i=0;i<4096;i++)alpha[4*i+3]=Math.round(162*Math.max(0,1-((i%64-31.5)**2+(Math.floor(i/64)-31.5)**2)/1024)**3);
+ const tex=new THREE.DataTexture(alpha,64,64);tex.needsUpdate=true;
+ const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.08,.62),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=.002;room.add(shadow);
+ const key=new THREE.DirectionalLight(0xffe4c7,2.65),rim=new THREE.DirectionalLight(0xd6e8ff,2.15);
+ key.position.set(-3,4,3);rim.position.set(2,2,-3);
+ room.add(new THREE.HemisphereLight(0xfff7ee,0x947b69,1.16),key,rim,key.target,rim.target);
+ scene.environmentIntensity=.28;
+ return room;
+}
+
+// A tiled oak floor with staggered board ends. Generate it once on the CPU;
+// hardware mipmaps filter out grain and plank edges at a distance.
+export function shopFloor(){
+ const n=256,pixels=new Uint8Array(n*n*4);
+ let seed=17;
+ for(let i=0;i<n*n;i++){
+  const x=i%n,y=Math.floor(i/n),board=Math.floor(x/16),end=(y+board*73)%256;
+  seed=(1664525*seed+1013904223)>>>0;
+  const grain=x+.55*Math.sin(y*TAU/n*2+x*.4)+.4*Math.sin(y*TAU/n);
+  const tone=(x%16===0||end===0?.69:1)*(.91+.065*Math.sin(board*11)+.032*Math.cos(grain*5)+.042*Math.sin(grain*2)+.085*seed/4294967296);
+  pixels.set([187*tone,147*tone,108*tone,255],4*i);
+ }
+ const map=new THREE.DataTexture(pixels,n,n);
+ map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(3.5,5);
+ map.generateMipmaps=true;map.minFilter=THREE.LinearMipMapLinearFilter;map.magFilter=THREE.LinearFilter;
+ map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true;
+ return new THREE.MeshStandardMaterial({map,roughness:.57});
+}
+
+export function shopJoinery(){
+ const d=display('Thread & Sole · wall bays and cash desk');
+ // All the wall displays sit outside the walkable aisle. Leave the fire
+ // extinguisher and mirror accessible.
+ d.box(ink,45,2.24,20.34,6.95,4.05,.065);
+ for(let i=0;i<27;i++)d.box(i%2?oak:walnut,42.01+.23*i,1.09,20.4,.18,1.76,.075);
+ for(const x of [41.68,48.33])d.box(brass,x,2.26,20.42,.034,4,.055);
+ for(let i=0;i<42;i++)d.box(i%2?oak:walnut,42.57+i*.118,.75,22.59,.085,.91,.06);
+ d.box(brass,45,.285,22.605,5.01,.044,.062);
+ const palette=[linen,0xb56546,ink,0x748658,0xaba094,0x44415d];
+ for(const x of [35.46,48.54]){
+  const side=x<42?1:-1;
+  for(const z of [24.7,35.7]){
+   d.box(walnut,x,2,z,.09,3.45,4.45);
+   for(const end of [-1,1])d.box(brass,x+.14*side,2,z+2.13*end,.055,3.44,.032);
+   for(let k=0;k<4;k++){
+    const y=.61+.755*k;
+    d.box(oak,x+.085*side,y,z,.29,.061,4.26);
+    d.box(brass,x+.235*side,y,z,.012,.021,4.26);
+    for(let j=0;j<5;j++)for(let l=0;l<(j+k)%3+2;l++){
+     d.box(palette[(j+k*2+Math.floor(l/2))%6],x+.12*side,y+.083+l*.106,z+(j-2)*.81,.24,.1,.61-.018*l);
+    }
+   }
+  }
+ }
+ for(const x of [38,46]){
+  d.box(ink,x,4.24,30,.075,.085,17);
+  for(const z of [23,26,29,32,35,38]){
+   d.rod(brass,x,4.09,z,.081,.235);
+   d.rod(0xfff3dc,x,3.96,z,.077,.025);
+  }
+ }
+ d.box(0x324942,42,.217,32,2.81,.009,13.6);
+ for(const x of [40.7,43.3])d.box(brass,x,.223,32,.026,.003,13.47);
+ for(const z of [25.31,38.69])d.box(brass,42,.223,z,2.62,.003,.025);
+ return d.finish();
+}

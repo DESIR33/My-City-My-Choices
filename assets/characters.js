@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {tailoredBody,fittingGesture} from './tailoring.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import {footContactLift,advanceJumpPose} from './character-grounding.js';
@@ -41,12 +42,26 @@ function makeAccessories(real) {
   const profile = [new THREE.Vector2(.126,0),new THREE.Vector2(.123,.025),new THREE.Vector2(.108,.1),new THREE.Vector2(.09,.125),new THREE.Vector2(0,.13)];
   const crown = new THREE.Mesh(new THREE.LatheGeometry(profile,32), straw); crown.position.y = .205; hat.add(crown);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(.125,.128,.027,32,1,true), ribbon); band.position.y = .229; hat.add(band);
+  const piping=clothMaterial(0x302b26),brass=new THREE.MeshStandardMaterial({color:0xd6a962,roughness:.35,metalness:.62});
   const pack = new THREE.Mesh(new RoundedBoxGeometry(.25,.32,.105,4,.025), fabric); pack.position.set(0,-.035,-.15); backpack.add(pack);
-  const pocket = new THREE.Mesh(new RoundedBoxGeometry(.2,.13,.045,3,.014), clothMaterial(0x536c80)); pocket.position.set(0,-.1,-.21); backpack.add(pocket);
+  const pocket = new THREE.Mesh(new RoundedBoxGeometry(.2,.13,.045,3,.014), fabric); pocket.position.set(0,-.1,-.21); backpack.add(pocket);
   for (const side of [-1,1]) {
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(side*.09,.09,-.15),new THREE.Vector3(side*.12,.14,-.01),new THREE.Vector3(side*.105,.01,.1),new THREE.Vector3(side*.1,-.14,.05),new THREE.Vector3(side*.09,-.16,-.12)]);
-    backpack.add(new THREE.Mesh(new THREE.TubeGeometry(curve,14,.012,5,false),clothMaterial(0x41586b)));
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(side*.09,.09,-.15),new THREE.Vector3(side*.108,.116,-.023),new THREE.Vector3(side*.098,.01,.082),new THREE.Vector3(side*.1,-.14,.05),new THREE.Vector3(side*.09,-.16,-.12)]);
+    backpack.add(new THREE.Mesh(new THREE.TubeGeometry(curve,14,.012,5,false),piping));
   }
+  // Piping, brass pull, webbing and a leather patch follow the torso anchor.
+  function trim(parent,geometry,material,x,y,z){
+    const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
+  }
+  trim(backpack,new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+    [-.046,.102,-.14],[-.035,.149,-.14],[.035,.149,-.14],[.046,.102,-.14]
+  ].map(v=>new THREE.Vector3(...v))),12,.009,6),piping,0,0,0);
+  trim(backpack,new THREE.BoxGeometry(.182,.006,.006),piping,0,-.061,-.233);
+  trim(backpack,new THREE.BoxGeometry(.011,.032,.005),brass,.071,-.075,-.237).rotation.z=.25;
+  trim(backpack,new RoundedBoxGeometry(.057,.032,.006,2,.003),clothMaterial(0x925738),0,.043,-.204);
+  trim(backpack,new THREE.BoxGeometry(.037,.004,.002),brass,0,.043,-.208);
+  trim(hat,new THREE.TorusGeometry(.188,.003,5,48),ribbon,0,.2,0).rotation.x=Math.PI/2;
+  trim(hat,new THREE.BoxGeometry(.032,.021,.006),brass,.065,.229,.11).rotation.y=.54;
   hat.traverse(o=>{if(o.isMesh)o.castShadow=true}); backpack.traverse(o=>{if(o.isMesh)o.castShadow=true});
   const hair = {curls:new THREE.Group(),short:new THREE.Group(),bun:new THREE.Group(),cap:new THREE.Group(),material:makeHairMaterial(real),hatLine:.165}; head.add(hair.curls,hair.short,hair.bun,hair.cap,hat); torso.add(backpack);
   const uniform = clothMaterial(0x172b45), uniformTrim = new THREE.MeshStandardMaterial({color:0xb6a56d,roughness:.42,metalness:.48});
@@ -211,6 +226,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         data.accessories=makeAccessories(real);data.detailRoot.add(data.accessories.head,data.accessories.torso);
       }
       source.traverse(mesh=>{if(!mesh.isMesh)return;mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;
+        if(model==='child'&&data.customizable&&materialPart(mesh.material.name)==='body')mesh.geometry=tailoredBody(mesh.geometry);
         const prepare=m=>{const part=materialPart(m.name),mat=data.customizable?makeAvatarMaterial(m,part,data.uniforms,maps[part],real):makeCrowdMaterial(m,part,real);if(part==='strands'){mat.userData.strands=true;mat.alphaToCoverage=smoothHair;}return mat;};
         mesh.material=Array.isArray(mesh.material)?mesh.material.map(prepare):prepare(mesh.material);
       });
@@ -248,7 +264,11 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
     if(data.active===name)return;
     const previous=data.actions[data.active],next=data.actions[name];
     if(previous)previous.fadeOut(.2);
-    next.reset().fadeIn(.2).play();data.active=name;
+    // A fresh rig has no previous pose. A fade from zero would leave the
+    // bind pose on screen indefinitely when the first frame is paused.
+    next.reset();
+    if(previous)next.fadeIn(.2);
+    next.play();data.active=name;
   }
   function setResting(actor,rest=null){const d=actor.userData.character;d.resting=rest;d.seated=null;if(d.visual){d.visual.rotation.x=0;d.visual.position.y=0;}}
   function restingPose(actor,data){if(!data.visual)return;data.visual.rotation.x=-Math.PI/2;data.visual.position.y=0;actor.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(data.visual,true);data.visual.position.y+=actor.position.y+data.resting.height-bounds.min.y;actor.updateMatrixWorld(true);}
@@ -309,9 +329,14 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
     for(const resource of active)releasedResources.delete(resource);
     for(const resource of all)if(!active.has(resource)&&!releasedResources.has(resource)){resource.dispose();releasedResources.add(resource);}
   }
-  function update(dt,player) {
+  function update(dt,player,previewTime=0,gesture=null) {
     updateResidency(player);
-    const detailed=new Set(actors.filter(actor=>actor.visible&&actor.userData.character.ready&&(!player||actor.position.distanceTo(player.position)<=detailDrawRadius)).sort((a,b)=>a===player?-1:b===player?1:!player?0:a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position)).slice(0,detailDrawLimit));
+    // The wardrobe pauses gameplay. Give the player the next free loading slot
+    // even there, without starting nearby characters or advancing the clock.
+    if(player&&(previewTime>0||(dt>0&&player.visible))&&detailActive<detailConcurrency){
+      player.userData?.character?.loadDetail?.();
+    }
+    const detailed=new Set(actors.filter(actor=>(actor.visible||(actor===player&&previewTime>0))&&actor.userData.character.ready&&(!player||actor.position.distanceTo(player.position)<=detailDrawRadius)).sort((a,b)=>a===player?-1:b===player?1:!player?0:a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position)).slice(0,detailDrawLimit));
     for(const actor of actors){
       const data=actor.userData.character,x=actor.position.x,z=actor.position.z;
       const dx=x-data.last.x,dz=z-data.last.y,displacement=Math.hypot(dx,dz);data.last.set(x,z);
@@ -320,7 +345,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(data.renderRoot.visible&&data.renderRoot.parent!==actor)actor.add(data.renderRoot);
       else if(!data.renderRoot.visible&&data.ready)data.renderRoot.removeFromParent();
       data.detailRoot.visible=rich;data.fallback.visible=!rich;
-      if(!actor.visible||!data.renderRoot.visible)continue;
+      if((!actor.visible&&!(actor===player&&previewTime>0))||!data.renderRoot.visible)continue;
       actor.position.y=actor===player&&actor.userData.vertical?.managed?actor.userData.vertical.y:groundHeight(x,z,actor.position.y);
       const jumping=advanceJumpPose(data.jumpPose||(data.jumpPose={}),data.riding||data.seated||data.resting?null:actor.userData.vertical,dt);
       // The lightweight mobile fallback must lie on the mattress too, including
@@ -337,18 +362,36 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(!data.riding&&!data.seated&&!data.resting&&displacement>.025&&displacement<1){const heading=characterFacingYaw(dx,dz);if(heading!==null)actor.rotation.y=heading;}
       // Ignore teleports between businesses when selecting a movement animation.
       const speed=dt>0&&displacement<1?displacement/dt:0;data.speed=THREE.MathUtils.damp(data.speed,speed,12,dt);
-      data.life+=dt;let state=actor.userData.vertical?.grounded===false||data.seated||data.resting||data.riding?'idle':data.speed>.15?(data.speed>3.2?'run':'walk'):'idle';
+      data.life+=dt;let state=(actor===player&&previewTime>0)||actor.userData.vertical?.grounded===false||data.seated||data.resting||data.riding?'idle':data.speed>.15?(data.speed>3.2?'run':'walk'):'idle';
       if(data.seated&&data.seatedReady&&!data.resting&&!data.riding){const pick=seatedMotion(data.life,{seed:data.seed});if(data.actions[pick])state=pick;}
       else if(state==='idle'&&data.ambientReady&&!data.seated&&!data.resting&&!data.riding&&!(data.activity&&data.activity.type!=='idle')){const pick=ambientMotion(data.ambient,data.life,{seed:data.seed,turn:data.turn});if(data.actions[pick])state=pick;}
       setMotion(data,state);if(data.phone)data.phone.visible=PHONE_MOTIONS.includes(state);
       data.actions[state].setEffectiveTimeScale(state==='walk'||state==='run'?THREE.MathUtils.clamp(data.speed/(state==='run'?3.8:1.35),.65,1.9):1);
       if(data.interactive&&player&&actor!==player&&data.speed<.15&&actor.position.distanceTo(player.position)<5){const angle=Math.atan2(player.position.x-x,player.position.z-z),delta=Math.atan2(Math.sin(angle-actor.rotation.y),Math.cos(angle-actor.rotation.y));actor.rotation.y+=delta*Math.min(1,dt*3);}
-      data.phase+=dt;data.mixer.update(dt);if(data.resting)restingPose(actor,data);else if(data.seated)seatedPose(actor,data);else if(data.visual)data.visual.position.y=0;actor.updateMatrixWorld(true);
+      // Only the fitting-room avatar moves during a wardrobe pause.
+      const fitting=actor===player&&previewTime>0;
+      const poseDt=fitting?Math.min(.05,previewTime):dt;
+      if(data.uniforms?.clothMotion){
+        const motion=data.uniforms.clothMotion.value;
+        const pace=fitting||data.seated||data.resting||data.riding?0:Math.min(data.speed/3.8,1);
+        motion.y=THREE.MathUtils.damp(motion.y,pace,8,poseDt);
+        motion.x=(motion.x+poseDt*(1.9+motion.y*13))%(4*Math.PI);
+        const pack=data.accessories.backpack;
+        // The top follows the straps. Let the lower pouch trail the stride.
+        pack.rotation.z=.046*motion.y*Math.sin(motion.x*.5);
+        pack.position.y=.006*motion.y*Math.sin(motion.x-.7);
+      }
+      data.phase+=poseDt;data.mixer.update(poseDt);if(data.resting)restingPose(actor,data);else if(data.seated)seatedPose(actor,data);else if(data.visual)data.visual.position.y=0;actor.updateMatrixWorld(true);
+      if(fitting&&gesture){
+        fittingGesture(actor,data,gesture.slot,gesture.time);
+        gesture.time+=poseDt;
+        actor.updateMatrixWorld(true);
+      }
       if(data.riding)ridingPose(actor,data);else if(!data.resting)activityPose(actor,data);
       if(!data.riding&&!data.seated&&!data.resting){for(const bone of data.jumpBones||[])bone.rotation.x+=/Calf$/.test(bone.name)?jumping.calf:/Thigh$/.test(bone.name)?jumping.thigh:jumping.arm;if(data.visual)data.visual.position.y-=jumping.crouch;actor.updateMatrixWorld(true);}
       if(!data.riding&&!data.seated&&!data.resting&&actor.userData.vertical?.grounded!==false&&data.contacts?.length){actor.updateMatrixWorld(true);const points=data.contacts.map(({bone,soleDepth})=>({...bone.getWorldPosition(new THREE.Vector3()),soleDepth}));data.visual.position.y+=footContactLift(points,(x,z)=>groundHeight(x,z,actor.position.y));actor.updateMatrixWorld(true);}
       if(data.anchors)for(const frame of data.anchors)updateAnchor(actor,frame);
-      if(data.face){if(real.value&&range<FACE_RANGE)data.face.update(dt,data.life,{seed:data.seed,talking:/^talk/.test(data.active),asleep:!!data.resting,target:player&&actor!==player&&range<5?eyeLevel.set(player.position.x,player.position.y+(player.userData.character?.height||1.4)*.92,player.position.z):null});else data.face.reset();}
+      if(data.face){if(real.value&&range<FACE_RANGE)data.face.update(poseDt,fitting?data.phase:data.life,{seed:data.seed,talking:/^talk/.test(data.active),asleep:!!data.resting,target:player&&actor!==player&&range<5?eyeLevel.set(player.position.x,player.position.y+(player.userData.character?.height||1.4)*.92,player.position.z):null});else data.face.reset();}
     }
   }
   // Skin, eyes, hair shine and moving faces. `smooth` softens hair edges when the picture is multisampled.
