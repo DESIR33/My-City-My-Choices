@@ -211,3 +211,10 @@ All full game, software renders.
 Before on the left and after on the right for Willow Way and Cedar Run at 10 PM. Full game, software renders.
 
 ![Streets and homes before and after pole lamps and lantern light](new-look-neighborhood-night.webp)
+
+## Clothing store and home lamps
+
+Before on the left and after on the right: Thread & Sole from the door and from the tables, and the
+living room at 139 Willow Way. Full game, software renders.
+
+![Clothing store and living room before and after fittings and lamps](new-look-store-and-home-lamps.webp)

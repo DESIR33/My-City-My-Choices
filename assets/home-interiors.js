@@ -131,10 +131,12 @@ export function createRoomLights(scene,count=2){
   let current=null,key='';
   // spots: house-local {x,z,y} ceiling fixtures on the player's floor; the nearest two light up.
   function update(home,spots,p){
-    if(!home||!spots?.length){if(current!==null){for(const l of lights)l.intensity=0;current=null;key='';}return;}
+    if(!home||!spots?.length){if(current!==null){for(const l of lights)l.intensity=l.userData.full=0;current=null;key='';}return;}
     const world=spots.map(s=>({s,w:communityPoint(home,s.x,s.z)})),near=p?world.slice().sort((a,b)=>Math.hypot(a.w.x-p.x,a.w.z-p.z)-Math.hypot(b.w.x-p.x,b.w.z-p.z)):world,pick=near.slice(0,count);
     const next=home.id+':'+pick.map(o=>o.s.x.toFixed(2)+','+o.s.z.toFixed(2)+','+(o.s.y??ROOM_LIGHT.height)).join('|');current=home.id;if(next===key)return;key=next;
-    lights.forEach((l,i)=>{const o=pick[i];if(!o){l.intensity=0;return;}l.position.set(o.w.x,(o.s.y??ROOM_LIGHT.height+INTERIOR_FLOOR-.3)-.05,o.w.z);l.intensity=ROOM_LIGHT.intensity;});
+    lights.forEach((l,i)=>{const o=pick[i];if(!o){l.intensity=l.userData.full=0;return;}l.position.set(o.w.x,(o.s.y??ROOM_LIGHT.height+INTERIOR_FLOOR-.3)-.05,o.w.z);l.intensity=l.userData.full=ROOM_LIGHT.intensity;});
   }
-  return {lights,update,get current(){return current;}};
+  // The new look's own lamps (room-lamps.js) take over most of the light.
+  function dim(level){for(const l of lights)l.intensity=(l.userData.full||0)*(1-.8*level);}
+  return {lights,update,dim,get current(){return current;}};
 }

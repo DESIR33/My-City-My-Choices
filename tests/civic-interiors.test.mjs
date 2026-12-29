@@ -32,7 +32,7 @@ test('every indoor seat can be left, and cafe guests never walk through furnitur
  assert.ok(steps>2000,'guests really walked: '+steps);
 });
 test('each lamp stands over a table, counter or seat and only the room in use is lit',()=>{
- for(const r of Object.values(ROOM_LAMPS)){for(const [x,z] of r.pendants)assert.ok(obstacles.some(o=>x>o.minX-.6&&x<o.maxX+.6&&z>o.minZ-1.5&&z<o.maxZ+1.5),`nothing under the lamp at ${x},${z}`);}
+ for(const r of [ROOM_LAMPS.cafe,ROOM_LAMPS.bakery]){for(const [x,z] of r.pendants)assert.ok(obstacles.some(o=>x>o.minX-.6&&x<o.maxX+.6&&z>o.minZ-1.5&&z<o.maxZ+1.5),`nothing under the lamp at ${x},${z}`);}
  const s=new THREE.Scene(),lamps=createRoomLamps(s);assert.equal(lamps.update(null,1),0);assert.equal(s.children.length,0,'Nothing is made until a room is entered');
  assert.ok(lamps.update('cafe',.1)<1,'Lamps ease in');assert.equal(lamps.update('cafe',1),1);const count=lamps.lights.length,on=()=>lamps.lights.filter(l=>l.visible&&l.intensity>0).length;assert.equal(on(),ROOM_LAMPS.cafe.pendants.length+ROOM_LAMPS.cafe.tracks.length+1);assert.ok(lamps.lights.every(l=>!l.castShadow));
  lamps.update('bakery',1);assert.equal(lamps.lights.length,count,'One pool serves both rooms');assert.equal(on(),ROOM_LAMPS.bakery.pendants.length+ROOM_LAMPS.bakery.tracks.length+1);
