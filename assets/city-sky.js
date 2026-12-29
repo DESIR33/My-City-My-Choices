@@ -3,7 +3,7 @@
 // look keeps linear radiance, scaled to the city's exposure, so blue sky and
 // clouds are not compressed to white. Night colour overrides both.
 const OUTPUT='gl_FragColor = vec4( texColor, 1.0 );';
-export const NEW_LOOK_SKY=Object.freeze({coverage:.42,rainCoverage:.5,density:.45,elevation:.5});
+export const NEW_LOOK_SKY=Object.freeze({coverage:.42,rainCoverage:.58,density:.45,elevation:.5});
 // Exposure follows the sun: a low sun needs a brighter sky, a high sun a darker one.
 const GAIN=[[.05,1.7],[.12,1.1],[.32,.45],[.75,.27]];
 export function skyGain(sunHeight){
@@ -11,13 +11,16 @@ export function skyGain(sunHeight){
  for(let i=1;i<GAIN.length;i++)if(sunHeight<=GAIN[i][0]){const [a,x]=GAIN[i-1],[b,y]=GAIN[i];return x+(y-x)*(sunHeight-a)/(b-a);}
  return GAIN.at(-1)[1];
 }
+// Share of colour removed from the sky when it is captured as a light source.
+export const SKY_FILL_NEUTRAL=.42;
 export function installCitySky(sky){
  const material=sky.material,shader=material.fragmentShader;if(material.uniforms.cityLook)return material.uniforms;
  if(!shader.includes(OUTPUT)||!material.vertexShader.includes('varying float vSunfade;'))throw new Error('Unexpected Three.js sky shader. Review assets/city-sky.js for this Three.js version.');
- Object.assign(material.uniforms,{cityNight:{value:0},cityLook:{value:0},citySkyGain:{value:skyGain(1)}});
+ Object.assign(material.uniforms,{cityNight:{value:0},cityLook:{value:0},citySkyGain:{value:skyGain(1)},citySkyFill:{value:0}});
  material.uniforms.cloudCoverage.value=0;
- material.fragmentShader='uniform float cityNight;\nuniform float cityLook;\nuniform float citySkyGain;\nvarying float vSunfade;\n'+shader.replace(OUTPUT,`vec3 retColor = pow( texColor, vec3( 1.0 / ( 1.2 + ( 1.2 * vSunfade ) ) ) );
+ material.fragmentShader='uniform float cityNight;\nuniform float cityLook;\nuniform float citySkyGain;\nuniform float citySkyFill;\nvarying float vSunfade;\n'+shader.replace(OUTPUT,`vec3 retColor = pow( texColor, vec3( 1.0 / ( 1.2 + ( 1.2 * vSunfade ) ) ) );
 retColor = mix(retColor, texColor * citySkyGain, cityLook);
+retColor = mix(retColor, vec3(dot(retColor, vec3(.2126, .7152, .0722))), citySkyFill);
 vec3 nightColor = mix(vec3(.023, .038, .068), vec3(.005, .011, .027), smoothstep(0.0, .7, direction.y));
 retColor = mix(retColor, nightColor, cityNight);
 gl_FragColor = vec4( retColor, 1.0 );`);

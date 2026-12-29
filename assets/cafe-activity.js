@@ -9,19 +9,21 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
   function box(parent,material,x,y,z,w,h,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
   function cup(){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CylinderGeometry(.105,.075,.19,12),cream);g.add(body);const liquid=new THREE.Mesh(new THREE.CircleGeometry(.088,12),coffee);liquid.rotation.x=-Math.PI/2;liquid.position.y=.097;g.add(liquid);const handle=new THREE.Mesh(new THREE.TorusGeometry(.065,.018,6,12),cream);handle.position.x=.105;g.add(handle);return g;}
   function meal(){const g=new THREE.Group(),plate=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.025,16),cream);g.add(plate);box(g,bread,0,.065,0,.22,.09,.18);return g;}
-  box(root,steel,-25.5,1.75,-39.45,1.6,.64,.65);box(root,green,-25.5,2.09,-39.45,1.65,.13,.7);
-  for(const x of [-25.85,-25.2]){box(root,steel,x,1.43,-39.05,.06,.28,.2);box(root,coffee,x,1.295,-39.05,.035,.15,.035);}
-  box(root,steel,-25.5,1.33,-39.04,1.5,.07,.55);box(root,green,-27.25,1.62,-39.1,.38,.6,.4);
+  // Counter equipment that civic-interiors.js replaces in the new look. Cups, meals and the ticket board stay.
+  const classic=[],old=m=>{classic.push(m);return m;};
+  old(box(root,steel,-25.5,1.75,-39.45,1.6,.64,.65));old(box(root,green,-25.5,2.09,-39.45,1.65,.13,.7));
+  for(const x of [-25.85,-25.2]){old(box(root,steel,x,1.43,-39.05,.06,.28,.2));old(box(root,coffee,x,1.295,-39.05,.035,.15,.035));}
+  old(box(root,steel,-25.5,1.33,-39.04,1.5,.07,.55));old(box(root,green,-27.25,1.62,-39.1,.38,.6,.4));
   const prepCup=cup();prepCup.position.set(-25.85,1.4,-39.05);root.add(prepCup);
   const readyCup=cup();readyCup.position.set(-26.5,1.47,-38.45);readyCup.visible=false;root.add(readyCup);
   const readyMeal=meal();readyMeal.position.copy(readyCup.position);readyMeal.visible=false;root.add(readyMeal);
-  box(root,green,-26.5,1.35,-38.45,.8,.04,.5);
+  old(box(root,green,-26.5,1.35,-38.45,.8,.04,.5));
   const steam=new THREE.Group();for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.035,6,4),new THREE.MeshBasicMaterial({color:0xe9e6dc,transparent:true,opacity:.3,depthWrite:false}));steam.add(m);}root.add(steam);steam.position.set(-25.85,1.55,-39.05);
   const boardCanvas=document.createElement('canvas');boardCanvas.width=768;boardCanvas.height=192;const ctx=boardCanvas.getContext('2d'),texture=new THREE.CanvasTexture(boardCanvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const board=new THREE.Mesh(new THREE.PlaneGeometry(3.8,.95),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));board.position.set(-26.2,2.85,-40.72);root.add(board);
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(3.8,.95),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));board.position.set(-26.2,2.85,-40.64);root.add(board);
   let lastBoard='';function showBoard(a,b){const key=a+'|'+b;if(key===lastBoard)return;lastBoard=key;ctx.fillStyle='#173a36';ctx.fillRect(0,0,768,192);ctx.textAlign='center';ctx.fillStyle='#f3daab';ctx.font='bold 40px Arial';ctx.fillText(a,384,67);ctx.font='30px Arial';ctx.fillText(b,384,133);texture.needsUpdate=true;}
   showBoard('MAPLE CAFE','Order • Freshly prepare • Collect');
-  const lights=[];for(const [x,z] of [[-32,-34],[-23,-34],[-42,-87]]){box(root,new THREE.MeshBasicMaterial({color:0xffe5b5}),x,3.72,z,1.1,.055,.45);const light=new THREE.PointLight(0xffe2b7,23,17,2);light.position.set(x,3.3,z);root.add(light);lights.push(light);}
+  const lights=[];for(const [x,z] of [[-32,-34],[-23,-34],[-42,-87]]){old(box(root,new THREE.MeshBasicMaterial({color:0xffe5b5}),x,3.72,z,1.1,.055,.45));const light=new THREE.PointLight(0xffe2b7,23,17,2);light.position.set(x,3.3,z);root.add(light);lights.push(light);}
   const cashier=characters.create({x:-22,z:-40.05,model:'maya',customizable:true,shirt:0x174c46});cashier.rotation.y=0;cashier.name='Maple Cafe cashier';characters.setAppearance(cashier,{shirt:0x174c46,shoes:0x262925,skin:0xa97854,hair:0x32271f,style:'bun'});
   const heldCashier=cup();cashier.add(heldCashier);heldCashier.visible=false;
   const available=civicWorld.seats.filter(s=>s.type==='chair'&&s.z>=-34&&s.z<=-14&&s.x<-18&&s.x>-42).sort((a,b)=>a.z-b.z);
@@ -37,7 +39,7 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
   function seatRoute(c){const s=c.seat;if(s.z<-27)return [[-30,-30],[s.x,-31.5],[s.x,s.z]];return [[-30,-29],[-30,-24],[-30,s.z+2.4],[s.x,s.z+2.4],[s.x,s.z]];}
   function sit(c){const s=c.seat;c.actor.position.set(s.x,.21,s.z);c.actor.rotation.y=s.heading;characters.setSeated(c.actor,{height:s.height});c.phase='dining';c.timer=28+customers.indexOf(c)*3;const food=['sandwich','fruit'].includes(c.item);c.drink.visible=!food;c.food.visible=food;activity(c.actor,food?'eat':'sip',food?c.food:c.drink);}
   function start(c){active={customer:c,phase:'payment',time:1.8};c.phase='serving';c.bill.visible=true;activity(c.actor,'pay',c.bill);}
-  return {cashier,customers,queue,seats,root,
+  return {classic,cashier,customers,queue,seats,root,
     update(dt,state,playerActor){
       const player=playerActor.position;
       clock+=dt;const service=state.cafeService;if(!service)return;

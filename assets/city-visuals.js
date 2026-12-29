@@ -1,4 +1,5 @@
 import { addFoliageWind } from './foliage-wind.js';
+import {createEnvironmentFade} from './street-reflection.js';
 import { createShrubField } from './shrubs.js';
 import * as THREE from 'three';
 import {MAPLE_GROVE,COMMUNITY_HOMES,COMMUNITY_ROADS,communityRoadRect,mapleOnRoad,communityDriveway,communityReserved,withinRect} from './world-rules.js';
@@ -6,7 +7,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {createCityMaterials} from './city-materials.js';
 import { createCityAtmosphere } from './city-atmosphere.js';
-import { installCitySky } from './city-sky.js';
+import { installCitySky,SKY_FILL_NEUTRAL } from './city-sky.js';
+import { createLayeredSun } from './layered-sun.js';
+import { skyChanged,skyJumped } from './new-look-light.js';
 
 // All surface textures are original, deterministic, and generated locally.
 function randomSequence(seed = 1) {
@@ -27,9 +30,9 @@ function texture(image, anisotropy, color = false) {
   return map;
 }
 
-export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
+export function createCityVisuals(renderer, scene, {mobile = false, water = null} = {}) {
   const anisotropy = Math.min(mobile ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
-  const pbr=createCityMaterials({anisotropy});
+  const pbr=createCityMaterials({anisotropy,water:mobile?null:water});
   let shrubField=null;
   // Leaf-card shrubs, created on first use and shared by every planting bed.
   function shrub(x,y,z,options){shrubField??=createShrubField(scene,{anisotropy,mobile});return shrubField.add(x,y,z,options);}
@@ -116,6 +119,7 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
     const group = new THREE.Group(); group.position.set(x, -.07, z); group.name = 'Natural tree';
     const rng = randomSequence(Math.abs(Math.round(x * 83 + z * 217)) + 19);
     const species = speciesOverride ?? Math.floor(rng() * 3), tall = species === 1;
+    group.userData.tree = { size, species };
     const height = (tall ? 7.6 : 5.6) * size, spread = (tall ? 1.55 : 2.7) * size;
     const branchParts = [];
     function branch(a, b, radius) {
@@ -207,7 +211,8 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
   const environmentScene = new THREE.Scene(); environmentScene.add(sky.clone());
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(environmentScene, .06, .1, 10000);
-  scene.environment = environment.texture; scene.environmentIntensity = .42; pmrem.dispose();
+  // Materials that keep their own reference use this fixed daytime capture.
+  scene.environment = scene.userData.skyEnvironment = environment.texture; scene.environmentIntensity = .42; pmrem.dispose();
   const hemisphere = new THREE.HemisphereLight(0xbdd7ee, 0x38432f, .58);
   scene.add(hemisphere);
   const sun = new THREE.DirectionalLight(0xffe1ad, 2.5);
@@ -219,7 +224,47 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
   scene.add(sun, sun.target);
   let lastX = Infinity, lastZ = Infinity;
   const lastLightDirection=new THREE.Vector3();
-  function updateLighting(position) {
+  // New look only: one layered sun replaces the single shadow map, and the sky
+  // reflection follows the time of day. Both are created on first use and the
+  // classic light and capture stay intact for switching back.
+  let layeredSun, reflectedSky=null, fade=null, fadeClock=0, reflectionClock=Infinity, capturing=false, groundDisc=null, skyCapture=null, street=null;
+  // Nearby buildings join the sky capture. See street-reflection.js.
+  function setStreet(next){if(!mobile){street=next;reflectionClock=Infinity;}}
+  function syncNewLook(position) {
+    const on=!mobile&&atmosphere.newLook;
+    if(on&&layeredSun===undefined){layeredSun=createLayeredSun();if(layeredSun)scene.add(layeredSun);}
+    if(layeredSun){layeredSun.visible=on;sun.visible=!on;layeredSun.color.copy(sun.color);layeredSun.intensity=sun.intensity;layeredSun.position.copy(lightDirection);}
+    if(capturing)return;
+    if(!on){scene.environment=environment.texture;reflectionClock=Infinity;return;}
+    fade??=createEnvironmentFade(renderer);const tick=performance.now();fade.update(Math.min(.1,(tick-fadeClock)/1000));fadeClock=tick;
+    const {sunDirection,skyNight}=atmosphere.sample,now={x:sunDirection.x,y:sunDirection.y,rain:atmosphere.rain,night:skyNight},age=performance.now()-reflectionClock;
+    const travelled=street?street.moved(position):0,walked=!atmosphere.indoors&&age>500&&travelled>4;
+    const jumped=skyJumped(reflectedSky,now);
+    if(jumped||age>700&&skyChanged(reflectedSky,now)||walked||reflectionClock===Infinity){
+      const snap=!fade.texture||jumped||reflectionClock===Infinity||travelled>60;reflectedSky=now;reflectionClock=performance.now();
+      if(!groundDisc){groundDisc=new THREE.Mesh(new THREE.CircleGeometry(4000,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({fog:false}));groundDisc.position.y=-3.5;environmentScene.add(groundDisc);}
+      // Without ground, everything below the horizon reflects bright sky.
+      groundDisc.material.color.setHex(0x9c8868).multiplyScalar(.02+1.15*Math.min(1,sun.intensity/5.2));
+      if(street){if(street.mesh.parent!==environmentScene)environmentScene.add(street.mesh);street.place(position);street.light({direction:lightDirection,sun,environmentIntensity:scene.environmentIntensity,night:skyNight});}
+      skyCapture??=new THREE.PMREMGenerator(renderer);const disc=uniforms.showSunDisc.value;uniforms.showSunDisc.value=0;
+      // The sky model is far bluer than real skylight, which turned all shade blue. Only the capture is corrected.
+      uniforms.citySkyFill.value=SKY_FILL_NEUTRAL;
+      try{fade.show(skyCapture.fromScene(environmentScene,.04,.1,10000),snap);}finally{uniforms.showSunDisc.value=disc;uniforms.citySkyFill.value=0;}
+    }
+    scene.environment=atmosphere.indoors?environment.texture:fade.texture;
+  }
+  // Shadows are redrawn once per frame, not once per render pass. The new look's
+  // three layers alternate frames, at most a sixtieth of a second behind.
+  let shadowFrame=0, shadowLook=null;
+  function shadowsDue() {
+    const on=!!layeredSun?.visible,changed=on!==shadowLook;shadowLook=on;shadowFrame++;
+    return !on||changed||shadowFrame%2===0;
+  }
+  function updateLighting(position,{reduced=false,indoors=false}={}) {
+    if(!capturing)atmosphere.setIndoors(indoors);
+    syncNewLook(position);
+    // Shorter far shadows accompany the automatic drop in picture detail.
+    if(layeredSun)layeredSun.shadow.reach=reduced?.5:1;
     const x = Math.round(position.x / 6) * 6, z = Math.round(position.z / 6) * 6;
     if (x === lastX && z === lastZ && lastLightDirection.distanceToSquared(lightDirection)<1e-8) return;
     lastX = x; lastZ = z;lastLightDirection.copy(lightDirection);
@@ -244,12 +289,14 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
       renderer.shadowMap.enabled=false;
       // Capture a neutral daytime reference even when a saved game opens at
       // night. Its intensity follows the current time without six new renders.
+      capturing=true;
       vehicleEnvironment=atmosphere.captureDaylight(()=>{
         updateLighting(position);probe.update(renderer,scene);
         return generator.fromCubemap(target.texture);
       });
       return vehicleEnvironment.texture;
     } finally {
+      capturing=false;
       visibility.forEach(([object,visible])=>object.visible=visible);
       renderer.shadowMap.enabled=shadows;
       updateLighting(position);
@@ -346,8 +393,9 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
     scene.updateMatrixWorld(true);
     for (const root of groups) root.traverse(mesh => {
       if (!mesh.isMesh || mesh.isInstancedMesh || Array.isArray(mesh.material)) return;
-      const key = mesh.material.uuid + ':' + mesh.castShadow;
-      if (!batches.has(key)) batches.set(key, { material: mesh.material, castShadow: mesh.castShadow, geometry: [] });
+      // Buildings with a new-look replacement batch apart so they can be hidden.
+      const classic = !!(root.userData.classicSkin || mesh.userData.classicSkin), key = mesh.material.uuid + ':' + mesh.castShadow + ':' + classic;
+      if (!batches.has(key)) batches.set(key, { material: mesh.material, castShadow: mesh.castShadow, classicSkin: classic, geometry: [] });
       let geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
       geo.applyMatrix4(mesh.matrixWorld);
       for (const attribute of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(attribute)) geo.deleteAttribute(attribute);
@@ -358,7 +406,7 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
       if (!merged) throw new Error('Static architecture could not be combined.');
       const mesh = new THREE.Mesh(merged, batch.material);
       mesh.castShadow = batch.castShadow; mesh.receiveShadow = true;
-      mesh.name = 'Batched city architecture'; scene.add(mesh);
+      mesh.name = 'Batched city architecture'; mesh.userData.classicSkin = batch.classicSkin; scene.add(mesh);
       for (const geo of batch.geometry) geo.dispose();
     }
     for (const group of groups) scene.remove(group);
@@ -366,9 +414,10 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
   }
 
   return {
+    setStreet,
     asphalt: surface('asphalt', 0x41484c), concrete: surface('concrete', 0x92948f),
     grass: surface('grass', 0x3c6335), masonry: hex => surface('stone', hex),
     brick: hex => surface('brick', hex), siding: hex => surface('siding', hex), roofing: hex => surface('roof', hex),
-    stucco:hex=>surface('stucco',hex),wood:hex=>surface('wood',hex),pbr,windowMaterial, shrub, contactShadow, treeModel, addForest, forestHeight, shopSign, decorateCity, batchArchitecture, updateLighting, captureVehicleEnvironment, atmosphere,
+    stucco:hex=>surface('stucco',hex),wood:hex=>surface('wood',hex),pbr,windowMaterial, shrub, contactShadow, treeModel, addForest, forestHeight, shopSign, decorateCity, batchArchitecture, updateLighting, shadowsDue, lightDirection, sun, captureVehicleEnvironment, atmosphere,
   };
 }

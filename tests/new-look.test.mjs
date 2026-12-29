@@ -31,6 +31,7 @@ test('the sky keeps the classic response curve and night colour, and refuses an 
  assert.ok(f.includes('mix(retColor, nightColor, cityNight)'));
  assert.equal(f.match(/gl_FragColor =/g).length,1);
  assert.equal(sky.material.uniforms.cloudCoverage.value,0,'The classic look has no clouds');
+ assert.equal(sky.material.uniforms.citySkyFill.value,0,'The visible sky keeps its colour');assert.match(f,/citySkyFill\)/);
  const once=f;installCitySky(sky);assert.equal(sky.material.fragmentShader,once,'Installing twice changes nothing');
  const changed=new Sky();changed.material.fragmentShader='void main(){}';
  assert.throws(()=>installCitySky(changed),/sky shader/i);
@@ -53,6 +54,7 @@ test('sky exposure falls smoothly as the sun climbs',()=>{
 
 test('the reflection capture happens after the sky response is installed',()=>{
  const visuals=readFileSync(new URL('../assets/city-visuals.js',import.meta.url),'utf8');
+ assert.match(visuals,/citySkyFill\.value=SKY_FILL_NEUTRAL;[\s\S]{0,120}fromScene[\s\S]{0,120}citySkyFill\.value=0;/);
  assert.ok(visuals.indexOf('installCitySky(sky)')>0&&visuals.indexOf('installCitySky(sky)')<visuals.indexOf('pmrem.fromScene('));
 });
 
@@ -76,7 +78,7 @@ test('frame statistics report average, slowest frame and the worst full second',
 
 test('settings expose the switch on computers only and the frame loop counts every pass',()=>{
  assert.match(html,/chooseNewLook\(/);assert.match(html,/togglePerformance\(/);
- assert.match(html,/renderer\.info\.autoReset=false/);assert.match(html,/renderer\.info\.reset\(\);if\(!renderWardrobePreview\(\)\)cinema\.render/);
+ assert.match(html,/renderer\.info\.autoReset=false/);assert.match(html,/renderer\.info\.reset\(\);renderer\.shadowMap\.needsUpdate=visualKit\.shadowsDue\(\);if\(!renderWardrobePreview\(\)\)cinema\.render/);
 });
 
 test('the frame-rate display reports real numbers, never blocks clicks and removes itself',()=>{

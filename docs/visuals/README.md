@@ -54,3 +54,95 @@ are software renders at reduced size in Smooth mode, taken before the player's
 detailed model finished loading.
 
 ![Classic look on both versions, then the new sky preview](new-look-step-1.webp)
+
+## New look, step 2 (2026-12-28)
+
+Classic on the left, new look on the right: home by day, the corner by day, the
+corner at sunset and home at night. Software renders at reduced size with the
+player's loading placeholder. The corner by day was taken just before the final
+colour balance, which made shade slightly less blue.
+
+![Classic look beside the new look](new-look-step-2.webp)
+
+## New look, step 3 (2026-12-28)
+
+Rows 1 and 2 show the classic look on the left and the new look on the right,
+from the home and in front of the middle building. Row 3 is the new look at
+sunset and at night. Software renders with the player's loading placeholder.
+
+![New Maple Street buildings](new-look-step-3.webp)
+
+## New look, step 4 (2026-12-28)
+
+Rows 1 and 2 show the classic look on the left and all four new-look steps on the
+right. Row 3 is the new look on the home lawn by day and from the home at sunset.
+Software renders in Cinematic with the player's loading placeholder.
+
+![Grass, trees and worn streets](new-look-step-4.webp)
+
+## Lifelike people (2026-12-28)
+
+Top row is before, bottom row is after, in the same light and with the same chosen
+colours: two players, Mom's model and the cafe cashier. Software renders in Cinematic
+with New look on.
+
+![Characters before and after](lifelike-people.webp)
+
+## New look downtown (2026-12-28)
+
+Rows 1 and 2 show the classic look on the left and New look on the right, from the same
+spots in the full game. Row 3 shows two shopfronts in a small test scene, where shops use
+their fallback names. Oil stains were softened after row 1 was taken. Software renders.
+
+![Downtown before and after](new-look-downtown.webp)
+
+## New look civic buildings (2026-12-28)
+
+Rows 1 to 3 show the classic look on the left and New look on the right, from the same
+spots in the full game. Row 4 shows the cafe and clothing store doorways in a small test
+scene. Software renders.
+
+![Cafe, stations and clothing store before and after](new-look-civic.webp)
+
+## New look homes (2026-12-28)
+
+Rows 1 to 3 show the classic look on the left and New look on the right, from the same
+spots in the full game: 205 Maple Street by day and at sunset, and Maple Grove Lane. Row 4
+shows more homes in a small test scene. Software renders.
+
+![Homes before and after](new-look-homes.webp)
+
+## New look daylight (2026-12-28)
+
+Both columns are New look: before the light rebalance on the left, after on the right.
+Full game, software renders.
+
+![Daylight before and after](new-look-daylight.webp)
+
+## New look street light (2026-12-28)
+
+Both columns are New look: light captured from sky alone on the left, with the nearby street
+on the right. Look at the upper windows, most clearly at night. Full game, software renders.
+
+![Street light before and after](new-look-street-light.webp)
+
+## Better road and brick scans (2026-12-28)
+
+Before on the left, after on the right. The first three rows are close-ups in a small test
+scene. The last row is the full game. Software renders.
+
+![Road and brick before and after](new-look-real-surfaces.webp)
+
+## New look wet streets (2026-12-28)
+
+The first three rows are the same soaked streets in New look, before on the left and after on
+the right, in the full game. The last row is a small test scene in heavy rain. Software renders.
+
+![Wet streets before and after](new-look-wet-streets.webp)
+
+## New look cafe and bakery interiors (2026-12-29)
+
+The first row is the cafe in New look, with the old furniture on the left and the new on the
+right, in the full game. The rest are close-ups in a small test scene. Software renders.
+
+![Cafe and bakery interiors](new-look-cafe-bakery.webp)

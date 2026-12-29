@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {cityLightingAt} from './city-time.js';
 import {installCitySky,applySkyLook} from './city-sky.js';
+import {newLookLight} from './new-look-light.js';
 
 // Practical lighting uses fixed pools of non-shadow-casting lights. There are
 // never hundreds of real lights following the city's hundreds of fixtures.
@@ -9,8 +10,8 @@ const ENVIRONMENT_MATCH=.9;
 export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lightDirection, mobile=false}) {
   const streetLamps=[], glows=new Map(), vehicleCache=new WeakMap();
   const lampLights=[], headLights=[], vector=new THREE.Vector3(), target=new THREE.Vector3();
-  const overcastColor=new THREE.Color(0x78868d);
-  const skyUniforms=installCitySky(sky),nightSky=skyUniforms.cityNight;let newLook=false;
+  const overcastColor=new THREE.Color(0x78868d),neutralFill=new THREE.Color(0xf4ebdd);
+  const skyUniforms=installCitySky(sky),nightSky=skyUniforms.cityNight;let newLook=false,indoors=false;
 
   function radialTexture() {
     const size=64, bytes=new Uint8Array(size*size*4);
@@ -84,6 +85,16 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     scene.background.setHex(sample.fog);scene.fog.color.setHex(sample.fog);scene.fog.density=sample.fogDensity*(1+rain*.6);overcastColor.setHex(0x78868d).multiplyScalar(1-sample.night*.9);scene.background.lerp(overcastColor,rain*.4);scene.fog.color.copy(scene.background);
     sun.color.setHex(sample.sunColor);sun.intensity=sample.sun*(1-rain*.65);
     hemisphere.color.setHex(sample.top);hemisphere.groundColor.setHex(sample.ground);hemisphere.intensity=sample.hemi;
+    if(newLook){
+      const light=newLookLight(sample.hour,rain,scene.fog.color);scene.background.copy(scene.fog.color);scene.fog.density=light.fogDensity;
+      sun.intensity=sample.sun*light.sun;
+      // Rooms were lit against the classic fill; open sky would tint their walls blue.
+      if(!indoors){
+        hemisphere.intensity=sample.hemi*light.hemi;scene.environmentIntensity=light.env;
+        // The sky reflection already brings the blue; keep this fill near neutral.
+        hemisphere.color.lerp(neutralFill,.65*(1-sample.night));hemisphere.groundColor.lerp(neutralFill,.18*(1-sample.night));
+      }
+    }
     lightDirection.set(sample.lightDirection.x,sample.lightDirection.y,sample.lightDirection.z).normalize();
     sky.material.uniforms.sunPosition.value.set(sample.sunDirection.x,sample.sunDirection.y,sample.sunDirection.z);
     sky.material.uniforms.turbidity.value=2.2+sample.night*1.3+rain*7;nightSky.value=sample.skyNight;applySkyLook(skyUniforms,newLook,rain,sample.sunDirection.y);
@@ -155,6 +166,7 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     finally{newLook=look;applyPalette(hour,rain);lights.forEach((light,i)=>light.visible=visible[i]);if(headBeamMesh)headBeamMesh.visible=beamVisible;}
   }
   function setNewLook(value){value=!!value;if(value===newLook)return;newLook=value;if(Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
-  return {setNewLook,get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
-    get sample(){return sample;},get streetLamps(){return streetLamps;},get lampLights(){return lampLights;},get headLights(){return headLights;},get poolMesh(){return poolMesh;},get headBeamMesh(){return headBeamMesh;}};
+  function setIndoors(value){value=!!value;if(value===indoors)return;indoors=value;if(newLook&&Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
+  return {setNewLook,setIndoors,get indoors(){return indoors;},get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
+    get sample(){return sample;},get rain(){return Number.isFinite(lastRain)?lastRain:0;},get streetLamps(){return streetLamps;},get lampLights(){return lampLights;},get headLights(){return headLights;},get poolMesh(){return poolMesh;},get headBeamMesh(){return headBeamMesh;}};
 }

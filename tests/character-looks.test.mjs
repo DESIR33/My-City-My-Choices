@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync,existsSync} from 'node:fs';
+import * as THREE from 'three';
+import {CHARACTER_TONES,maskFile,materialPart,eyeColor,hairstyle,avatarUniforms,makeAvatarMaterial,makeCrowdMaterial,lightPeople} from '../assets/character-looks.js';
+import {scalpRoots,strandGeometry,curlPaths,bunPaths} from '../assets/character-hair.js';
+import {blinkAmount,speech,createFace,FACE} from '../assets/character-face.js';
+import {MODELS} from '../assets/character-roster.js';
+const compile=(material)=>{const shader={uniforms:{},fragmentShader:THREE.ShaderLib.standard.fragmentShader,vertexShader:''};material.onBeforeCompile(shader);return shader;};
+
+test('every recolourable model has its own maps and every map is small',()=>{
+ assert.deepEqual(Object.keys(CHARACTER_TONES).sort(),Object.keys(MODELS).filter(k=>!MODELS[k].crowd).sort());
+ let total=0;for(const key of Object.keys(CHARACTER_TONES))for(const part of ['head','body']){const file=new URL('../assets/characters/'+maskFile(key,part),import.meta.url);assert.ok(existsSync(file),key+' '+part);const b=readFileSync(file);assert.equal(b.toString('ascii',8,12),'WEBP');total+=b.length;}
+ assert.ok(total<120000,'maps stay under 120 KB together');
+});
+test('hair cards are hair, not shirts, and each model keeps hair it cannot swap',()=>{
+ assert.equal(materialPart('f001_opacity'),'strands');assert.equal(materialPart('f001_head'),'head');assert.equal(materialPart('f001_body'),'body');
+ for(const style of ['curls','bun','short'])assert.equal(hairstyle(CHARACTER_TONES.child,style),style);
+ assert.equal(hairstyle(CHARACTER_TONES.child,'ponytail'),null);assert.equal(hairstyle(CHARACTER_TONES.maya,'bun'),null);assert.equal(hairstyle(CHARACTER_TONES.mom,undefined),null);
+});
+test('a chosen skin comes out as chosen and deeper skin gets brown eyes',()=>{
+ for(const tone of Object.values(CHARACTER_TONES)){const [r,g,b]=tone.skin;assert.ok(r>g&&g>b);}
+ assert.equal(eyeColor(0xf0c8a8),null);assert.notEqual(eyeColor(0x7a4e35),null);
+});
+test('new-look shading compiles into every part only where it is offered',()=>{
+ assert.throws(()=>lightPeople('changed'),/light code changed/);
+ const real={value:1},uniforms=avatarUniforms(CHARACTER_TONES.mom);
+ for(const part of ['head','body','strands']){
+  const on=compile(makeAvatarMaterial(new THREE.MeshStandardMaterial(),part,uniforms,{},real));assert.equal(on.uniforms.personReal,real);assert.ok(on.fragmentShader.includes('personSpecular'));assert.ok(!on.fragmentShader.includes('#include <map_fragment>\n#include <map_fragment>'));
+  const phone=compile(makeAvatarMaterial(new THREE.MeshStandardMaterial(),part,uniforms,{}));assert.ok(!phone.fragmentShader.includes('personSpecular'),'phones compile the plain version');
+  assert.ok(compile(makeCrowdMaterial(new THREE.MeshStandardMaterial(),part,real)).fragmentShader.includes('personSpecular'));
+ }
+ assert.equal(makeCrowdMaterial(new THREE.MeshStandardMaterial(),'head').customProgramCacheKey(),new THREE.MeshStandardMaterial().customProgramCacheKey());
+});
+test('hair grows only from the marked scalp and stays finite and bounded',()=>{
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(.1,24,16)),actor=new THREE.Group();actor.position.set(5,1,9);actor.rotation.y=2;actor.add(mesh);actor.updateMatrixWorld(true);
+ const roots=scalpRoots(mesh,actor,new THREE.Vector3(),(u,v)=>v>.5,300);assert.equal(roots.length,300);
+ assert.ok(roots.every(r=>r.position.y>-.02&&r.position.length()<.101&&r.normal.dot(r.position)>0),'upper half, facing out, whatever way the actor stands');
+ const curls=strandGeometry(curlPaths(roots),3),bun=strandGeometry(bunPaths(new THREE.Vector3(0,.1,-.1)));
+ for(const g of [curls,bun]){g.computeBoundingSphere();assert.ok(g.boundingSphere.radius<.3);assert.ok([...g.attributes.position.array].every(Number.isFinite));}
+ assert.deepEqual(curlPaths(roots)[7].points[5],curlPaths(roots)[7].points[5],'repeatable');
+ assert.deepEqual(scalpRoots(mesh,actor,new THREE.Vector3(),()=>false,50),[]);
+});
+test('people blink briefly and now and then, lids close downward and faces return to rest',()=>{
+ for(const seed of [0,1,5,23]){let shut=0,blinks=0,was=false;for(let t=0;t<60;t+=.02){const c=blinkAmount(t,seed);assert.ok(c>=0&&c<=1);if(c>.5)shut++;if(c>.5&&!was)blinks++;was=c>.5;}assert.ok(blinks>=10&&blinks<=32,'blinks '+blinks);assert.ok(shut/3000<.09);}
+ for(let t=0;t<20;t+=.05)assert.ok(speech(t)>=0&&speech(t)<1.2);
+ const head=new THREE.Bone(),place=(name,x,y,z)=>{const b=new THREE.Bone();b.name='Bip01_'+name;b.position.set(x,y,z);head.add(b);return b;};
+ for(const [side,z] of [['L',.03],['R',-.03]]){place(side+'Eye',.102,.07,z);place(side+'EyeBlinkTop',.110,.078,z);place(side+'EyeBlinkBottom',.096,.081,z);}
+ const jaw=place('MJaw',.031,.012,0),source=new THREE.Group();source.add(head);const face=createFace(source,'Bip01'),lid=face.parts.LEyeBlinkTop,open=lid.position.x;
+ face.update(.05,1,{asleep:true});assert.ok(lid.position.x<open-.004,'the upper lid comes down');
+ for(let i=0;i<40;i++)face.update(.05,4.19,{seed:4,talking:true});assert.ok(jaw.quaternion.z>.02&&jaw.quaternion.z<=Math.sin(FACE.jaw*.6),'the jaw drops');
+ head.updateMatrixWorld(true);for(let i=0;i<40;i++)face.update(.05,1,{target:new THREE.Vector3(.1,1,.3)});assert.ok(new THREE.Vector3(0,1,0).applyQuaternion(face.parts.LEye.quaternion).z>.15,'eyes turn toward the target');
+ face.reset();assert.equal(lid.position.x,open);assert.ok(jaw.quaternion.equals(new THREE.Quaternion()));
+ assert.equal(createFace(new THREE.Group()),null);
+});
