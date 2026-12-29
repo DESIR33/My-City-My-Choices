@@ -6,6 +6,14 @@ import {createFacadeKit} from './facade-kit.js';
 // .35 m below head height. `furniture` is the list civic-world.js records as it places seats and tables.
 const F=.21,V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const OAK=0x9a6b42,WALNUT=0x5f4029,IRON=0x232b2b,CREAM=0xeee4d0,CRUST=0xb8742f,GOLD=0xd29a4c,CHOC=0x4a2a1b,BERRY=0x9c2638,SAGE=0x5f7a66,MUSTARD=0xc48f3a;
+// Soft dark patches under furniture: [x, z, half width, half depth, strength, flat share] each.
+export function furnitureShadows(dark,name){
+  const position=[],across=[],soft=[],index=[];for(const [x,z,w,d,k,flat] of dark){const n=position.length/3;for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){position.push(x+a*w,F+.036,z+b*d);across.push(a,b);soft.push(k,flat);}index.push(n,n+2,n+1,n,n+3,n+2);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));g.setAttribute('across',new THREE.Float32BufferAttribute(across,2));g.setAttribute('soft',new THREE.Float32BufferAttribute(soft,2));g.setIndex(index);
+  const m=new THREE.ShaderMaterial({name:'Furniture contact shadows',transparent:true,depthWrite:false,vertexShader:'attribute vec2 across;attribute vec2 soft;varying vec2 vAcross;varying vec2 vSoft;void main(){vAcross=across;vSoft=soft;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:'varying vec2 vAcross;varying vec2 vSoft;void main(){vec2 e=max(abs(vAcross)-vSoft.y,0.)/(1.-vSoft.y);float d=min(1.,length(e));gl_FragColor=vec4(.012,.007,.004,vSoft.x*(1.-d)*(1.-d)*(1.+2.*d));}'});
+  const mesh=new THREE.Mesh(g,m);mesh.name=name;mesh.renderOrder=1;return mesh;
+}
 export function buildCivicInteriors({visualKit,document=globalThis.document,furniture}){
  const kit=createFacadeKit({visualKit,name:'New look cafe and bakery'}),letters=kit.lettering(document,[{text:'ORDER HERE',colour:'#f0dfb6'},{text:'FRESHLY BAKED',colour:'#f0dfb6'},{text:'COFFEE  TEA  LUNCH',colour:'#f0dfb6'}]);
  const dark=[];let at=new THREE.Matrix4(),n=11;const rnd=()=>{n=(n*16807+11)%2147483647;return n/2147483647;};
@@ -24,19 +32,11 @@ export function buildCivicInteriors({visualKit,document=globalThis.document,furn
  for(const f of furniture){const indoor=f.z<-27&&f.z>-41||f.z<-80;kit.start(f.z<-60?'bakery':'cafe');place(f.x,F,f.z,f.heading||0);
   if(f.kind==='table'){if(f.umbrella)terraceTable(f.z<-60);else{const small=f.size<1.2;small?bistroTable(f.z<-60):roomTable();shade(f.x,f.z,small?.62:1.12,small?.62:1.12,.62,0);}}else if(f.kind==='sofa'){sofa();shade(f.x,f.z,1.5,.72,.7,.6);}else if(f.kind==='bench')bench(indoor);else if(indoor){roomChair();shade(f.x,f.z,.42,.42,.4,.1);}else terraceChair(f.z<-60);}
  cafe();bakery();
- const set=kit.finish();set.group.add(contactShadows());return set;
+ const set=kit.finish();set.group.add(furnitureShadows(dark,'New look cafe and bakery: contact shadows'));return set;
 
  // Soft dark patches where furniture meets the floor: the lamps above cast no shadow maps, and these are what
  // stops furniture floating. `flat` is the share of the patch that is fully dark before it fades.
  function shade(x,z,w,d,strength,flat){dark.push([x,z,w,d,strength,flat]);}
- function contactShadows(){
-  const position=[],across=[],soft=[],index=[];for(const [x,z,w,d,k,flat] of dark){const n=position.length/3;for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){position.push(x+a*w,F+.036,z+b*d);across.push(a,b);soft.push(k,flat);}index.push(n,n+2,n+1,n,n+3,n+2);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));g.setAttribute('across',new THREE.Float32BufferAttribute(across,2));g.setAttribute('soft',new THREE.Float32BufferAttribute(soft,2));g.setIndex(index);
-  const m=new THREE.ShaderMaterial({name:'Furniture contact shadows',transparent:true,depthWrite:false,vertexShader:'attribute vec2 across;attribute vec2 soft;varying vec2 vAcross;varying vec2 vSoft;void main(){vAcross=across;vSoft=soft;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:'varying vec2 vAcross;varying vec2 vSoft;void main(){vec2 e=max(abs(vAcross)-vSoft.y,0.)/(1.-vSoft.y);float d=min(1.,length(e));gl_FragColor=vec4(.012,.007,.004,vSoft.x*(1.-d)*(1.-d)*(1.+2.*d));}'});
-  const mesh=new THREE.Mesh(g,m);mesh.name='New look cafe and bakery: contact shadows';mesh.renderOrder=1;return mesh;
- }
-
  function roomChair(){
   soft('satin',OAK,0,.535,0,.46,.04,.45,.018);soft('inside',SAGE,0,.565,.01,.41,.035,.4,.017);
   for(const x of [-1,1]){rod('satin',OAK,V(x*.18,.54,.17),V(x*.215,0,.21),.019,.014);rod('satin',OAK,V(x*.18,.54,-.17),V(x*.215,0,-.24),.019,.014);rod('satin',OAK,V(x*.196,.24,.188),V(x*.196,.24,-.202),.009);

@@ -10,7 +10,7 @@ import {POLICE_STATION} from './police-force.js';
 const SHOPS=[
  {id:'cafe',x:CAFE.x,front:-27,w:22,d:14,glass:[1.4,10.8],glassTop:3.91,ceiling:4.1,top:5.3,wall:['brick',0x96604a],trim:0xc4b79f,paint:0x22392f,awning:[0x2f5a48,0xe0d8c4],stock:'dining',sign:0,letters:1.05,plaster:0xd9cdb6,panel:0x5d4632,floor:0x8f6a47,pendants:ROOM_LAMPS.cafe.pendants,tracks:ROOM_LAMPS.cafe.tracks},
  {id:'bakery',x:BAKERY.x,front:-80,w:14,d:20,glass:[1.4,6.9],glassTop:3.71,ceiling:3.98,top:9.1,storey:4.25,wall:['stucco',0xc8b797],trim:0xd9cfba,paint:0x24454c,awning:[0x8c3f3a,0xe6dcc8],stock:'dining',sign:1,letters:.92,plaster:0xe2d6bf,panel:0x4d6a69,floor:0xa07d56,pendants:ROOM_LAMPS.bakery.pendants,tracks:ROOM_LAMPS.bakery.tracks},
- {id:'clothing',x:CLOTHING_STORE.x,front:40,w:14,d:20,glass:[1.42,6.87],glassTop:3.61,ceiling:4.28,top:5.9,wall:['brick',0xb8a88e],trim:0xcfc5b0,paint:0x2b2c31,awning:[0x4a4f58,0xddd7ca],stock:'fashion',sign:2,letters:.86,plaster:0xe0d8ca,panel:0xcfc3b0,floor:0x9b8264,pendants:[],backShop:true},
+ {id:'clothing',x:CLOTHING_STORE.x,front:40,w:14,d:20,glass:[1.42,6.87],glassTop:3.61,ceiling:4.28,top:5.9,wall:['brick',0xb8a88e],trim:0xcfc5b0,paint:0x2b2c31,awning:[0x4a4f58,0xddd7ca],stock:'fashion',sign:2,letters:.86,plaster:0xe0d8ca,panel:0xcfc3b0,floor:0x9b8264,pendants:ROOM_LAMPS.clothing.pendants,backShop:true},
 ];
 export const CIVIC_SHOPS=Object.freeze(SHOPS.map(s=>Object.freeze(s)));
 export function buildCivicExteriors({visualKit,document=globalThis.document}){
