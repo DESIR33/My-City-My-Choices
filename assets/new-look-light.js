@@ -23,3 +23,7 @@ export function newLookLight(hour,rain=0,fog=new THREE.Color()){
 export function skyChanged(last,now){
  return !last||Math.abs(last.x-now.x)+Math.abs(last.y-now.y)>.035||Math.abs(last.rain-now.rain)>.12||Math.abs(last.night-now.night)>.08;
 }
+// Choosing Day, Sunset or Night changes the light at once, so the capture must not ease in behind it.
+export function skyJumped(last,now){
+ return !last||Math.abs(last.x-now.x)+Math.abs(last.y-now.y)>.2||Math.abs(last.rain-now.rain)>.4||Math.abs(last.night-now.night)>.2;
+}
