@@ -102,3 +102,14 @@ test('the new look keeps the daytime sun low, warm and slightly under-exposed, a
  kit.setNewLook(false);assert.ok(Math.abs(degrees(direction)-degrees(noon.lightDirection))<1e-6,'The classic sun is unchanged');assert.equal(renderer.toneMappingExposure,noon.exposure);
  assert.equal(lowSunHeight({x:0,y:-.2,z:-.55}),-.2,'A sun below the horizon stays there');assert.equal(skyRichness(.05),0,'Sunset keeps its own sky');assert.equal(skyRichness(.4),1);
 });
+
+test('rooms with lamps lose the even fill, and contact shading is stronger indoors',()=>{
+ const scene=new THREE.Scene();scene.background=new THREE.Color();scene.fog=new THREE.FogExp2();const hemisphere=new THREE.HemisphereLight(),renderer={toneMappingExposure:1},args={hour:15.5,position:new THREE.Vector3(),dt:.02};
+ const kit=createCityAtmosphere({renderer,scene,sky:new Sky(),sun:new THREE.DirectionalLight(),hemisphere,lightDirection:new THREE.Vector3()}),read=()=>[hemisphere.intensity,scene.environmentIntensity,renderer.toneMappingExposure];
+ kit.update(args);const classic=read();kit.setLamplit(1);assert.deepEqual(read(),classic,'The classic look ignores room lamps');kit.setLamplit(0);
+ kit.setNewLook(true);kit.setIndoors(true);const even=read();kit.setLamplit(1);const lit=read();assert.ok(lit[0]<even[0]*.6&&lit[1]<even[1]*.5&&lit[2]>even[2]);kit.setLamplit(0);assert.deepEqual(read(),even);
+ kit.setIndoors(false);const street=read();kit.setLamplit(1);assert.deepEqual(read(),street,'Streets are never dimmed');
+ let ratio=1;const r={getPixelRatio:()=>ratio,getSize:v=>v.set(640,360),setSize(){},setPixelRatio(v){ratio=v},getRenderTarget:()=>null,setRenderTarget(){},getClearColor(c){return c},getClearAlpha:()=>1,setClearColor(){},setClearAlpha(){},clear(){},render(){}};
+ const p=createCinematicRenderer(r,new THREE.Scene(),new THREE.PerspectiveCamera(),{width:640,height:360});p.setQuality('cinematic');const ao=p.passes.find(x=>x.constructor.name==='GTAOPass');for(const x of p.passes)x.render=()=>{};
+ p.render(.016);const outside=ao.blendIntensity;p.setContact(1);p.render(.016);assert.ok(ao.blendIntensity>outside*2.5);p.setContact(0);p.render(.016);assert.equal(ao.blendIntensity,outside);p.dispose();
+});

@@ -51,8 +51,11 @@ export function createCinematicRenderer(renderer,scene,camera,{mobile=false,widt
   // Apply the pixel budget before allocating any postprocessing targets.
   resize();try{if(composer&&sharp!==(quality==='ultra'))disposeComposer();if(!['ultra','cinematic'].includes(quality)||mobile)releaseAO();build();if(bloom)bloom.enabled=true;resize();}catch(error){quality='basic';disposeComposer();resize();onFallback('Cinematic effects could not start; standard rendering remains available.',error);}return quality;
  }
- function render(dt=0){if(quality==='basic'||!composer){renderer.render(scene,camera);return;}try{composer.render(Math.min(.1,Math.max(0,dt)));}catch(error){quality='basic';disposeComposer();renderer.setRenderTarget(null);resize();onFallback('Cinematic effects were disabled after a rendering error.',error);renderer.render(scene,camera);return;}
+ // Contact shading: light touch outdoors, much stronger and wider indoors where lamps leave real corners.
+ let contact=0;function setContact(value){contact=value;}
+ function render(dt=0){if(ao&&ao.userContact!==contact){ao.userContact=contact;ao.blendIntensity=.24+.5*contact;ao.updateGtaoMaterial({radius:.65-.1*contact,thickness:1.1-.75*contact,scale:1+.35*contact});}
+if(quality==='basic'||!composer){renderer.render(scene,camera);return;}try{composer.render(Math.min(.1,Math.max(0,dt)));}catch(error){quality='basic';disposeComposer();renderer.setRenderTarget(null);resize();onFallback('Cinematic effects were disabled after a rendering error.',error);renderer.render(scene,camera);return;}
   if(dt>.045&&dt<.2)slowFrames++;else slowFrames=Math.max(0,slowFrames-2);if(slowFrames>100&&!adaptive){adaptive=true;releaseAO();resize();}
  }
- return {setQuality,resize,render,get quality(){return quality;},get adaptive(){return adaptive;},get passes(){return composer?.passes||[];},dispose:disposeComposer};
+ return {setQuality,setContact,resize,render,get quality(){return quality;},get adaptive(){return adaptive;},get passes(){return composer?.passes||[];},dispose:disposeComposer};
 }
