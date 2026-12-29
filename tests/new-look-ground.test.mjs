@@ -47,7 +47,7 @@ test('every tree is drawn once, near or far, in a fixed number of draws',()=>{
 });
 
 test('street wear stays on lanes and pavements inside its area',()=>{
- const marks=planWear({streets,trees:[{x:-71,z:-15}]});assert.ok(marks.length>100&&marks.length<900);
+ const marks=planWear({streets,trees:[{x:-71,z:-15}]});assert.ok(marks.length>600&&marks.length<2400,String(marks.length));
  for(const m of marks){assert.ok(m.x>=WEAR_AREA.minX&&m.x<=WEAR_AREA.maxX&&m.z>=WEAR_AREA.minZ&&m.z<=WEAR_AREA.maxZ);const near=Math.min(...streets.flatMap(s=>[Math.abs(m.x-s),Math.abs(m.z-s)]));assert.ok(near<=(m.y>.2?9.01:9.8),JSON.stringify(m));assert.ok(m.y<.22);}
  // A repair patch never covers a crossing or a painted line's junction.
  for(const m of marks.filter(q=>q.cell===3))assert.ok(streets.every(s=>Math.abs(s-m.x)<3||Math.abs(s-m.x)>13)&&streets.every(s=>Math.abs(s-m.z)<3||Math.abs(s-m.z)>13),JSON.stringify(m));

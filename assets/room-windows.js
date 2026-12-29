@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 // Window glass with a room behind it. The room is worked out per pixel from the
 // viewing angle, so hundreds of windows cost one flat pane each and no geometry.
+// What a shop window shows. The number travels to the shader with each pane.
+export const SHOP_KINDS=Object.freeze({goods:1,flowers:2,dining:3,workshop:4,office:5});
+export function shopKind(name=''){
+ if(/FLOR|FLOWER|FERN/.test(name))return 'flowers';
+ if(/DINER|DELI|KETTLE|CRUST|CAFE/.test(name))return 'dining';
+ if(/MOTORS|HARDWARE|REPAIR|CYCLE/.test(name))return 'workshop';
+ if(/HOMES|OFFICES|HELP|MERIDIAN|ALDER|CEDAR|TRAVEL|STUDIO/.test(name))return 'office';
+ return 'goods';
+}
 export function roomPane({centre,normal,width,height,sill=.8,roomHeight=2.8,depth=4,seed=0,shop=false}){
  return {centre,normal,width,height,sill,roomHeight,depth,seed,shop};
 }
@@ -11,7 +20,7 @@ export function roomPanesGeometry(panes){
   [[-1,0],[1,0],[1,1],[-1,1]].forEach(([a,b],k)=>{
    const o=i*4+k,u=a*p.width/2;
    position.set([p.centre[0]+tx*u,p.centre[1]+b*p.height,p.centre[2]+tz*u],o*3);normal.set([nx,0,nz],o*3);
-   pane.set([u,b*p.height,p.width,p.height],o*4);room.set([p.seed,p.shop?1:0,p.sill,(p.roomHeight>3?310:270)+p.depth],o*4);
+   pane.set([u,b*p.height,p.width,p.height],o*4);room.set([p.seed,p.shop?(SHOP_KINDS[p.shop]||1):0,p.sill,(p.roomHeight>3?310:270)+p.depth],o*4);
   });
   index.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3);
  });
@@ -21,7 +30,7 @@ export function roomPanesGeometry(panes){
 export function createRoomGlass(){
  const uniforms={roomDay:{value:1},roomNight:{value:0}};
  const material=new THREE.MeshPhysicalMaterial({name:'Glass with rooms behind',color:0x050607,roughness:.06,metalness:0,ior:1.9});
- material.customProgramCacheKey=()=>'room-glass-v1';
+ material.customProgramCacheKey=()=>'room-glass-v2';
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms);
   shader.vertexShader='attribute vec4 pane;\nattribute vec4 room;\nvarying vec4 vPane;\nflat varying vec4 vRoom;\nvarying vec3 vRay;\n'+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
@@ -33,7 +42,7 @@ varying vec4 vPane;flat varying vec4 vRoom;varying vec3 vRay;
 float roomHash(float n){return fract(sin(n*91.345)*47453.5453);}
 float roomHash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 roomColour(){
- float seed=vRoom.x,shop=vRoom.y,tall=vRoom.w>300.0?3.1:2.7,deep=mod(vRoom.w,10.0);
+ float seed=vRoom.x,kind=vRoom.y,shop=min(kind,1.0),tall=vRoom.w>300.0?3.1:2.7,deep=mod(vRoom.w,10.0);
  float a=roomHash(seed),b=roomHash(seed+3.7),c=roomHash(seed+9.1);
  vec3 d=normalize(vRay);d.z=max(d.z,.02);
  vec3 p=vec3(vPane.x,vPane.y+vRoom.z,0.0);
@@ -52,13 +61,50 @@ vec3 roomColour(){
  }
  col*=mix(1.0,.34,clamp(h.z/deep,0.0,1.0));
  if(shop>.5){
-  // Goods on three shelves just inside the glass.
-  float s=.85/d.z;vec3 g=p+d*s;
-  if(s<t){float row=floor((g.y-.35)/.62),inside=(g.y-.35)-row*.62,cell=floor(g.x/.24),r=roomHash2(vec2(cell,row+seed*17.0));
-   if(row>=0.0&&row<3.0&&abs(g.x)<halfW-.25){
-    if(inside<.035)col=vec3(.30,.20,.12);
-    else if(r>.16&&inside<.2+.32*r&&abs(fract(g.x/.24)-.5)<.42)col=mix(mix(vec3(.62,.24,.16),vec3(.78,.62,.28),roomHash2(vec2(cell+5.0,row))),vec3(.22,.40,.36),step(.6,roomHash2(vec2(cell,row+9.0))))*(.75+.25*r);
-   }}
+  if(kind<1.5){
+   // Goods on three shelves just inside the glass.
+   float s=.85/d.z;vec3 g=p+d*s;
+   if(s<t){float row=floor((g.y-.35)/.62),inside=(g.y-.35)-row*.62,cell=floor(g.x/.24),r=roomHash2(vec2(cell,row+seed*17.0));
+    if(row>=0.0&&row<3.0&&abs(g.x)<halfW-.25){
+     if(inside<.035)col=vec3(.30,.20,.12);
+     else if(r>.16&&inside<.2+.32*r&&abs(fract(g.x/.24)-.5)<.42)col=mix(mix(vec3(.62,.24,.16),vec3(.78,.62,.28),roomHash2(vec2(cell+5.0,row))),vec3(.22,.40,.36),step(.6,roomHash2(vec2(cell,row+9.0))))*(.75+.25*r);
+    }}
+  }else if(kind<2.5){
+   // Two tiers of buckets with bunches of flowers.
+   for(int k=1;k>=0;k--){float tier=float(k),s=(.55+tier*.5)/d.z;vec3 g=p+d*s;if(s>t||abs(g.x)>halfW-.2)continue;
+    float wide=.36,cell=floor(g.x/wide+tier*.5),x=(fract(g.x/wide+tier*.5)-.5)*wide,base=.35+tier*.62,y=g.y-base,r=roomHash2(vec2(cell,tier+seed*7.0));
+    if(y>-.06&&y<0.0)col=vec3(.27,.19,.12);
+    if(y>=0.0&&y<.26&&abs(x)<.10+.08*y)col=mix(vec3(.34,.37,.38),vec3(.20,.31,.27),step(.5,r))*(1.0-abs(x)*3.0);
+    vec2 q=vec2(x,y-.42)/vec2(.17,.19);float edge=dot(q,q)+(roomHash2(floor(g.xy*38.0))-.5)*.5;
+    if(edge<1.0){vec2 c2=floor(g.xy*24.0);float n=roomHash2(c2+cell);vec3 bloom=r<.3?vec3(.80,.28,.36):r<.55?vec3(.85,.68,.22):r<.78?vec3(.84,.80,.74):vec3(.50,.34,.62);
+     col=length(fract(g.xy*24.0)-.5)<.46&&n>.34?bloom*(.75+.4*n):vec3(.13,.24,.10)*(.7+n*.6);}
+   }
+  }else if(kind<3.5){
+   // Tables and chairs with pendant lamps above them.
+   float s=1.5/d.z;vec3 g=p+d*s;
+   if(s<t&&abs(g.x)<halfW){float cell=floor(g.x/1.25),x=(fract(g.x/1.25)-.5)*1.25,ax=abs(x);
+    if(ax<.30&&abs(g.y-.75)<.022)col=vec3(.44,.27,.15);
+    else if(ax<.03&&g.y<.75)col=vec3(.09,.09,.09);
+    else if(abs(ax-.45)<.035&&g.y<.95||abs(ax-.35)<.13&&abs(g.y-.46)<.025||abs(ax-.27)<.02&&g.y<.46)col=vec3(.21,.12,.07);
+    else if(ax<.05&&g.y>.77&&g.y<.9)col=vec3(.75,.72,.62);
+    else if(ax<.007&&g.y>2.2)col=vec3(.05);
+    else if(g.y<2.22&&g.y>2.0&&ax<.05+(2.22-g.y)*.55)col=g.y<2.035?vec3(1.9,1.45,.85):vec3(.12,.23,.20);
+   }
+  }else if(kind<4.5){
+   // Tool chests and parts on deep racking.
+   float s=1.1/d.z;vec3 g=p+d*s;col*=.8;
+   if(s<t&&abs(g.x)<halfW-.1){float row=floor((g.y-.15)/.78),inside=(g.y-.15)-row*.78,cell=floor(g.x/.55),x=fract(g.x/.55),r=roomHash2(vec2(cell,row+seed*3.0));
+    if(row>=0.0&&row<3.0){if(inside<.05)col=vec3(.17,.20,.24);
+     else if(r>.2&&x>.06&&x<.94&&inside<.24+.34*r){col=(r<.45?vec3(.55,.12,.08):r<.7?vec3(.62,.46,.10):vec3(.26,.30,.33))*(.8+.2*step(.12,fract(inside*7.0)));}}
+    if(abs(x-.03)<.03)col=vec3(.15,.18,.22);}
+  }else{
+   // Desks with screens and a framed picture.
+   float s=2.0/d.z;vec3 g=p+d*s;
+   if(s<t&&abs(g.x)<halfW){float x=(fract(g.x/1.9)-.5)*1.9,ax=abs(x);
+    if(ax<.62&&abs(g.y-.74)<.025)col=vec3(.50,.38,.25);else if(abs(ax-.57)<.025&&g.y<.74||ax<.57&&g.y<.74&&g.y>.45)col=vec3(.36,.35,.33);
+    else if(abs(x+.12)<.27&&abs(g.y-1.06)<.17)col=abs(x+.12)<.25&&abs(g.y-1.06)<.15?vec3(.20,.32,.42):vec3(.05);
+    else if(abs(x+.12)<.03&&g.y>.74&&g.y<.9)col=vec3(.08);else if(abs(x-.36)<.09&&g.y>.76&&g.y<1.08)col=g.y<.86?vec3(.62,.58,.5):vec3(.16,.30,.14);}
+  }
  }else{
   float drop=vPane.w*(b<.3?0.0:b*.62),top=vPane.w-vPane.y;
   if(top<drop)col=vec3(.66,.63,.56)*(.78+.22*smoothstep(.0,.35,fract(vPane.y*16.0)));

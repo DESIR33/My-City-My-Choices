@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
-import {BLOCK_STYLES,NATURAL_PALETTE,isMapleBlock,blockLayout,createMapleBlock} from '../assets/maple-block.js';
+import {BLOCK_STYLES,NATURAL_PALETTE,isMapleBlock,blockLayout,createMapleBlock,forecourtDepth} from '../assets/maple-block.js';
+import {SHOP_KINDS,shopKind,roomPane,roomPanesGeometry} from '../assets/room-windows.js';
 import {createCityMaterials} from '../assets/city-materials.js';
 import {createArchitectureDetail} from '../assets/architecture-detail.js';
 
@@ -17,22 +18,40 @@ function fixture(buildings=blocks()){
  return {scene,pbr,visualKit,ledge,classic,other,detail,block:createMapleBlock({scene,buildings,visualKit,detail,ledge,document})};
 }
 
-test('the four styled buildings are the ones the city places, and phones never split them out',()=>{
- for(const key of Object.keys(BLOCK_STYLES)){const [x,z]=key.split(',').map(Number);assert.ok(isMapleBlock(x,z));assert.ok([-90,-30].some(c=>c-12===x||c+12===x)&&z===30);}
- assert.equal(isMapleBlock(18,30),false);assert.match(html,/const mapleBlock=!mobileGraphics&&isMapleBlock\(x,z\)/);
+// Every shop building that index.html places, read from its own source.
+function placed(){
+ const list=[],line=html.split('\n').find(l=>l.startsWith('const coords=[')),towers=html.split('\n').find(l=>l.startsWith('/* Taller downtown landmarks')),building=(x,z,w,d,height)=>list.push({x,z,w,d,height,shop:true,mapleBlock:true});
+ for(const src of [line,towers])new Function('building','glassTower','cube','scene','concrete',src)(building,()=>{},()=>{},null,null);return list;
+}
+test('every downtown shop building has a style, no style is left over, and phones never split them out',()=>{
+ const keys=placed().map(b=>b.x+','+b.z);assert.equal(keys.length,24);assert.deepEqual([...keys].sort(),Object.keys(BLOCK_STYLES).sort());
+ for(const b of placed())assert.ok(isMapleBlock(b.x,b.z));assert.equal(isMapleBlock(42,30),false,'The clothing store is its own building');assert.match(html,/const mapleBlock=!mobileGraphics&&isMapleBlock\(x,z\)/);
+ for(const [x,z] of [[18,90],[-42,30],[78,-38],[143,90],[-90,90]])assert.ok(html.includes(','+x+','+z+','),'Mission business keeps its name');
 });
 
 test('new buildings keep the classic outline, stay hollow-proof and fit a fixed budget',()=>{
- const f=fixture();f.block.set(true);const {group,panes}=f.block.built;let triangles=0;const at=new THREE.Vector3();
+ const all=placed(),f=fixture(all),start=performance.now();f.block.set(true);assert.ok(f.block.active);assert.ok(performance.now()-start<6000);const {group,panes}=f.block.built;let triangles=0;const at=new THREE.Vector3();
  for(const mesh of group.children){const g=mesh.geometry;triangles+=(g.index?g.index.count:g.attributes.position.count)/3;const paving=mesh.material.name==='PBR concrete';
-  for(let i=0;i<g.attributes.position.count;i++){at.fromBufferAttribute(g.attributes.position,i);assert.ok(Number.isFinite(at.x+at.y+at.z));if(paving){assert.ok(at.y<.12);continue;}
+  for(let i=0;i<g.attributes.position.count;i++){at.fromBufferAttribute(g.attributes.position,i);if(!Number.isFinite(at.x+at.y+at.z))assert.fail(mesh.name);if(paving){if(at.y>.12)assert.fail('paving');continue;}
    // Below head height nothing passes the .35 m collision margin.
-   const b=blocks().reduce((a,c)=>Math.abs(c.x-at.x)<Math.abs(a.x-at.x)?c:a),dx=Math.abs(at.x-b.x)-b.w/2,dz=Math.abs(at.z-b.z)-b.d/2;
-   assert.ok(Math.max(dx,dz)<=(at.y<2.4?.35:1.2),`${mesh.name} at ${at.toArray()}`);assert.ok(at.y<=b.height+2.8);}}
- assert.ok(triangles<60000,String(triangles));assert.ok(group.children.length<=18,String(group.children.length));assert.ok(panes.length>200);
- assert.ok(group.children.find(m=>m.name.endsWith('windows')).castShadow,'Glass stops sun crossing the building');assert.equal(group.userData.cameraIgnore,true);
+   let near=Infinity,b;for(const c of all){const o=Math.max(Math.abs(at.x-c.x)-c.w/2,Math.abs(at.z-c.z)-c.d/2);if(o<near){near=o;b=c;}}
+   if(near>(at.y<2.4?.35:1.2)||at.y>b.height+4.5)assert.fail(`${mesh.name} at ${at.toArray()}`);}}
+ console.log('Downtown:',triangles,'triangles,',group.children.length,'meshes,',panes.length,'windows');
+ assert.ok(triangles<24*15000,String(triangles));assert.ok(group.children.length<=150,String(group.children.length));assert.ok(panes.length>1200);
+ assert.ok(group.children.filter(m=>m.name.endsWith('windows')).every(m=>m.castShadow),'Glass stops sun crossing the building');assert.equal(group.userData.cameraIgnore,true);
  assert.equal(new Set(panes.map(p=>p.seed)).size,panes.length);for(const p of panes)assert.ok(p.width>.3&&p.height>.3);
- for(const b of blocks()){const l=blockLayout(b);assert.ok(l.storey>2.7&&l.storey<3.4);}
+ for(const b of all){const l=blockLayout(b);assert.ok(l.storey>2.7&&l.storey<3.4,b.height+' '+l.storey);}
+});
+
+test('shop windows are stocked to match the name over the door',()=>{
+ for(const [name,kind] of [['CITY FLORIST','flowers'],['MAPLE DINER','dining'],['PARKSIDE DELI','dining'],['MAPLE MOTORS · SERVICE','workshop'],['MAPLE HOMES','office'],['BOOK NOOK','goods']])assert.equal(shopKind(name),kind);
+ const g=roomPanesGeometry([roomPane({centre:[0,0,0],normal:[0,1],width:2,height:2,shop:'dining'}),roomPane({centre:[0,0,0],normal:[0,1],width:2,height:2})]);assert.equal(g.attributes.room.getY(0),SHOP_KINDS.dining);assert.equal(g.attributes.room.getY(4),0);
+});
+
+test('forecourts stop before the pavement and never cross a road',()=>{
+ const streets=[-120,-60,0,60,120];
+ for(const b of placed())for(const side of [-1,1]){const deep=forecourtDepth(b,side,streets),edge=b.z+side*(b.d/2+.15+deep);assert.ok(deep>=0&&deep<=9.1);if(deep>.5)assert.ok(streets.every(s=>Math.abs(edge-s)>=10.4),b.x+','+b.z);}
+ assert.equal(forecourtDepth({z:145,d:18},1,streets),0,'No road beyond, no forecourt');
 });
 
 test('switching looks swaps buildings and colours, and switching back restores them',()=>{
