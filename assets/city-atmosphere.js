@@ -1,19 +1,16 @@
 import * as THREE from 'three';
 import {cityLightingAt} from './city-time.js';
+import {installCitySky,applySkyLook} from './city-sky.js';
 
 // Practical lighting uses fixed pools of non-shadow-casting lights. There are
 // never hundreds of real lights following the city's hundreds of fixtures.
+// Newer environment filtering returns about a tenth more light from the same sky.
+const ENVIRONMENT_MATCH=.9;
 export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lightDirection, mobile=false}) {
   const streetLamps=[], glows=new Map(), vehicleCache=new WeakMap();
   const lampLights=[], headLights=[], vector=new THREE.Vector3(), target=new THREE.Vector3();
   const overcastColor=new THREE.Color(0x78868d);
-  const nightSky={value:0};
-  sky.material.uniforms.cityNight=nightSky;
-  sky.material.fragmentShader='uniform float cityNight;\n'+sky.material.fragmentShader.replace(
-    'gl_FragColor = vec4( retColor, 1.0 );',
-    'vec3 nightColor = mix(vec3(.023, .038, .068), vec3(.005, .011, .027), smoothstep(0.0, .7, direction.y));\nretColor = mix(retColor, nightColor, cityNight);\ngl_FragColor = vec4( retColor, 1.0 );'
-  );
-  sky.material.needsUpdate=true;
+  const skyUniforms=installCitySky(sky),nightSky=skyUniforms.cityNight;let newLook=false;
 
   function radialTexture() {
     const size=64, bytes=new Uint8Array(size*size*4);
@@ -83,13 +80,13 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   function applyPalette(hour,rain=0) {
     rain=THREE.MathUtils.clamp(Number(rain)||0,0,1);lastRain=rain;
     sample=cityLightingAt(hour);lastHour=hour;
-    renderer.toneMappingExposure=sample.exposure*(1-rain*.12);scene.environmentIntensity=sample.env;
+    renderer.toneMappingExposure=sample.exposure*(1-rain*.12);scene.environmentIntensity=sample.env*ENVIRONMENT_MATCH;
     scene.background.setHex(sample.fog);scene.fog.color.setHex(sample.fog);scene.fog.density=sample.fogDensity*(1+rain*.6);overcastColor.setHex(0x78868d).multiplyScalar(1-sample.night*.9);scene.background.lerp(overcastColor,rain*.4);scene.fog.color.copy(scene.background);
     sun.color.setHex(sample.sunColor);sun.intensity=sample.sun*(1-rain*.65);
     hemisphere.color.setHex(sample.top);hemisphere.groundColor.setHex(sample.ground);hemisphere.intensity=sample.hemi;
     lightDirection.set(sample.lightDirection.x,sample.lightDirection.y,sample.lightDirection.z).normalize();
     sky.material.uniforms.sunPosition.value.set(sample.sunDirection.x,sample.sunDirection.y,sample.sunDirection.z);
-    sky.material.uniforms.turbidity.value=2.2+sample.night*1.3+rain*7;nightSky.value=sample.skyNight;
+    sky.material.uniforms.turbidity.value=2.2+sample.night*1.3+rain*7;nightSky.value=sample.skyNight;applySkyLook(skyUniforms,newLook,rain,sample.sunDirection.y);
     stars.material.opacity=sample.skyNight*.78*(1-rain*.8);stars.visible=sample.skyNight>.02;
     moon.material.opacity=sample.skyNight*(1-rain*.65);moon.visible=sample.skyNight>.02;
     for(const [material,values] of glows)material.emissiveIntensity=values.day+(values.night-values.day)*sample.night;
@@ -123,6 +120,7 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   }
   function update({hour,position,vehicles=[],focusVehicle=null,dt=0,rain=0}) {
     if(!Number.isFinite(lastHour)||Math.abs(hour-lastHour)>.001||Math.abs(rain-lastRain)>.001)applyPalette(hour,rain);
+    if(newLook)skyUniforms.time.value+=Math.max(0,dt);
     sky.position.set(position.x,0,position.z);stars.position.set(position.x,0,position.z);moon.position.set(position.x-820,900,position.z-1480);
     selectClock+=Math.max(0,dt);
     if(!mobile&&selectClock>=.2) {
@@ -150,11 +148,13 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     return sample;
   }
   function captureDaylight(capture) {
-    const hour=Number.isFinite(lastHour)?lastHour:15,rain=Number.isFinite(lastRain)?lastRain:0,lights=[...lampLights,...headLights],visible=lights.map(light=>light.visible),beamVisible=headBeamMesh?.visible;
-    applyPalette(15);lights.forEach(light=>light.visible=false);if(headBeamMesh)headBeamMesh.visible=false;
+    const hour=Number.isFinite(lastHour)?lastHour:15,rain=Number.isFinite(lastRain)?lastRain:0,lights=[...lampLights,...headLights],visible=lights.map(light=>light.visible),beamVisible=headBeamMesh?.visible,look=newLook;
+    // Reflections stay on the classic sky so either look shares one capture.
+    newLook=false;applyPalette(15);lights.forEach(light=>light.visible=false);if(headBeamMesh)headBeamMesh.visible=false;
     try{return capture();}
-    finally{applyPalette(hour,rain);lights.forEach((light,i)=>light.visible=visible[i]);if(headBeamMesh)headBeamMesh.visible=beamVisible;}
+    finally{newLook=look;applyPalette(hour,rain);lights.forEach((light,i)=>light.visible=visible[i]);if(headBeamMesh)headBeamMesh.visible=beamVisible;}
   }
-  return {addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
+  function setNewLook(value){value=!!value;if(value===newLook)return;newLook=value;if(Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
+  return {setNewLook,get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
     get sample(){return sample;},get streetLamps(){return streetLamps;},get lampLights(){return lampLights;},get headLights(){return headLights;},get poolMesh(){return poolMesh;},get headBeamMesh(){return headBeamMesh;}};
 }

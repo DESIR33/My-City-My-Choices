@@ -1,10 +1,12 @@
 # My City, My Choices — project context
 
-Last updated: 2026-10-24 (America/New_York). Maintained project handoff, product brief, architecture guide, decision record and change ledger.
+Last updated: 2026-12-28 (America/New_York). Maintained project handoff, product brief, architecture guide, decision record and change ledger.
 
 **Read this document before changing the project. Update it in every change commit, including fixes, assets, configuration, tests and documentation.** See [Maintenance contract](#maintenance-contract). This is the current-state guide; Git history and linked PRs retain implementation detail and earlier states.
 
 ## Integration status
+
+Proposed, not merged or published: branch `new-look-step-1` from main `9ff6cd5` (through merged #91) moves the runtime to Three.js 0.187.0 with the existing look preserved, and adds a desktop-only New look preview and frame-rate display. It is step 1 of the approved [Maple Street test block design](docs/superpowers/specs/2026-12-28-maple-street-test-block-design.md). Site parity is unverified.
 
 Baseline is main `4249136` through merged #90, matching owner-private v88/source `0bc5b76454174ceebdb6ce5a707f9663fe4757d5`. The current airport overhaul responds to the owner's screenshot of an opaque, inaccessible terminal, poor arrival experience and need for a connected road/large parking. Replace the imported terminal exterior with a glazed, walk-through building matched to the actual hall, corridor and gate lounge; retain source files and the other airport models.
 
@@ -297,7 +299,7 @@ Help me settle in is optional and persisted: `idle → arrive → wardrobe → r
 
 ### Graphics and asset direction
 
-Three.js 0.180.0 is pinned; browser import maps load Three/add-ons from jsDelivr. Native tests use the matching npm dev dependency. The runtime is buildless HTML/ES modules, not React, Unreal or a server framework. Original procedural textures supply color/normal/roughness/occlusion for asphalt, concrete, brick, stone, stucco, siding, roofs and wood. World-meter UVs account for instanced transforms. Physical sky/environment, local sun shadows, window details, canopies, natural palms and geographically culled architectural batches add richness.
+Three.js 0.187.0 is pinned; browser import maps load Three/add-ons from jsDelivr. Native tests use the matching npm dev dependency. The runtime is buildless HTML/ES modules, not React, Unreal or a server framework. Original procedural textures supply color/normal/roughness/occlusion for asphalt, concrete, brick, stone, stucco, siding, roofs and wood. World-meter UVs account for instanced transforms. Physical sky/environment, local sun shadows, window details, canopies, natural palms and geographically culled architectural batches add richness.
 
 City surfaces (merged, PR #53): once loaded, `assets/city-scans.js` swaps the shared procedural maps of all eight PBR kinds (asphalt, concrete, brick, stone, stucco, roof, siding, wood) for CC0 Poly Haven scans, so every community home, road and downtown facade upgrades at once. Each scan ships as a grayscale tone map with the procedural maps' average brightness, so per-building paint colors and the existing palette stay the same. Siding is a quarter-turned board scan; roof, brick and siding roughness is scaled toward matte because the raw scans mirror the sky at grazing angles. Scans the house already ships share their normal/roughness files and one decoded copy. Extra download is about 2.5 MB on desktop and 0.75 MB on phones; rebuild with `tools/prepare-city-textures.mjs`. The per-house light bake stays house-only.
 
@@ -334,6 +336,8 @@ Crowd life (merged, PR #55): `assets/crowd-life.js` schedules what standing crow
 Seated life (merged, PR #56): every seated character (player, Commons crowd, café customers, house seats) plays one of four Rocketbox chair idles (`SEATED_MOTIONS`, 350 KB, loaded per animation set the first time someone of that set sits). The clip drives the upper body only; `seatedPose` still lifts the pelvis to seat height + 4 cm and now fits each leg with two-bone IK so the foot lands on the floor in front of the seat with the knee forward (the clips assume a taller chair, so their own legs sank through the floor). Children whose legs are too short reach toward the floor and dangle. Café sip/eat arm poses still apply on top. Resting on beds and riding are unchanged.
 
 Character assets are six self-hosted textured Microsoft Rocketbox variants and compatible animation clips with notices in `assets/characters/`. Detailed GLS/Senna browser assets derive from owner-supplied Blender files lacking external textures; runtime materials replace them. Keep provenance/license notices; supplied assets do not automatically grant unrelated redistribution rights. Premium vehicle source preparation lives in `tools/prepare-premium-vehicles.py` and `assets/vehicles/README.md`. Existing visual captures in `docs/visuals/` are historical asset/software-rendering evidence, not a current full-device acceptance test.
+
+New look preview (proposed): desktop Settings offers **Classic look** (default) and **New look (preview)**, plus a **Frame rate display**. So far the preview changes only the sky: linear radiance scaled by sun height, with Three's drifting clouds that thicken in rain. `assets/city-sky.js` owns the sky response. It must be installed before the reflection capture in `city-visuals.js`; the classic look reapplies the older response curve that all city lighting was tuned against. Car reflections and ambient light always use the classic sky. Three 0.187 adds bloom at three times its strength, so `BLOOM_STRENGTH` is .0256 (the former .16 squared), and `ENVIRONMENT_MATCH` (.9) offsets brighter environment filtering. Do not move to 0.188 without replacing `GTAOPass`, which that release removes.
 
 ### Audio
 
@@ -385,6 +389,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `traffic-signals.js`, `pedestrian-signals.js`, `traffic-safety.js`, `traffic-rhythm.js` | Signal cycles/meshes, yielding/crossing guards, city-time demand; traffic-flow/signals/safety/rhythm tests |
 | `police-force.js`, `police-vehicles.js` | Officer roster/patrols, cruisers/livery/emergency lights; police-force/vehicle/story tests |
 | `city-visuals.js`, `city-materials.js`, `city-atmosphere.js`, `architecture-detail.js`, `palm-trees.js` | PBR textures, terrain/trees/lighting and architecture detail; material/lighting/architecture/palm tests |
+| `city-sky.js`, `new-look.js`, `performance-readout.js` | Classic/new sky response, desktop look preferences and optional frame statistics; new-look tests |
 | `city-time.js`, `local-sky.js` | Displayed clock, presets, sun/night progression; city-lighting/local-life tests |
 | `city-weather.js`, `rain-visuals.js`, `emergency-audio.js` | Weather persistence, wetness, indexed shelter, bounded rain rendering and spatial siren state; city-weather/emergency-audio tests |
 | `cinematic-renderer.js`, `graphics-recovery.js` | Effects/pixel budgets/adaptation and context-loss/startup recovery; cinematic-renderer/graphics-recovery tests |
@@ -405,6 +410,8 @@ Crash report is available in the setup footer before Start/Continue and in Pictu
 Metro action checks revalidate the player's finite pose, true platform and actual open stationary train at execution time. A menu discovered earlier is not authority to board remotely or through closed doors. Exit checks use the actual platform floor; saving on a ride/platform continues to derive a street stair-foot point without changing the live ride or charging money.
 
 ## State, saves and compatibility
+
+Desktop look preferences use their own key, `mapleStreetLookV1` (`newLook`, `performance`, both default false). They are separate from story saves and `mapleStreetGraphicsV1`; phones ignore stored values.
 
 Household food state remains version 1 with optional bounded `food` stock and whitelisted `heldFood`: apple (3), yogurt (2), sandwich (2) initially. Old saves receive starter stock; malformed stock is clamped. 101 and 146 have independent inventories (`house` and `neighborhood.kitchen146`). Opening a fridge exposes stock; proximity/open checks guard taking/returning. Only one held household food is allowed across homes; eating consumes once, saves, then animates. It has no economy reward/charge or hunger simulation, and no automatic restocking. Optional `garageDoor` defaults closed independently of the old `garage` utility-room flag. Portable saves retain these optional fields without a schema bump. `communityVisit.floor` stores only the current community level; valid interior coordinates are required to restore upstairs.
 
@@ -521,6 +528,8 @@ Run targeted tests first, then the appropriate full suite once inputs settle. Va
 
 ### Immediate, grounded in owner feedback
 
+- Maple Street test block (approved 2026-12-28): after step 1, build sky/shadows/sharpness, storefronts, ground/plants, then optional bounce light, one PR each. Before step 1 is published, check first load, car entry and house entry on an iPhone, because phones share the Three.js upgrade, and measure frame rate on the owner's M4 MacBook.
+
 1. Learning and tier money are merged (PRs #50/#51): playtest Chapter 1 with one younger (Sprout) and one older (Planner) child, then tune thresholds, hints, weekly rates and Planner prices. Both are already in the private playtest; keep parity verified as new changes ship.
 2. Review the house pilot, city scans and the new people/pets on a real desktop GPU and phone (load time, memory, frame rate). Decide whether to buy realistic animated pets.
 3. Confirm the new neighborhood door/prompt behavior on the reporting device; the source now supports addressed Open/Close actions and visible mobile guidance. Do not declare a device-specific issue resolved solely from native tests.
@@ -563,6 +572,18 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-28 — Three.js 0.187 with the look preserved, New look preview and frame-rate display
+
+- Request / reason: owner wants graphics as realistic as Three.js allows, played mostly in a Mac browser, and approved the Maple Street test block design. Step 1 is the upgrade and the tools to judge later steps.
+- Result and status: implemented on branch `new-look-step-1` and proposed for merge. Not merged or published.
+- Affected files / systems: `index.html` (import map, KTX2 transcoder path, `PCFShadowMap` because the soft variant was removed, `Timer` in place of deprecated `Clock`, Settings controls, once-per-frame draw counts), new `city-sky.js`, `new-look.js`, `performance-readout.js`, `city-atmosphere.js`, `city-visuals.js`, `cinematic-renderer.js`, `package.json`/lock, README, spec, plan and comparison image.
+- Causes found: the new sky no longer applies its former response curve, and the reflection capture ran before the city patched the sky, so ambient light was far too bright. Bloom is now added at 3x strength. All three washed out daytime and are corrected.
+- Side effect: crash-report draw and triangle samples now count every pass in a frame. Earlier reports counted only the last pass while effects were on, so do not compare them directly.
+- Compatibility: no story save, economy, ownership or `mapleStreetGraphicsV1` change. New optional key `mapleStreetLookV1`. Phones keep Basic defaults and get no new options, but do receive the new Three.js version.
+- Validation: full `npm test` suite passes, including new `new-look` tests. The game was started on 0.180 and 0.187 in software-rendered Chrome. From the same opening camera in Smooth, mean colour is within 1 of 255 per channel at day, sunset and night. A small scene using the city's sky, lighting and renderer modules matched closely at five hours in all three quality modes. The Settings switch and preview ran in the full game, and Cinematic rendered.
+- Limits: no GPU, so no frame rate was measured. Only the opening view was compared; other districts, interiors and driving were not. iPhone/Safari and Site parity are unverified.
+- Remaining work: owner checks on the M4 MacBook and an iPhone, then step 2.
 
 ### 2026-10-24 — Rebuild the airport arrival and visitor experience
 

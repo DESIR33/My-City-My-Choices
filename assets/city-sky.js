@@ -1,0 +1,32 @@
+// Three's Sky outputs linear radiance since r181. The city was tuned against the
+// older response curve, so the classic look applies that curve again. The new
+// look keeps linear radiance, scaled to the city's exposure, so blue sky and
+// clouds are not compressed to white. Night colour overrides both.
+const OUTPUT='gl_FragColor = vec4( texColor, 1.0 );';
+export const NEW_LOOK_SKY=Object.freeze({coverage:.42,rainCoverage:.5,density:.45,elevation:.5});
+// Exposure follows the sun: a low sun needs a brighter sky, a high sun a darker one.
+const GAIN=[[.05,1.7],[.12,1.1],[.32,.45],[.75,.27]];
+export function skyGain(sunHeight){
+ if(!(sunHeight>GAIN[0][0]))return GAIN[0][1];
+ for(let i=1;i<GAIN.length;i++)if(sunHeight<=GAIN[i][0]){const [a,x]=GAIN[i-1],[b,y]=GAIN[i];return x+(y-x)*(sunHeight-a)/(b-a);}
+ return GAIN.at(-1)[1];
+}
+export function installCitySky(sky){
+ const material=sky.material,shader=material.fragmentShader;if(material.uniforms.cityLook)return material.uniforms;
+ if(!shader.includes(OUTPUT)||!material.vertexShader.includes('varying float vSunfade;'))throw new Error('Unexpected Three.js sky shader. Review assets/city-sky.js for this Three.js version.');
+ Object.assign(material.uniforms,{cityNight:{value:0},cityLook:{value:0},citySkyGain:{value:skyGain(1)}});
+ material.uniforms.cloudCoverage.value=0;
+ material.fragmentShader='uniform float cityNight;\nuniform float cityLook;\nuniform float citySkyGain;\nvarying float vSunfade;\n'+shader.replace(OUTPUT,`vec3 retColor = pow( texColor, vec3( 1.0 / ( 1.2 + ( 1.2 * vSunfade ) ) ) );
+retColor = mix(retColor, texColor * citySkyGain, cityLook);
+vec3 nightColor = mix(vec3(.023, .038, .068), vec3(.005, .011, .027), smoothstep(0.0, .7, direction.y));
+retColor = mix(retColor, nightColor, cityNight);
+gl_FragColor = vec4( retColor, 1.0 );`);
+ material.needsUpdate=true;
+ return material.uniforms;
+}
+// Rain thickens cloud in the new look; the classic look never draws any.
+export function applySkyLook(uniforms,newLook,rain=0,sunHeight=1){
+ uniforms.cityLook.value=newLook?1:0;uniforms.citySkyGain.value=skyGain(sunHeight);
+ uniforms.cloudCoverage.value=newLook?NEW_LOOK_SKY.coverage+rain*NEW_LOOK_SKY.rainCoverage:0;
+ uniforms.cloudDensity.value=NEW_LOOK_SKY.density;uniforms.cloudElevation.value=NEW_LOOK_SKY.elevation;
+}

@@ -6,6 +6,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {createCityMaterials} from './city-materials.js';
 import { createCityAtmosphere } from './city-atmosphere.js';
+import { installCitySky } from './city-sky.js';
 
 // All surface textures are original, deterministic, and generated locally.
 function randomSequence(seed = 1) {
@@ -194,6 +195,8 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
   }
 
   const sky = new Sky(); sky.scale.setScalar(4500);
+  // Before the reflection capture below, which must see the city's sky response.
+  installCitySky(sky);
   const uniforms = sky.material.uniforms;
   uniforms.turbidity.value = 2.2; uniforms.rayleigh.value = 2.1;
   uniforms.mieCoefficient.value = .004; uniforms.mieDirectionalG.value = .82;

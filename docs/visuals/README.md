@@ -45,3 +45,12 @@ reflection, and 132 pedestrian faces. It checked signal phases and detail budget
 and reported no JavaScript or WebGL errors. The browser check uses software
 rendering with reduced resolution and shadows disabled. Physical-device frame
 rate and a broad gameplay session remain unverified.
+
+## New look, step 1 (2026-12-28)
+
+Rows 1 to 3 compare Three.js 0.180 (left) with 0.187 (right) at day, sunset and
+night in the classic look. Row 4 is the new sky preview at day and sunset. These
+are software renders at reduced size in Smooth mode, taken before the player's
+detailed model finished loading.
+
+![Classic look on both versions, then the new sky preview](new-look-step-1.webp)
