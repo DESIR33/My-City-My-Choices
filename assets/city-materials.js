@@ -95,6 +95,6 @@ export function createCityMaterials({anisotropy=4,water=null}={}){
  }
  function applyWetness(m){
   // The new look works wetness out per pixel, starting from the dry road.
-  const wetness=water?.active?0:level;m.color.copy(m.userData.baseColor).multiplyScalar(1-wetness*.24);m.roughness=(1-wetness*.67)*(m.userData.roughnessScale??1);m.clearcoat=.03+wetness*.75;m.clearcoatRoughness=.22;}
+  const wetness=water?.active?0:level;m.color.copy(m.userData.baseColor).multiplyScalar(1-wetness*.24);m.roughness=(1-wetness*.67)*(m.userData.roughnessScale??1);m.clearcoat=.03+wetness*.75;m.clearcoatRoughness=water?.active?.65:.22;}
  return {surface,upgrade,adopt,scanned,materials,maps,get wetness(){return level;},setWetness(value){level=clamp(Number(value)||0,0,1);water?.setWetness(level);for(const m of roads)applyWetness(m);},dispose(){for(const m of materials.values())m.dispose();for(const m of maps.values())for(const t of Object.values(m))t.dispose();}};
 }

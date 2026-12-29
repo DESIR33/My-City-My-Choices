@@ -1,12 +1,12 @@
 // A visual city clock, deliberately independent from business days and payments.
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-export const CITY_LIGHT_PRESETS = Object.freeze({day:15, sunset:18.25, night:22});
+export const CITY_LIGHT_PRESETS = Object.freeze({day:15.5, sunset:18.25, night:22});
 export const CITY_DAY_SECONDS = 24 * 60;
 export const CITY_LIGHT_STORAGE = 'mapleStreetCityLight';
 
 export function restoreCityTime(value) {
   return {
-    hour:Number.isFinite(value?.hour) ? ((value.hour % 24) + 24) % 24 : 15,
+    hour:Number.isFinite(value?.hour) ? ((value.hour % 24) + 24) % 24 : CITY_LIGHT_PRESETS.day,
     cycling:value?.cycling === true,
   };
 }

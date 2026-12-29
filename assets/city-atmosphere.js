@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {cityLightingAt} from './city-time.js';
 import {installCitySky,applySkyLook} from './city-sky.js';
-import {newLookLight} from './new-look-light.js';
+import {newLookLight,lowSunHeight,GOLDEN} from './new-look-light.js';
 
 // Practical lighting uses fixed pools of non-shadow-casting lights. There are
 // never hundreds of real lights following the city's hundreds of fixtures.
@@ -10,7 +10,7 @@ const ENVIRONMENT_MATCH=.9;
 export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lightDirection, mobile=false}) {
   const streetLamps=[], glows=new Map(), vehicleCache=new WeakMap();
   const lampLights=[], headLights=[], vector=new THREE.Vector3(), target=new THREE.Vector3();
-  const overcastColor=new THREE.Color(0x78868d),neutralFill=new THREE.Color(0xf4ebdd);
+  const overcastColor=new THREE.Color(0x78868d),goldenSun=new THREE.Color(GOLDEN.sun),neutralFill=new THREE.Color(0xf4ebdd);
   const skyUniforms=installCitySky(sky),nightSky=skyUniforms.cityNight;let newLook=false,indoors=false;
 
   function radialTexture() {
@@ -86,6 +86,10 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     sun.color.setHex(sample.sunColor);sun.intensity=sample.sun*(1-rain*.65);
     hemisphere.color.setHex(sample.top);hemisphere.groundColor.setHex(sample.ground);hemisphere.intensity=sample.hemi;
     if(newLook){
+      // The moon has its own height; lower only the share of light that is the sun.
+      const {sunDirection,lightDirection:light0}=sample,height=lowSunHeight(sunDirection),moonlit=THREE.MathUtils.clamp((sample.skyNight-.4)/.6,0,1);
+      sample.lightDirection={...light0,y:light0.y-(sunDirection.y-height)*(1-moonlit)};sample.sunDirection={...sunDirection,y:height};
+      const golden=1-sample.night;sun.color.lerp(goldenSun,GOLDEN.tint*golden*(1-rain));renderer.toneMappingExposure*=1-(1-GOLDEN.exposure)*golden;
       const light=newLookLight(sample.hour,rain,scene.fog.color);scene.background.copy(scene.fog.color);scene.fog.density=light.fogDensity;
       sun.intensity=sample.sun*light.sun;
       // Rooms were lit against the classic fill; open sky would tint their walls blue.
