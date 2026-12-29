@@ -139,3 +139,10 @@ The first three rows are the same soaked streets in New look, before on the left
 the right, in the full game. The last row is a small test scene in heavy rain. Software renders.
 
 ![Wet streets before and after](new-look-wet-streets.webp)
+
+## New look cafe and bakery interiors (2026-12-29)
+
+The first row is the cafe in New look, with the old furniture on the left and the new on the
+right, in the full game. The rest are close-ups in a small test scene. Software renders.
+
+![Cafe and bakery interiors](new-look-cafe-bakery.webp)
