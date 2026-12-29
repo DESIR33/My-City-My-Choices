@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
+import {freshWardrobe,buyClothes,wardrobeAppearance} from '../assets/wardrobe.js';
 import {createCharacterSystem} from '../assets/characters.js';
 // Load the shipped skeletons/clips locally. Only bitmap decoding is mocked;
 // geometry, bone transforms, retargeting and animation mixers are real.
@@ -19,6 +20,7 @@ player.userData.vertical={managed:true,y:3.45,grounded:true};player.position.set
 const oldLoad=THREE.TextureLoader.prototype.loadAsync;
 THREE.TextureLoader.prototype.loadAsync=async()=>new THREE.DataTexture(new Uint8Array(4),1,1);
 const model=characters.create({x:2,z:0,model:'child',customizable:true});
+const second=characters.create({x:2,z:0,model:'mom',customizable:true});
 await characters.ready();
 THREE.TextureLoader.prototype.loadAsync=oldLoad;
 assert.deepEqual(errors,[]);
@@ -52,5 +54,64 @@ assert.ok(data.uniforms.clothMotion.value.x>0);
 for(let i=0;i<20;i++){model.position.x+=.055;characters.update(1/60,model);}
 assert.ok(data.uniforms.clothMotion.value.y>.3);
 assert.ok(Math.abs(data.accessories.backpack.rotation.z)<=.046);
+// Dress and shoe silhouettes must follow this rig in motion. Removing the
+// extra layers restores the original geometry, including its sneakers.
+const body=data.source.getObjectByName('cf001_hipoly_81_bones_1');
+const originalGeometry=body.geometry;
+const skirt=data.detailRoot.getObjectByName('Fitted skirt');
+assert.equal(skirt.visible,false);
+for(const ids of [['dress-ruby','heels-cherry'],['dress-night','heels-pearl'],['skirt-pleat','heels-onyx']]){
+ const look=wardrobeAppearance(buyClothes(freshWardrobe(),2000,ids).state);
+ characters.setAppearance(model,look);
+ assert.equal(skirt.visible,true);
+ assert.ok(body.geometry.index.count<originalGeometry.index.count);
+ assert.equal(data.detailRoot.getObjectsByProperty('name',look.heel).length,2);
+ const pos=skirt.geometry.attributes.position;
+ const start=new THREE.Vector3().fromBufferAttribute(pos,pos.count-1);
+ for(let k=0;k<40;k++){
+  model.position.z+=.056;
+  characters.update(1/60,model);
+  assert.ok(pos.array.every(Number.isFinite));
+ }
+ assert.ok(start.distanceTo(new THREE.Vector3().fromBufferAttribute(pos,pos.count-1))>.001);
+ const hip=model.worldToLocal(data.source.getObjectByName('Bip02_Pelvis').getWorldPosition(new THREE.Vector3()));
+ assert.ok(hip.distanceTo(new THREE.Vector3().fromBufferAttribute(pos,0))<.21);
+}
+characters.setAppearance(model,wardrobeAppearance(freshWardrobe()));
+assert.equal(skirt.visible,false);
+assert.equal(body.geometry,originalGeometry);
+assert.equal(data.detailRoot.getObjectByName('boot'),undefined);
+// Exercise every formal cut against two distinct shipped rigs, including
+// replacing a gown while walking and returning to the unmodified mesh.
+const details={emerald:'Fan shoulder',ruby:'Organza edges',ice:'Tulle veil',gold:'Chiffon cape',amethyst:'Orchid petals',black:'Satin bow'};
+for(const wearer of [model,second]){
+ const rig=wearer.userData.character;
+ let prior;
+ for(const [style,detail] of Object.entries(details)){
+  const purchase=buyClothes(freshWardrobe(),2000,['gown-'+style,'heels-pearl']);
+  assert.equal(purchase.ok,true);
+  characters.setAppearance(wearer,wardrobeAppearance(purchase.state));
+  assert.equal(skirt.visible,false);
+  const train=rig.detailRoot.getObjectByName('Skirt and train');
+  assert.ok(train.parent.getObjectByName(detail));
+  assert.equal(rig.detailRoot.getObjectsByProperty('name','Skirt and train').length,1);
+  if(prior)assert.equal(prior.parent,null);
+  prior=train.parent;
+  const pos=train.geometry.attributes.position;
+  const start=pos.array.slice();
+  for(let k=0;k<10;k++){
+   wearer.position.z+=.042;
+   characters.update(1/60,wearer);
+  }
+  assert.ok(pos.array.every(Number.isFinite));
+  assert.ok(start.some((v,i)=>Math.abs(v-pos.array[i])>.001),'Skirt responds to walking');
+  const hem=new THREE.Vector3().fromBufferAttribute(pos,144*30+30).applyMatrix4(train.parent.matrix);
+  assert.ok(hem.y>=-.01&&hem.y<.1,'Hem reaches the floor');
+ }
+ characters.setAppearance(wearer,wardrobeAppearance(freshWardrobe()));
+ assert.equal(prior.parent,null);
+ assert.equal(rig.uniforms.gownSleeve.value,0);
+}
+assert.equal(body.geometry,originalGeometry);
 globalThis.fetch=nativeFetch;
 console.log('Real child/adult skeletons and shipped walk/run animations stay above pavement and raised curbs; jumping height is preserved');

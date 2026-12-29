@@ -132,6 +132,6 @@ export function interiorSigns(){
   type.box(0x18382e,t.x,1.006,t.z+1.295,.632,.103,.008);
   inscription(type,CLOTHING_SLOTS[t.slot],t.x,1.006,t.z+1.301,.057);
  }
- for(const z of [24.7,35.7])inscription(type,'Shoes',48.255,1.963,z,.092,{yaw:-Math.PI/2});
+ for(const z of [24.7,35.7])inscription(type,z===35.7?'Heels':'Shoes',48.255,1.963,z,.092,{yaw:-Math.PI/2});
  const signs=type.finish();signs.userData.cameraIgnore=true;return signs;
 }

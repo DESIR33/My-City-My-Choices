@@ -1,3 +1,5 @@
+import {gownFitter} from './gowns.js';
+import {makeDressLayers} from './dressmaking.js';
 import * as THREE from 'three';
 import {tailoredBody,fittingGesture} from './tailoring.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -177,6 +179,18 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     for(const i of [2,4])data.fallback.children[i].material.color.setHex(data.appearance.pants??0x394852);
     if (!data.uniforms) return;
     const a=data.appearance;
+    if(data.formal){
+      const style=a.garment?.gown;
+      data.uniforms.gownSkin.value.setHex(a.skin??0xc99472);
+      data.uniforms.gownSleeve.value=!style?0:style==='black'?2:style==='ice'?3:1;
+    }
+    if(data.dressLayers){
+      const dress=a.garment?.slot==='dress'&&!a.garment.gown?a.garment:null;
+      data.uniforms.dressTrim.value.setHex(dress?.trim??0xffffff);
+      data.uniforms.dressStyle.value=dress?({flower:1,star:2,satin:3,tier:4})[dress.cut]:0;
+      data.dressLayers.dress(a);
+    }
+    data.formal?.select(a.garment);
     const skin=data.uniforms.avatarSkinRatio.value.setHex(a.skin??0xc99472),[r,g,b]=data.tone?.skin||[.558,.261,.148];skin.setRGB(skin.r/r,skin.g/g,skin.b/b);
     if(data.uniforms.avatarEyes){const eyes=eyeColor(a.skin??0xc99472);data.uniforms.avatarEyesEnabled.value=eyes===null?0:1;if(eyes!==null)data.uniforms.avatarEyes.value.setHex(eyes);}
     data.uniforms.avatarShirt.value.setHex(a.shirt??0x496d84); data.uniforms.avatarHair.value.setHex(a.hair??0x483c35);
@@ -245,6 +259,11 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
           if(data.tone.styles.length&&!maps.head.isDataTexture)growHair(fit.hair,data.tone.styles,{mesh:headMesh,actor,origin,isHair:hairReader(maps.head),detail:realistic});
         }
         data.anchors=[rememberAnchor(actor,head,data.accessories.head),rememberAnchor(actor,spine,data.accessories.torso)];
+        let body;source.traverse(m=>{if(m.isMesh&&materialPart(m.material.name)==='body')body=m;});
+        if(model==='child'){
+          data.dressLayers=makeDressLayers(actor,data,body,rememberAnchor);
+        }
+        data.formal=gownFitter(actor,data,bones,body);
         setAppearance(actor,data.appearance);
         data.accessories.policeCap.visible=data.police;
         data.accessories.policeBadge.visible=data.police;
@@ -381,6 +400,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         pack.rotation.z=.046*motion.y*Math.sin(motion.x*.5);
         pack.position.y=.006*motion.y*Math.sin(motion.x-.7);
       }
+      data.formal?.release();
       data.phase+=poseDt;data.mixer.update(poseDt);if(data.resting)restingPose(actor,data);else if(data.seated)seatedPose(actor,data);else if(data.visual)data.visual.position.y=0;actor.updateMatrixWorld(true);
       if(fitting&&gesture){
         fittingGesture(actor,data,gesture.slot,gesture.time);
@@ -391,6 +411,8 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(!data.riding&&!data.seated&&!data.resting){for(const bone of data.jumpBones||[])bone.rotation.x+=/Calf$/.test(bone.name)?jumping.calf:/Thigh$/.test(bone.name)?jumping.thigh:jumping.arm;if(data.visual)data.visual.position.y-=jumping.crouch;actor.updateMatrixWorld(true);}
       if(!data.riding&&!data.seated&&!data.resting&&actor.userData.vertical?.grounded!==false&&data.contacts?.length){actor.updateMatrixWorld(true);const points=data.contacts.map(({bone,soleDepth})=>({...bone.getWorldPosition(new THREE.Vector3()),soleDepth}));data.visual.position.y+=footContactLift(points,(x,z)=>groundHeight(x,z,actor.position.y));actor.updateMatrixWorld(true);}
       if(data.anchors)for(const frame of data.anchors)updateAnchor(actor,frame);
+      data.formal?.update(fitting?gesture:null);
+      data.dressLayers?.update();
       if(data.face){if(real.value&&range<FACE_RANGE)data.face.update(poseDt,fitting?data.phase:data.life,{seed:data.seed,talking:/^talk/.test(data.active),asleep:!!data.resting,target:player&&actor!==player&&range<5?eyeLevel.set(player.position.x,player.position.y+(player.userData.character?.height||1.4)*.92,player.position.z):null});else data.face.reset();}
     }
   }

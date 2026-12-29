@@ -5,7 +5,7 @@ import {lightDisplay} from './shop-lighting.js';
 import {fitShop,shopFront,shopWindows} from './shop-gallery.js';
 import {rack,mannequin,shopJoinery,shopFloor} from './boutique.js';
 import * as THREE from 'three';
-import {CLOTHING_STORE} from './wardrobe.js';
+import {CLOTHING_STORE,CLOTHES} from './wardrobe.js';
 export function createClothingWorld({scene,visualKit,obstacles,buildings,groundSurfaces,characters,mobile=false}){
  const root=new THREE.Group();root.name='Thread & Sole';scene.add(root);
  const wood=new THREE.MeshStandardMaterial({color:0x52372c}),cream=new THREE.MeshStandardMaterial({color:0xf1ddbb,side:THREE.DoubleSide}),metal=new THREE.MeshStandardMaterial({color:0x294b49,metalness:.45,roughness:.5}),glass=new THREE.MeshPhysicalMaterial({color:0xa3b3ad,transparent:true,opacity:.11,roughness:.12,side:THREE.DoubleSide});
@@ -27,7 +27,7 @@ export function createClothingWorld({scene,visualKit,obstacles,buildings,groundS
  fittingBay(displays,obstacles);
  const glassBack=new THREE.Mesh(mirrorGlass(),new THREE.MeshStandardMaterial({color:0x92a8a5,metalness:.36,roughness:.21}));
  glassBack.position.set(48.51,1.7,31.51);glassBack.rotation.y=-Math.PI/2;root.add(glassBack);
- box(wood,47.15,.21,35,1.5,.12,1.82,true);const model=mannequin(3);model.position.set(47.15,0,35);displays.add(model);
+ box(wood,47.15,.21,35,1.5,.12,1.82,true);const model=mannequin(3,CLOTHES.find(i=>i.id==='skirt-rose'));model.position.set(47.15,0,35);displays.add(model);
  // Luminous trim and the shadow layer keep their own shading.
  displays.traverse(mesh=>{
   if(!mesh.material?.isMeshStandardMaterial)return;

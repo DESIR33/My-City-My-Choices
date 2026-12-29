@@ -1,3 +1,4 @@
+import {shoeLast} from './dressmaking.js';
 import {collectionTable} from './shop-collection.js';
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -5,7 +6,7 @@ import {display,mannequin} from './boutique.js';
 import {CLOTHES,SHOP_TABLES} from './wardrobe.js';
 
 const walnut=0x43291f,bronze=0x91613c,gold=0xedc286,ivory=0xffecd0,ink=0x193632;
-const collection=slot=>CLOTHES.filter(i=>i.slot===slot&&i.price).map(i=>i.color);
+const collection=slot=>CLOTHES.filter(i=>i.slot===slot&&!i.department&&i.price).map(i=>i.color);
 const packs=collection('backpack'),hats=collection('hat'),shoes=collection('shoes');
 const tops=collection('top'),trousers=collection('bottom');
 
@@ -88,6 +89,13 @@ export function fitShop(group,obstacles){
   metal.box(gold,x+side*.086,y+.288,z+(side?0:.086),side?.008:.075,.034,side?.075:.008);
   metal.box(gold,x+side*.125+.075*(side?0:1),y+.148,z+(side?.075:.125),.013,.04,.013);
  }
+ const heels=CLOTHES.filter(i=>i.heel).map(i=>shoeLast(i,true));
+ function shelfHeel(x,y,z,style){
+  const shoe=heels[style%heels.length];
+  shade(x,y,z,.365,.19);
+  const g=shoe.geometry.clone().scale(1.52,1.52,1.52).rotateY(-Math.PI/2);
+  stock.add(g,null,x+.071,y,z);
+ }
  function shoe(x,y,z,color,side){
   shade(x,y,z,.22,.52);
   const put=(shape,col,along,h)=>stock.add(shape.rotateY(side*Math.PI/2),col,x,y+h,z-side*along);
@@ -168,7 +176,8 @@ export function fitShop(group,obstacles){
   metal.box(gold,wx,.406,38.62,2.8,.024,1.19);
   stone.box(ivory,wx,.481,38.62,2.84,.126,1.23);
   for(let i=0;i<2;i++){
-   const figure=mannequin(side===1?[4,1][i]:[0,3][i]);
+   const outfit=side===1&&i===0?CLOTHES.find(i=>i.id==='gown-emerald'):null;
+   const figure=mannequin(side===1?[4,1][i]:[0,3][i],outfit);
    const size=i?1.132:1.064;
    figure.scale.setScalar(size);
    figure.position.set(wx+side*(i-.5)*1.04,.545-.34*size,38.62);
@@ -191,6 +200,7 @@ export function fitShop(group,obstacles){
     for(let j=-2;j<=2;j++){
      const choice=(j+2+(z>30?1:0))%5;
      if(k===3)bag(wall-side*.127,y,z+j*.795,packs[choice],-side);
+     else if(side===1&&z===35.7)for(const a of [-1,1])shelfHeel(wall-.126,y,z+a*.151+j*.795,choice);
      else for(const a of [-1,1])shoe(wall-side*.142,y,z+j*.795+a*.169,shoes[choice],-side);
     }
    }

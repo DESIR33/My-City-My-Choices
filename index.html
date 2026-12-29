@@ -63,7 +63,7 @@ html,body{width:100%;height:100%;overscroll-behavior:none}#game{position:fixed;i
 .wardrobeLinks b{font-variant-numeric:tabular-nums;color:var(--pine)}
 .wardrobeLinks button,.garment button:not(.primary){border-color:transparent;text-decoration:underline;text-underline-offset:4px}
 .wardrobeLinks button:last-child:not(:first-of-type){background:#e9e2d3;text-decoration:none}
-.clothesTabs{gap:2px;border-bottom:1px solid var(--seam);margin-bottom:4px}
+.clothesTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;border-bottom:1px solid var(--seam);margin-bottom:4px}
 .clothesTabs button{flex:auto;padding-inline:3px;border:0;border-radius:0;border-bottom:3px solid transparent;color:#55625c}
 .clothesTabs .selected{border-bottom-color:#aa813d;color:var(--pine);font-weight:800}
 .garment{padding:12px 0;border-bottom:1px solid var(--seam);gap:8px}
@@ -161,7 +161,7 @@ import {characterMovementVector} from "./assets/character-controls.js";
 import {POLICE_ROSTER,POLICE_STATION,STATION_CARS,PATROL_CAR_ROUTES,advancePolicePatrol} from "./assets/police-force.js";
 import {createCharacterSystem} from "./assets/characters.js";
 import {createCafeActivity} from "./assets/cafe-activity.js";
-import {CLOTHES,clothingPrice,CLOTHING_SLOTS,CLOTHING_STORE,shopDepartment,freshWardrobe,restoreWardrobe,buyClothes,wearClothing,wardrobeAppearance} from "./assets/wardrobe.js";
+import {CLOTHES,outfitWith,isWorn,clothingPrice,CLOTHING_SLOTS,CLOTHING_STORE,shopDepartment,freshWardrobe,restoreWardrobe,buyClothes,wearClothing,wardrobeAppearance} from "./assets/wardrobe.js";
 import {fittingRoom} from './assets/boutique.js';
 import {createClothingWorld} from "./assets/clothing-world.js";
 import {TWO_WHEEL_SPECS,createTwoWheelState,advanceTwoWheeler,twoWheelFootprint} from "./assets/two-wheel-physics.js";
@@ -687,15 +687,18 @@ const shopItems=[];function syncShopItems(){shopItems.splice(0,shopItems.length,
 function atClothingShop(){return !driving&&!riding&&(clothingWorld.inside(player.position)||distance(player.position,CLOTHING_STORE.entry)<5);}
 function syncWardrobeFlags(){wardrobeOwned={shirt:false,shoes:false,hat:false,backpack:false,...Object.fromEntries(wardrobe.owned.filter(id=>CLOTHES.find(i=>i.id===id)?.price>0).map(id=>[id,true]))};}
 let wardrobePreview=null,wardrobePreviewScene=null,wardrobePreviewCamera=null,wardrobeRoom=null;
+function fittingAngle(tab){
+ return tab==='backpack'?Math.PI:tab==='heels'?Math.PI/3:0;
+}
 function showFittingLook(item){
- const equipped={...wardrobe.equipped,...wardrobePreview?.layers};
- if(item)equipped[item.slot]=item.id;
+ const base=wardrobePreview?.layers??wardrobe.equipped;
+ const equipped=item?outfitWith(base,[item]):base;
  const look=wardrobeAppearance({...wardrobe,equipped});
  characters.setAppearance(player,{skin:avatarSkin,hair:avatarHair,style:avatarStyle,...look});
 }
 function endWardrobePreview(){if(!wardrobePreview)return;wardrobePreview=null;modal.classList.remove('wardrobe-preview');modal.classList.remove('fitting-wait');setAvatarAppearance();}
 window.previewClothing=function(id){if(driving||riding)return;const item=CLOTHES.find(i=>i.id===id);if(!item)return;wardrobePanel('Trying on '+item.name+' · Your outfit is unchanged.',wardrobeMode,id);
-wardrobePreview={...wardrobePreview,id,angle:item.slot==='backpack'?Math.PI:0};modal.classList.add('wardrobe-preview');showFittingLook(item);};
+wardrobePreview={...wardrobePreview,id,angle:fittingAngle(item.department??item.slot)};modal.classList.add('wardrobe-preview');showFittingLook(item);};
 window.turnClothingPreview=function(){if(wardrobePreview)wardrobePreview.angle+=Math.PI/2;};
 window.zoomClothes=function(button){
  if(!wardrobePreview)return;
@@ -709,8 +712,10 @@ function renderWardrobePreview(dt=1/60){if(!wardrobePreview||!modal.classList.co
  view.yaw=THREE.MathUtils.lerp(view.yaw??view.angle,view.angle,blend);
  view.close=THREE.MathUtils.lerp(view.close??0,view.zoom?1:0,blend);
  const angle=player.rotation.y+view.yaw;
- const focus=view.close?({hat:1.24,top:1.01,shoes:.21,bottom:.54,backpack:.99}[clothesTab]):.74;
- const targetY=THREE.MathUtils.lerp(.74,focus,view.close),distance=THREE.MathUtils.lerp(2.93,1.23,view.close);
+ const focus=view.close?({hat:1.24,top:1.01,shoes:.21,heels:.16,skirt:.58,dress:.78,bottom:.54,backpack:.99}[clothesTab]):.74;
+ const gown=player.userData.character?.appearance?.garment?.gown;
+ const full=gown?Math.max(3.37+.31*Math.max(0,-Math.cos(view.yaw)),2.78*h/w):2.93;
+ const targetY=THREE.MathUtils.lerp(.74,focus,view.close),distance=THREE.MathUtils.lerp(full,clothesTab==='dress'?1.65:clothesTab==='heels'?.9:1.23,view.close);
  wardrobeRoom.position.copy(p);wardrobeRoom.rotation.y=angle;
  wardrobePreviewCamera.aspect=w/h;wardrobePreviewCamera.updateProjectionMatrix();
  wardrobePreviewCamera.position.set(p.x+Math.sin(angle)*distance,p.y+targetY+.22,p.z+Math.cos(angle)*distance);
@@ -724,11 +729,11 @@ function wardrobePanel(message="",mode=wardrobeMode,tryingId=null,adjust=false){
  const here=atClothingShop(),own=mode==='owned';
  if(!own&&!here)return;
  wardrobeMode=mode;
- const items=CLOTHES.filter(i=>i.slot===clothesTab);
+ const items=CLOTHES.filter(i=>(i.department??i.slot)===clothesTab);
  if(own)items.sort((a,b)=>Number(wardrobe.owned.includes(b.id))-Number(wardrobe.owned.includes(a.id)));
  // Match checkout order even when the basket contains several choices for one slot.
  const basket=own?[]:shoppingBasket.map(id=>shopItems.find(i=>i.id===id)).filter(i=>i&&!wardrobe.owned.includes(i.id));
- const layers=Object.fromEntries(basket.map(item=>[item.slot,item.id]));
+ const layers=outfitWith(wardrobe.equipped,basket);
  const total=basket.reduce((n,i)=>n+Math.round(i.price*100),0),wallet=Math.round(cash*100);
  let h='<header class="wardrobeHeading"><h2><small>'+(own?'DRESSING ROOM':'MAPLE STREET')+'</small>'+(own?'My wardrobe':'Thread & Sole')+'</h2><button class="wardrobeZoom" onclick="zoomClothes(this)">Detail</button><button onclick="turnClothingPreview()">Rotate</button><button class="primary" onclick="closeGamePanel()">Done</button></header>';
  h+='<div class="wardrobeLinks">';
@@ -743,13 +748,19 @@ function wardrobePanel(message="",mode=wardrobeMode,tryingId=null,adjust=false){
  for(const [slot,name] of Object.entries(CLOTHING_SLOTS))h+='<button aria-pressed="'+(slot===clothesTab)+'" class="'+(slot===clothesTab?'selected':'')+'" onclick="changeClothesTab(\''+slot+'\')">'+name+'</button>';
  h+='</div>';
  if(!message&&basket.length)message='Previewing your basket · No charge until checkout.';
+ if(!message&&clothesTab==='dress')message='Choose a top, skirt or trousers to switch back from a dress.';
  if(message)h+='<p role="status">'+message+'</p>';
  for(const item of items){
-  const owned=wardrobe.owned.includes(item.id),worn=wardrobe.equipped[item.slot]===item.id,selected=shoppingBasket.includes(item.id),trying=tryingId===item.id;
+  const owned=wardrobe.owned.includes(item.id),worn=isWorn(wardrobe.equipped,item),selected=shoppingBasket.includes(item.id),trying=tryingId===item.id;
   const color=item.color??({top:wardrobe.starter.shirt,shoes:wardrobe.starter.shoes,bottom:0x9daab1})[item.slot];
   const fabric=color==null?'transparent':'#'+color.toString(16).padStart(6,'0');
-  const swatch=item.pattern?'repeating-linear-gradient('+fabric+' 0 4px,#d2e5dd 4px 6px)':fabric;
-  const inView=!tryingId&&layers[item.slot]===item.id;
+  const trim=item.trim?'#'+item.trim.toString(16).padStart(6,'0'):null;
+  const swatch=item.gown?'linear-gradient(112deg,#0003,'+fabric+' 32%,'+trim+' 47%,'+fabric+' 59%,#0004),'+fabric:
+    item.cut==='check'?'repeating-linear-gradient(0deg,#18203670 0 3px,transparent 3px 8px),repeating-linear-gradient(90deg,#ffe6b780 0 1px,#18203670 1px 4px,transparent 4px 9px),'+fabric:
+    item.cut==='flower'||item.cut==='star'?'radial-gradient(circle,'+trim+' 1px,transparent 2px) 0 0/9px 9px,'+fabric:
+    item.cut?'linear-gradient(180deg,transparent 74%,'+trim+' 74% 79%,transparent 79%),repeating-linear-gradient(90deg,#0002,transparent 5px),'+fabric:
+    item.pattern?'repeating-linear-gradient('+fabric+' 0 4px,#d2e5dd 4px 6px)':fabric;
+  const inView=!tryingId&&!own&&selected&&isWorn(layers,item);
   const label=worn?'Equipped':owned?'Owned':(inView?'In preview · ':selected&&!own?'In basket · ':own?'Shop · ':'')+storyMoney(clothingPrice(item));
   h+='<article class="garment '+(trying||inView?'trying':worn||selected&&!own?'selected':'')+'"><span class="swatch" style="--cloth:'+swatch+'"></span><strong>'+item.name+'<small>'+label+'</small></strong>';
   if(trying)h+='<button onclick="changeClothesTab(\''+clothesTab+'\')">Undo try-on</button>';
@@ -760,19 +771,19 @@ function wardrobePanel(message="",mode=wardrobeMode,tryingId=null,adjust=false){
  }
  if(!own&&basket.length){
   h+='<section id="clothingBasket"><h3>Your basket</h3>';
-  for(const i of basket)h+='<div class="basketLine"><span>'+i.name+(layers[i.slot]!==i.id?' · For later':'')+'</span><b>'+storyMoney(Math.round(i.price*100))+'</b></div>';
+  for(const i of basket)h+='<div class="basketLine"><span>'+i.name+(!isWorn(layers,i)?' · For later':'')+'</span><b>'+storyMoney(Math.round(i.price*100))+'</b></div>';
   if(total>wallet)h+='<p>You need '+storyMoney(total-wallet)+' more.</p>';
   h+='<div class="receipt"><div><span>Basket</span><b>'+storyMoney(total)+'</b></div><div><span>Wallet after purchase</span><b>'+storyMoney(Math.max(0,wallet-total))+'</b></div></div>'+purchasePlanNote('fun',total/100);
   h+='<div class="actions"><button class="primary" '+(total>wallet?'disabled':'')+' onclick="checkoutBasket()">Buy & wear · '+storyMoney(total)+'</button><button onclick="clearBasket()">Clear basket</button></div></section>';
  }
  h+='<div class="actions"><button onclick="resetOutfit()">Wear original outfit</button></div>';
- const angle=clothesTab==='backpack'?Math.PI:0;
+ const angle=fittingAngle(clothesTab);
  if(!tryingId)panel.scrollTop=0;
  const from=wardrobePreview?.yaw??angle,zoom=wardrobePreview?.zoom;
  show(h);
  wardrobePreview={id:null,layers,angle,yaw:angle+Math.atan2(Math.sin(from-angle),Math.cos(from-angle)),zoom,close:zoom?1:0};
  if(basket.length&&!tryingId)showFittingLook();
- if((tryingId||adjust)&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)wardrobePreview.gesture={slot:clothesTab,time:0};
+ if((tryingId||adjust)&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)wardrobePreview.gesture={slot:({heels:'shoes',skirt:'bottom',dress:'bottom'})[clothesTab]??clothesTab,time:0};
  if(zoom)panel.querySelector('.wardrobeZoom').textContent='Full outfit';
  modal.classList.add('wardrobe-preview');
  if(tryingId)panel.querySelector?.('.garment.trying')?.scrollIntoView?.({block:'nearest'});
@@ -786,7 +797,7 @@ window.openClothingShop=function(){
 };
 window.openWardrobe=function(){if(driving||riding){notify('Step out of the car to change clothes.');return;}wardrobePanel('','owned');};
 window.changeClothesTab=function(slot){if(!CLOTHING_SLOTS[slot])return;clothesTab=slot;wardrobePanel();};
-window.equipClothes=function(id){if(driving||riding)return;const result=wearClothing(wardrobe,id);if(!result.ok)return;clothesTab=CLOTHES.find(i=>i.id===id).slot;wardrobe=result.state;setAvatarAppearance();saveGame();wardrobePanel('Outfit changed.',wardrobeMode,null,true);};
+window.equipClothes=function(id){if(driving||riding)return;const result=wearClothing(wardrobe,id);if(!result.ok)return;const item=CLOTHES.find(i=>i.id===id);clothesTab=item.department??item.slot;wardrobe=result.state;setAvatarAppearance();saveGame();wardrobePanel('Outfit changed.',wardrobeMode,null,true);};
 window.resetOutfit=function(){if(driving||riding)return;wardrobe.equipped={...freshWardrobe().equipped};setAvatarAppearance();saveGame();wardrobePanel('Back in your original outfit. Your purchased clothes are still yours.');};
 window.showClothingBasket=function(){
  if(wardrobePreview?.id)wardrobePanel('','shop');
@@ -824,7 +835,7 @@ window.openBusinessMorning=function(day,option,approved=false){
 function syncJobGuide(){const card=document.querySelector("#jobGuide"),list=document.querySelector("#jobSteps");if(!card||!list)return;card.hidden=stage==="goal";list.innerHTML=jobSteps(errand).map(step=>'<li class="'+(step.done?"done":"")+'">'+(step.done?"✓ ":"")+step.text+"</li>").join("");}
 function peekInside(place){const spot=place==="cafe"?{x:-30,z:-23.2}:{x:-42,z:-75.2};player.position.set(spot.x,groundHeight(spot.x,spot.z),spot.z);yaw=Math.PI;pitch=.1;cameraLookUntil=performance.now()+5000;notify(place==="cafe"?"Look through the cafe door and windows. Someone is inside.":"Look through the bakery door and windows. Someone is inside.");}
 window.openCloset=function(){if(driving||riding)return;const choices=[{id:"everyday",name:"Everyday clothes",detail:"The blue shirt you arrived in."},{id:"work",name:"Work clothes",detail:"A neat green shirt and dark shoes. Wear these to get ready for a job."},{id:"market",name:"Market clothes",detail:"A bright shirt for the neighborhood."}].map(o=>'<button class="choice'+(errand.outfit===o.id?" selected":"")+'" onclick="wearCityOutfit(\''+o.id+'\')"><strong>'+(errand.outfit===o.id?"✓ ":"")+o.name+'</strong><small>'+o.detail+"</small></button>").join("");show('<div class="label">Home closet · Get changed</div><h2>Choose what to wear</h2><button class="primary" onclick="openWardrobe()">My wardrobe · Wear owned clothes</button><p>Your character changes as soon as you pick. Work clothes are part of getting ready for a job. The steps stay on the right.</p><div class="choices">'+choices+'</div><div class="actions"><button onclick="closeGamePanel()">Step back</button></div>');};
-window.wearCityOutfit=function(id){const result=wearErrandOutfit(errand,id);if(!result.ok){notify(result.reason);return;}errand=result.state;avatarShirt=result.outfit.shirt;shoeColor=result.outfit.shoes;wardrobe.starter.shirt=avatarShirt;wardrobe.starter.shoes=shoeColor;wardrobe.equipped.top="starter-top";wardrobe.equipped.shoes="starter-shoes";setAvatarAppearance();syncJobGuide();saveGame();hide();notify("You changed into "+result.outfit.name+". Look at your character.");};
+window.wearCityOutfit=function(id){const result=wearErrandOutfit(errand,id);if(!result.ok){notify(result.reason);return;}errand=result.state;avatarShirt=result.outfit.shirt;shoeColor=result.outfit.shoes;wardrobe.starter.shirt=avatarShirt;wardrobe.starter.shoes=shoeColor;delete wardrobe.equipped.dress;wardrobe.equipped.top="starter-top";wardrobe.equipped.shoes="starter-shoes";setAvatarAppearance();syncJobGuide();saveGame();hide();notify("You changed into "+result.outfit.name+". Look at your character.");};
 window.openJobBoard=function(message=""){if(driving||riding)return;errand=readJobBoard(errand);syncJobGuide();saveGame();const steps=jobSteps(errand).map(step=>'<li>'+(step.done?"✓ ":"")+step.text+"</li>").join("");if(errand.paid){show('<div class="label">Help wanted · Maple Street</div><h2>Today’s shift is done</h2><button onclick="openCourierJobs()">Browse city deliveries</button><p>You already earned '+usS(2)+'. Your wallet shows the new cash, and savings stayed separate.</p><ol>'+steps+'</ol><div class="actions"><button class="primary" onclick="closeGamePanel()">Back outside</button></div>');return;}if(errand.outfit!=="work"){show('<div class="label">Help wanted · Maple Street</div><h2>A neighbor needs a helper</h2><button onclick="openCourierJobs()">Browse city deliveries</button>'+(message?'<div class="carNote">'+message+'</div>':'')+'<div class="dialogue">“I can pay '+usS(2)+' for a short shift. Get ready at home first: change into work clothes, then come back.”</div><ol>'+steps+'</ol><p>The gold marker is this board. The blue marker is your closet. Both steps stay listed while you walk.</p><div class="actions"><button class="primary" onclick="closeGamePanel()">Go get changed</button></div>');return;}show('<div class="label">Help wanted · Ready for work</div><h2>You look ready</h2><button onclick="openCourierJobs()">Browse city deliveries</button><div class="dialogue">“Work clothes on. The shift is a quick tidy of the notice board, then I pay you from the day fund.”</div><ol>'+steps+'</ol><div class="receipt"><div><span>Pay for this shift</span><b>'+usd(S(2))+'</b></div><div><span>Wallet now</span><b>'+usd(cash)+'</b></div><div><span>Wallet after pay</span><b>'+usd((cash+S(2)))+'</b></div></div><div class="actions"><button onclick="closeGamePanel()">Not yet</button><button class="primary" onclick="clockInShift()">Start the shift · earn '+usS(2)+'</button></div>');};
 window.clockInShift=function(){const result=clockInForJob(errand);if(!result.ok){openJobBoard(result.reason);return;}errand=result.state;cash=Number((cash+result.pay).toFixed(2));logDecision("First job","Work shift · "+usd(result.pay),"You found the job, changed into work clothes, and your wallet now shows "+usd(cash)+".");moneySet();syncJobGuide();saveGame();show('<div class="label">Shift complete</div><h2>You earned '+usd(result.pay)+'</h2><p>Look at <b>Cash in wallet</b> at the top of the screen. It now shows <b>'+usd(cash)+'</b>. Saved money is still '+usd(saved)+'.</p><div class="actions"><button class="primary" onclick="closeGamePanel()">Back to the street</button></div>');};
 let neighborJobStep=null;

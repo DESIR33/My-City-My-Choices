@@ -81,6 +81,22 @@ const fragment=`
  vec3 cotton=avatarShirt*clothShade.x;
  cotton=mix(cotton,vec3(.78,.81,.73)*clothShade.x,avatarTopPattern*stripe);
  cotton*=1.0+.052*yarn+lower*(.115*crease-.19*seam);
+ if(dressStyle>0){
+  // Carry the motif and sleeve piping onto the existing skinned bodice.
+  vec2 printUV=vec2(rest.x*11.,rest.z*10.);
+  printUV.x+=.5*mod(floor(printUV.y),2.);
+  vec2 motif=fract(printUV)-.5;
+  float radial=length(motif),angle=atan(motif.y,motif.x);
+  float flower=dressStyle==1?.17+.085*cos(angle*5.):.073/cos(1.32-abs(mod(angle+.62832,1.25664)-.62832));
+  float aa=max(.005,fwidth(radial));
+  float printInk=(1.-smoothstep(flower-aa,flower+aa,radial))*(1.-smoothstep(.15,.45,aa));
+  float placket=(1.-smoothstep(.009,.015,abs(rest.x)))*step(rest.y,0.);
+  float button=1.-smoothstep(.006,.011,length(vec2(rest.x,mod(rest.z,.087)-.04)));
+  float trim=dressStyle<=2?printInk:(.21*placket+button*step(rest.y,0.));
+  cotton=mix(cotton,dressTrim*clothShade.x,clamp(trim,0.,1.));
+  float sleeve=smoothstep(.156,.206,abs(rest.x))*(1.-smoothstep(.61,.635,abs(rest.x)))*(1.-region.b);
+  diffuseColor.rgb=mix(diffuseColor.rgb,avatarShirt*clamp(clothShade.z,.42,1.4),sleeve);
+ }
  diffuseColor.rgb=mix(diffuseColor.rgb,cotton,knitted);
  diffuseColor.rgb*=1.0+denim*(.075*yarn+.065*ridge-.18*cuff);
  float outsole=1.0-smoothstep(-.986,-.972,rest.z);
@@ -89,7 +105,7 @@ const fragment=`
 export function tailorShader(shader,motion){
  shader.uniforms.clothMotion=motion;
  shader.vertexShader='uniform vec2 clothMotion; varying vec3 vClothRest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+vertex);
- shader.fragmentShader='varying vec3 vClothRest;\n'+shader.fragmentShader
+ shader.fragmentShader='uniform int dressStyle; uniform vec3 dressTrim; varying vec3 vClothRest;\n'+shader.fragmentShader
   .replace('personSkin=region.b;', 'personSkin=region.b;'+fragment)
   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.87+.055*yarn,knitted+denim);roughnessFactor=mix(roughnessFactor,.56,footwear);');
 }
@@ -123,6 +139,9 @@ export function fittingGesture(actor,data,slot,time){
    aim(upper,fore,s*.12,.04,.16);aim(fore,hand,-s*.116,.142,-.069);
   }else if(slot==='backpack'){
    aim(upper,fore,s*.102,-.18,.037);aim(fore,hand,-s*.09,.151,.085);
+  }else if(data.appearance.garment?.gown){
+   // Sweep the hands over the outside of the skirt during a fitting.
+   aim(upper,fore,s*.122,-.164,.066);aim(fore,hand,-s*.009,-.114,.164);
   }else{
    aim(upper,fore,s*.07,-.19,.063);
    aim(fore,hand,-s*.069,slot==='bottom'?-.17:-.117,.067);

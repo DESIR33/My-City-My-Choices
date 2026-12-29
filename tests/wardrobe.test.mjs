@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import {CLOTHES,shopDepartment,freshWardrobe,restoreWardrobe,buyClothes,wearClothing,wardrobeAppearance} from '../assets/wardrobe.js';
+import {CLOTHES,isWorn,shopDepartment,freshWardrobe,restoreWardrobe,buyClothes,wearClothing,wardrobeAppearance} from '../assets/wardrobe.js';
 import {createClothingWorld} from '../assets/clothing-world.js';
-const paid=CLOTHES.filter(i=>i.price>0);assert.equal(paid.length,25);for(const slot of ['top','bottom','shoes','hat','backpack'])assert.ok(paid.filter(i=>i.slot===slot).length>=5,'At least five actual items in '+slot);
+const paid=CLOTHES.filter(i=>i.price>0);assert.equal(paid.length,41);for(const slot of ['top','bottom','shoes','hat','backpack'])assert.ok(paid.filter(i=>i.slot===slot).length>=5,'At least five actual items in '+slot);
 for(const item of paid){const s=freshWardrobe(),r=buyClothes(s,item.price,[item.id,item.id]);assert.ok(r.ok);assert.equal(r.wallet,0);assert.equal(r.total,item.price);assert.equal(r.state.owned.filter(id=>id===item.id).length,1);assert.equal(r.state.equipped[item.slot],item.id);assert.equal(buyClothes(r.state,999,[item.id]).ok,false);assert.equal(buyClothes(s,item.price-1,[item.id]).ok,false);assert.equal(buyClothes(s,NaN,[item.id]).ok,false);const saved=restoreWardrobe(JSON.parse(JSON.stringify(r.state)));assert.equal(saved.equipped[item.slot],item.id);assert.equal(saved.receipts[0].total,item.price);}
 let s=freshWardrobe({shirt:0x80698e});assert.equal(wardrobeAppearance(s).shirt,0x80698e);assert.equal(wearClothing(s,'shirt-stripe').ok,false);
 s=buyClothes(s,1000,['shirt-stripe','pants-sand','hat']).state;assert.equal(wardrobeAppearance(s).topPattern,1);assert.equal(wardrobeAppearance(s).pants,0xb8a381);assert.ok(wardrobeAppearance(s).wardrobe.hat);
@@ -14,6 +14,29 @@ s=wearClothing(s,'starter-top').state;assert.equal(wardrobeAppearance(s).shirt,0
 const migrated=restoreWardrobe(null,{shirt:true,shoes:true,hat:true,backpack:true});assert.equal(migrated.equipped.top,'shirt');assert.equal(migrated.owned.length,9);assert.equal(wardrobeAppearance(migrated).wardrobe.backpack,true);
 const tampered=restoreWardrobe({owned:['shirt','unknown'],equipped:{top:'shirt-stripe',bottom:'shirt'}});assert.equal(tampered.equipped.top,'starter-top');assert.equal(tampered.equipped.bottom,'starter-bottom');assert.equal(tampered.owned.includes('unknown'),false);
 assert.equal(buyClothes(s,1000,['unknown']).ok,false);
+
+// Dresses cover separates. Both basket orderings, accessories and reloading
+// retain the underlying choices without granting unpurchased items.
+const order=['shirt-stripe','skirt-check','dress-night','heels-pearl','hat-rose'];
+const paired=buyClothes(freshWardrobe(),2000,order);
+assert.equal(paired.total,1850);
+const clothed=restoreWardrobe(JSON.parse(JSON.stringify(paired.state)));
+const visible=(state,id)=>isWorn(state.equipped,CLOTHES.find(i=>i.id===id));
+assert.ok(visible(clothed,'dress-night')&&!visible(clothed,'shirt-stripe')&&!visible(clothed,'skirt-check'));
+assert.equal(wardrobeAppearance(clothed).topPattern,0);
+assert.equal(wardrobeAppearance(clothed).heel,'pump');
+assert.equal(wardrobeAppearance(clothed).garment.cut,'star');
+assert.equal(wearClothing(clothed,'dress-meadow').ok,false);
+assert.equal(wearClothing(clothed,'none-hat').state.equipped.dress,'dress-night');
+const separates=wearClothing(clothed,'shirt-stripe').state;
+assert.ok(visible(separates,'skirt-check')&&visible(separates,'shirt-stripe'));
+assert.equal(wardrobeAppearance(separates).topPattern,1);
+assert.equal(wardrobeAppearance(separates).garment.cut,'check');
+assert.equal(separates.spent,clothed.spent);
+assert.equal(wearClothing(separates,'starter-bottom').state.equipped.dress,undefined);
+const reverse=buyClothes(freshWardrobe(),2000,['dress-meadow','skirt-rose']).state;
+assert.ok(visible(reverse,'skirt-rose')&&!visible(reverse,'dress-meadow'));
+assert.equal(restoreWardrobe({...reverse,equipped:{dress:'dress-night'}}).equipped.dress,undefined);
 
 // Real interior construction: clear doorway, racks, cashier, bounded indoor camera.
 globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
@@ -26,7 +49,7 @@ for(const x of [38.15,45.78])for(let z=24;z<=37.2;z+=.1)
  assert.ok(!blocked(x,z),`Side passage blocked at ${x}, ${z}`);
 for(const z of [31.9,37.2])for(let x=38.15;x<45.78;x+=.1)
  assert.ok(!blocked(x,z),`Cross passage blocked at ${x}, ${z}`);
-for(const [x,z,expected] of [[40.96,35.2,'top'],[43,35.2,'backpack'],[40.96,28.7,'bottom'],[43,28.7,'hat'],[47.5,24.7,'shoes'],[38.1,33,'top'],[45,23.6,'checkout'],[42,35.2,null]]){
+for(const [x,z,expected] of [[40.96,35.2,'top'],[43,35.2,'backpack'],[40.96,28.7,'bottom'],[43,28.7,'hat'],[47.5,24.7,'shoes'],[47.35,36.93,'heels'],[45.85,35,'skirt'],[38.1,27,'dress'],[38.1,33,'top'],[45,23.6,'checkout'],[42,35.2,null]]){
  assert.ok(!blocked(x,z));
  assert.equal(shopDepartment({x,z})?.slot??null,expected);
 }
@@ -61,9 +84,9 @@ const html=await readFile(new URL('../index.html',import.meta.url),'utf8'),camer
 
 // Exercise the actual avatar appearance and shader functions, not a second model.
 const chars=await readFile(new URL('../assets/characters.js',import.meta.url),'utf8'),context={THREE,masks:{body:{},head:{}}};vm.createContext(context);const {makeAvatarMaterial}=await import('../assets/character-looks.js');
-const uniforms={avatarPants:{value:new THREE.Color()},avatarPantsEnabled:{value:1},avatarTopPattern:{value:1}},mat=makeAvatarMaterial(new THREE.MeshStandardMaterial(),'body',uniforms,{}),shader={uniforms:{},fragmentShader:'#include <map_fragment>'};mat.onBeforeCompile(shader);assert.equal(shader.uniforms.avatarPants,uniforms.avatarPants);assert.ok(shader.fragmentShader.includes('pantsRegion*avatarPantsEnabled'));assert.ok(shader.fragmentShader.includes('avatarShirt*clothShade.x*stripes'));
+const uniforms={avatarPants:{value:new THREE.Color()},avatarPantsEnabled:{value:1},avatarTopPattern:{value:1}},mat=makeAvatarMaterial(new THREE.MeshStandardMaterial(),'body',uniforms,{}),shader={...THREE.ShaderLib.standard,uniforms:{}};mat.onBeforeCompile(shader);assert.equal(shader.uniforms.avatarPants,uniforms.avatarPants);assert.ok(shader.fragmentShader.includes('pantsRegion*avatarPantsEnabled'));assert.ok(shader.fragmentShader.includes('avatarShirt*clothShade.x*stripes'));
 vm.runInContext(chars.slice(chars.indexOf('  function setAppearance('),chars.indexOf('  function create({')),context);
 const actor=new THREE.Group(),fallback=new THREE.Group();for(let i=0;i<6;i++)fallback.add(new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial()));
 const colorUniform=()=>({value:new THREE.Color()});const data={appearance:{},fallback,uniforms:{...uniforms,avatarSkinRatio:colorUniform(),avatarShirt:colorUniform(),avatarHair:colorUniform(),avatarShoes:colorUniform(),avatarHairStyle:{value:0}},accessories:{hat:new THREE.Group(),backpack:new THREE.Group(),hatMaterial:new THREE.MeshStandardMaterial(),backpackMaterial:new THREE.MeshStandardMaterial(),hair:{curls:new THREE.Group(),bun:new THREE.Group(),material:new THREE.MeshStandardMaterial()}}};actor.userData.character=data;
 context.setAppearance(actor,{shirt:0x9274ab,pants:0xb8a381,topPattern:1,shoes:0xe5e1d8,hatColor:0xe7d9b9,backpackColor:0x66734a,style:'curls',wardrobe:{hat:true,backpack:true}});assert.equal(data.uniforms.avatarShirt.value.getHex(),0x9274ab);assert.equal(data.uniforms.avatarPants.value.getHex(),0xb8a381);assert.equal(data.uniforms.avatarShoes.value.getHex(),0xe5e1d8);assert.equal(data.accessories.hatMaterial.color.getHex(),0xe7d9b9);assert.equal(data.accessories.backpackMaterial.color.getHex(),0x66734a);assert.ok(data.accessories.hat.visible);context.setAppearance(actor,{pants:null,topPattern:0,wardrobe:{hat:false,backpack:false}});assert.equal(data.uniforms.avatarPantsEnabled.value,0);assert.equal(data.uniforms.avatarTopPattern.value,0);assert.equal(data.accessories.hat.visible,false);
-console.log('Wardrobe passed: all 25 paid items, exact-cent baskets, duplicate/overspend refusal, owned-only free switching, original outfits, old saves, receipts, real store clearance/camera and actual avatar material bindings.');
+console.log('Wardrobe passed: all 41 paid items, exact-cent baskets, duplicate/overspend refusal, owned-only free switching, original outfits, old saves, receipts, real store clearance/camera and actual avatar material bindings.');

@@ -5,6 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {CLOTHES} from './wardrobe.js';
 
 const tops=CLOTHES.filter(item=>item.slot==='top'&&item.price);
+const dresses=CLOTHES.filter(item=>item.slot==='dress');
 const oak=0x895538,walnut=0x472d23,brass=0xd8ac68,linen=0xeee0c7,ink=0x203735;
 const TAU=Math.PI*2;
 
@@ -15,6 +16,7 @@ export function display(name){
  function add(geometry,color,x,y,z,rotation=0){
   const g=geometry.index?geometry.toNonIndexed():geometry;
   g.rotateZ(rotation);g.translate(x,y,z);g.deleteAttribute('uv');
+  if(color===null&&g.hasAttribute('color')){parts.push(g);return;}
   const rgb=new THREE.Color(color),colors=new Float32Array(g.attributes.position.count*3);
   for(let i=0;i<colors.length;i+=3)rgb.toArray(colors,i);
   g.setAttribute('color',new THREE.BufferAttribute(colors,3));parts.push(g);
@@ -81,23 +83,41 @@ export function display(name){
  return {add,box,rod,shirt,cloth,jacket,finish};
 }
 
+// Hang the waist under the bodice and let the folds fan out to the hem.
+// The same cut can be flattened on a hanger or filled out on a mannequin.
+function skirtDisplay(d,item,y,z,flat=false){
+ const length=item.gown?(flat?1.16:.825):item.length*1.39,w=flat?.226:.264,r=flat?.049:.168;
+ const hem=y-length;
+ if(item.gown){
+  const width=flat?.35:.49,depth=flat?.064:.34;
+  d.cloth(0,hem,z,[[0,width,depth],[.047,width-.023,depth],[length*.56,.32,r*1.25],[length,w,r]],item,.03,36);
+  return;
+ }
+ d.cloth(0,hem,z,[[0,.367,r*1.32],[.044,.351,r*1.3],[length*.58,.295,r*1.16],[length,w,r]],item,.019,32);
+ d.cloth(0,hem,z,[[.019,.37,r*1.38],[.032,.366,r*1.37]],{color:item.trim},.017,32);
+ d.cloth(0,y-.025,z,[[0,w+.015,r+.013],[.049,w+.012,r+.012]],{color:item.trim},.003,24);
+}
 export function rack(offset=0){
  const d=display('Thread & Sole · hanging collection');
  // The end pieces face the customer. More tightly spaced garments
  // between them use a lighter cut with a folded collar and longer drape.
  d.shirt(0,1.42,-1.51,tops[4-offset]);
- d.jacket(0,1.37,1.51,offset===3?0x98482c:0x314968);
+ if(offset===1){
+  d.shirt(0,1.42,1.51,dresses[0]);
+  skirtDisplay(d,dresses[0],1.434,1.51,true);
+ }else d.jacket(0,1.37,1.51,0x98482c);
  for(let i=0;i<14;i++){
-  const z=(i-6.5)*.203,item=tops[(Math.floor(i/3)+offset)%5];
-  const base=i<8?.96:1.33;
+  const z=(i-6.5)*.203,item=offset===1?dresses[Math.floor(i*dresses.length/14)]:tops[(Math.floor(i/3)+offset)%5];
+  const base=offset===1?1.406-(item.gown?1.16:item.length*1.4):i<8?.96:1.33;
   d.cloth(0,0,z,[[base,.3,.065],[base+.025,.3,.067],[1.63,.234,.061],[1.94,.29,.069],[2.035,.105,.063]],item,.007,14);
-  for(const side of [-1,1])d.cloth(0,0,z,[[base+.16,.081,.059,side*.321],[1.79,.082,.059,side*.289],[1.95,.072,.051,side*.219]],item,.004,10);
+  if(offset===1)d.cloth(0,1.433,z,[[0,.267,.07],[.046,.263,.07]],{color:item.trim},.004,12);
+  for(const side of [-1,1])d.cloth(0,0,z,[[offset===1?1.63:base+.16,.081,.059,side*.321],[1.79,.082,.059,side*.289],[1.95,.072,.051,side*.219]],item,.004,10);
   for(const s of [-1,1])d.box(oak,s*.125,2.013,z,.26,.031,.036,-s*.28);
   d.add(new THREE.TorusGeometry(.041,.006,4,10,4.56),brass,0,2.106,z);
  }
  const rail=d.finish();rail.userData.textile=true;return rail;
 }
-export function mannequin(itemIndex){
+export function mannequin(itemIndex,outfit=null){
  const d=display('Tailored window display');
  for(const s of [-1,1]){
   d.cloth(0,.39,0,[[0,.086,.091,s*.126],[.035,.087,.093,s*.126],[.36,.08,.088,s*.119],[.47,.09,.099,s*.111],[.75,.111,.10,s*.106],[.81,.105,.097,s*.1]],{color:[0x493330,0xdbcab4,0x344457,0x80614b,0xb6aa8c][itemIndex]},.004);
@@ -107,7 +127,10 @@ export function mannequin(itemIndex){
  }
  d.rod(linen,0,1.805,0,.07,.18);
  d.add(new THREE.SphereGeometry(.133,18,12).scale(.88,1.25,.96),linen,0,1.985,0);
- if(itemIndex===0||itemIndex===3)d.jacket(0,1.13,0,itemIndex===0?0x9c4929:0x2e4866,true);
+ if(outfit){
+  d.shirt(0,1.13,0,outfit.slot==='dress'?outfit:tops[4],true);
+  skirtDisplay(d,outfit,1.17,0);
+ }else if(itemIndex===0||itemIndex===3)d.jacket(0,1.13,0,itemIndex===0?0x9c4929:0x2e4866,true);
  else d.shirt(0,1.13,0,tops[itemIndex],true);
  const mesh=d.finish();mesh.userData.textile=true;mesh.rotation.y=-.62;return mesh;
 }

@@ -1,3 +1,4 @@
+import {gownSleeves} from './gown-fabric.js';
 import * as THREE from 'three';
 import {tailorShader} from './tailoring.js';
 // How people are coloured and lit. Each recolourable model has its own map of skin, hair and
@@ -20,7 +21,7 @@ export function hairstyle(tone,style){return tone?.styles.includes(style)?style:
 
 export function avatarUniforms(tone){
  const color=hex=>({value:new THREE.Color(hex)});
- return {clothMotion:tone===CHARACTER_TONES.child?{value:new THREE.Vector2()}:null,avatarPants:color(0x9daab1),avatarPantsEnabled:{value:0},avatarTopPattern:{value:0},avatarSkinRatio:{value:new THREE.Color(1,1,1)},avatarShirt:color(0x496d84),avatarHair:color(0x483c35),avatarShoes:color(0x303f52),
+ return {gownSleeve:{value:0},gownSkin:color(0xc99472),dressTrim:color(0xffffff),dressStyle:{value:0},clothMotion:tone===CHARACTER_TONES.child?{value:new THREE.Vector2()}:null,avatarPants:color(0x9daab1),avatarPantsEnabled:{value:0},avatarTopPattern:{value:0},avatarSkinRatio:{value:new THREE.Color(1,1,1)},avatarShirt:color(0x496d84),avatarHair:color(0x483c35),avatarShoes:color(0x303f52),
   avatarTail:{value:1},avatarEyes:color(0x4a2c18),avatarEyesEnabled:{value:0},avatarHairMean:{value:tone.hair},avatarStrandMean:{value:tone.strands??tone.hair},avatarClothMean:{value:new THREE.Vector3(tone.shirt,tone.trousers,tone.shoes)}};
 }
 const PARS=`
@@ -115,7 +116,7 @@ export function addPersonShading(shader,part,real,tint=''){
 export function makeAvatarMaterial(original,part,uniforms,mask,real=null){
  const tailored=part==='body'&&uniforms.clothMotion;
  const material=original.clone();material.roughness=original.roughnessMap?1:part==='head'?.7:.9;material.metalness=0;
- material.onBeforeCompile=shader=>{Object.assign(shader.uniforms,uniforms,{avatarMask:{value:mask}});addPersonShading(shader,part,real,TINT[part]);shader.fragmentShader=PARS+shader.fragmentShader;if(tailored)tailorShader(shader,tailored);};
+ material.onBeforeCompile=shader=>{Object.assign(shader.uniforms,uniforms,{avatarMask:{value:mask}});addPersonShading(shader,part,real,TINT[part]);shader.fragmentShader=PARS+shader.fragmentShader;if(tailored)tailorShader(shader,tailored);if(part==='body')gownSleeves(shader);};
  material.customProgramCacheKey=()=>'maple-avatar-'+part+(real?'-real':'')+(tailored?'-tailored':'');return material;
 }
 export function makeCrowdMaterial(original,part,real=null){
