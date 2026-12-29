@@ -4,6 +4,8 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {availableFleetModel} from './vehicle-fleet.js';
 import {VEHICLE} from './vehicle-physics.js';
+import {addVehicleShadow} from './vehicle-shadow.js';
+import {vehicleLampGeometry} from './vehicle-lamps.js';
 
 const definitions = {
   senna: {name:'McLaren Senna'},
@@ -17,17 +19,26 @@ const palette = {
   Carbon: {color:0x242b2e,metalness:.3,roughness:.35,clearcoat:.55},
   Leather: {color:0x292421,metalness:0,roughness:.88},
   SeatAccent: {color:0x865131,metalness:0,roughness:.82},
-  Headlamp: {color:0xd8e4eb,metalness:.3,roughness:.16,emissive:0xc4ddf6,emissiveIntensity:.55},
-  TailLamp: {color:0x8b1110,metalness:.12,roughness:.23,emissive:0xff2115,emissiveIntensity:.24},
+  Headlamp: {color:0xd8e4eb,metalness:.3,roughness:.16,emissive:0xffe0b0,emissiveIntensity:.12},
+  TailLamp: {color:0x8b1110,metalness:.12,roughness:.23,emissive:0xff1a0c,emissiveIntensity:.24},
   Plate: {color:0xd7d9ca,metalness:.1,roughness:.54},
   Caliper: {color:0x9c2d20,metalness:.35,roughness:.38},
+  Hub: {color:0xaeb6bb,metalness:.55,roughness:.34},
 };
+// How strongly each surface mirrors the street: paint most, glass in between, tyres next to nothing.
+export const VEHICLE_REFLECTION=Object.freeze({Paint:1.3,Chrome:1.15,Alloy:1,Hub:.9,Glass:.75,FarGlass:.75,Headlamp:.6,TailLamp:.5,Plate:.4,Carbon:.5,Trim:.35,Caliper:.4,Leather:.15,SeatAccent:.15,Rubber:.04});
+export const LAMP_COLOURS=Object.freeze({head:0xffe0b0,tail:0xff1a0c});
 
 function surfaceMaterial(category,mobile=false) {
+  const m=makeSurface(category,mobile);m.name='Vehicle_'+category;m.userData.vehicleReflect=VEHICLE_REFLECTION[category]??.4;return m;
+}
+function makeSurface(category,mobile) {
+  // Far cars have no cabin worth seeing. Solid dark glass keeps paint from showing through the windows.
+  if(category==='FarGlass')return mobile?new THREE.MeshStandardMaterial({color:0x10181d,roughness:.14,metalness:.1}):new THREE.MeshPhysicalMaterial({color:0x0f171c,roughness:.08,metalness:0,ior:1.5,clearcoat:1,clearcoatRoughness:.05,side:THREE.DoubleSide});
   const {clearcoat,...basic}=palette[category]||palette.Trim;
-  const m = mobile?new THREE.MeshStandardMaterial(category==='Glass'?{color:0x304650,roughness:.16,metalness:.15,transparent:true,opacity:.64,depthWrite:false}:basic):category === 'Glass'
-    ? new THREE.MeshPhysicalMaterial({color:0x304650,roughness:.07,metalness:0,ior:1.5,
-      clearcoat:1,clearcoatRoughness:.045,transparent:true,opacity:.56,depthWrite:false,side:THREE.DoubleSide})
+  const m = mobile?new THREE.MeshStandardMaterial(category==='Glass'?{color:0x141e24,roughness:.14,metalness:.1,transparent:true,opacity:.86,depthWrite:false}:basic):category === 'Glass'
+    ? new THREE.MeshPhysicalMaterial({color:0x141e24,roughness:.07,metalness:0,ior:1.5,
+      clearcoat:1,clearcoatRoughness:.045,transparent:true,opacity:.82,depthWrite:false,side:THREE.DoubleSide})
     : new THREE.MeshPhysicalMaterial(palette[category] || palette.Trim);
   m.name = 'Vehicle_' + category;
   // Low-contrast carbon weave is filtered away when its cells become subpixel.
@@ -46,6 +57,9 @@ function surfaceMaterial(category,mobile=false) {
 }
 
 function paintMaterial(color,modelId,mobile=false) {
+  const m=makePaint(color,modelId,mobile);m.userData.vehicleReflect=VEHICLE_REFLECTION.Paint;return m;
+}
+function makePaint(color,modelId,mobile) {
   if(mobile)return new THREE.MeshStandardMaterial({name:'Vehicle_Paint',color,metalness:.5,roughness:.25,envMapIntensity:1});
   const finish=modelId==='gls'?{metalness:.26,roughness:.4,clearcoat:.7,clearcoatRoughness:.29}
     :{metalness:.42,roughness:.26,clearcoat:1,clearcoatRoughness:.115};
@@ -57,6 +71,64 @@ function worldClone(object) {
   object.matrixWorld.decompose(clone.position,clone.quaternion,clone.scale);
   clone.updateMatrixWorld(true);
   return clone;
+}
+
+// A tyre and a lighter hub: about 170 triangles a wheel, shared by every far car with that wheel size.
+const farWheels=new Map();
+export function farWheelGeometry(radius,side) {
+  const key=radius.toFixed(4)+':'+side;if(farWheels.has(key))return farWheels.get(key);
+  const w=.108,steps=20,lathe=points=>new THREE.LatheGeometry(points.map(([x,r])=>new THREE.Vector2(r*radius,x)),steps).rotateZ(-Math.PI/2);
+  const tyre=mergeGeometries([lathe([[-w,.0],[-w,.9],[-w*.7,1],[w*.7,1],[w,.9],[w,.70],[w*.62,.665],[w*.5,0]]).toNonIndexed()]);
+  // Five broad spokes and a rim stand in front of the dark well, so the wheel is never one flat plate.
+  const parts=[lathe([[w*.98,.715],[w*1.03,.70],[w*.96,.60]]).toNonIndexed(),new THREE.CircleGeometry(radius*.17,10).rotateY(Math.PI/2).translate(w*.95,0,0).toNonIndexed()];
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5,at=(r,b)=>[Math.cos(a+b)*r*radius,Math.sin(a+b)*r*radius],x=w*.92,[p,q,s,t]=[at(.1,-.9),at(.66,-.27),at(.66,.27),at(.1,.9)],g=new THREE.BufferGeometry();
+    const v=[[x,...p],[x,...q],[x,...s],[x,...p],[x,...s],[x,...t]].flat();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Array.from({length:18},(_,k)=>k%3?0:1),3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(12),2));parts.push(g);}
+  const hub=mergeGeometries(parts);if(side<0)for(const g of [tyre,hub])g.rotateY(Math.PI);
+  for(const g of [tyre,hub]){g.computeBoundingBox();g.computeBoundingSphere();}
+  const result={tyre,hub};farWheels.set(key,result);return result;
+}
+// Lamp faces join the medium and near bodies; the far level inherits or shares them.
+function dressLamps(modelId,levels,material) {
+  const split=new Map(),done=new Set();
+  for(const {body} of levels) {
+    if(done.has(body))continue;done.add(body);body.updateWorldMatrix(true,true);
+    // The supercar's red nose panels were filed as tail lamps and glowed red at oncoming traffic.
+    const front=[];
+    body.traverse(o=>{if(o.isMesh&&o.material.name==='Vehicle_TailLamp'){
+      if(!split.has(o.geometry))split.set(o.geometry,splitFront(o));
+      const [rear,nose]=split.get(o.geometry);if(!nose)return;
+      o.geometry=rear;const mesh=new THREE.Mesh(nose,material('Trim'));mesh.name='Nose panel';mesh.castShadow=mesh.receiveShadow=true;front.push([o,mesh]);
+    }});
+    for(const [o,mesh] of front)o.add(mesh);
+    for(const [kind,category] of [['head','Headlamp'],['tail','TailLamp']]){
+      const geometry=vehicleLampGeometry(modelId,kind);if(!geometry)continue;
+      const mesh=new THREE.Mesh(geometry,material(category));mesh.name='Lamp face '+kind;mesh.matrix.copy(body.matrixWorld).invert();mesh.matrix.decompose(mesh.position,mesh.quaternion,mesh.scale);body.add(mesh);
+    }
+    body.updateWorldMatrix(true,true);
+  }
+}
+function splitFront(mesh) {
+  const {geometry,matrixWorld}=mesh,index=geometry.index,position=geometry.attributes.position,rear=[],nose=[],v=new THREE.Vector3();if(!index)return [geometry,null];
+  for(let i=0;i<index.count;i+=3){const tri=[index.getX(i),index.getX(i+1),index.getX(i+2)];let z=0;for(const k of tri)z+=v.fromBufferAttribute(position,k).applyMatrix4(matrixWorld).z;(z>0?nose:rear).push(...tri);}
+  if(!nose.length||!rear.length)return [geometry,null];
+  return [rear,nose].map(list=>{const g=new THREE.BufferGeometry();for(const [name,attribute] of Object.entries(geometry.attributes))g.setAttribute(name,attribute);g.setIndex(list);g.boundingBox=geometry.boundingBox?.clone()??null;g.boundingSphere=geometry.boundingSphere?.clone()??null;return g;});
+}
+// The authored far cars lost their tyres, wore pale metal where trim belongs, and the SUV's shell has holes.
+// The SUV now shows the outer panels of its medium body, which are already in memory. Both get solid dark
+// glass, dark trim and real wheels. Wheel centres are untouched.
+const FAR_SKIPS=/^Vehicle_(Leather|SeatAccent|Chrome|Alloy|Caliper)$/;
+function farLevel(modelId,levels,material) {
+  const [,mid,far]=levels,source=modelId==='gls'?mid.body:far.body,body=new THREE.Group();body.name='far_body_dressed';source.updateWorldMatrix(true,true);
+  source.traverse(o=>{
+    if(!o.isMesh)return;const names=[].concat(o.material).map(m=>m.name);
+    if(source===mid.body&&names.every(n=>FAR_SKIPS.test(n)))return;
+    const mesh=worldClone(o);mesh.material=names.length===1?dress(names[0],o.material):o.material.map((m,i)=>dress(names[i],m));mesh.castShadow=mesh.receiveShadow=true;body.add(mesh);
+  });
+  function dress(name,old){return name==='Vehicle_Glass'?material('FarGlass'):name==='Vehicle_Alloy'?material('Trim'):old;}
+  const wheels=far.wheels.map(w=>{const holder=new THREE.Group(),shape=farWheelGeometry(w.radius,w.side||1);holder.position.copy(w.center);
+    for(const [geometry,category] of [[shape.tyre,'Rubber'],[shape.hub,'Hub']]){const mesh=new THREE.Mesh(geometry,material(category));mesh.name='Far wheel '+category.toLowerCase();mesh.castShadow=mesh.receiveShadow=true;holder.add(mesh);}
+    holder.updateMatrixWorld(true);return {...w,source:holder};});
+  body.updateMatrixWorld(true);return {body,wheels};
 }
 
 export function preparePremiumVehicleTemplate(scene, modelId,{mobile=false,requirePrepared=false}={}) {
@@ -98,6 +170,8 @@ export function preparePremiumVehicleTemplate(scene, modelId,{mobile=false,requi
     });
     return {body,wheels};
   });
+  dressLamps(modelId,levels,category=>{if(!materials.has(category))materials.set(category,surfaceMaterial(category,mobile));return materials.get(category);});
+  levels[2]=farLevel(modelId,levels,category=>{if(!materials.has(category))materials.set(category,surfaceMaterial(category,mobile));return materials.get(category);});
   const bounds=new THREE.Box3().setFromObject(scene),size=bounds.getSize(new THREE.Vector3());
   if(size.x>VEHICLE.width+.015||size.z>VEHICLE.length+.015)throw new Error('Vehicle exceeds its collision footprint');
   return {kind:'premium',mobile,modelId,name:definitions[modelId].name,levels,materials,size,auxiliary:prepared?Object.fromEntries(Object.entries(preparation.auxiliary).map(([key,data])=>[key,data?new THREE.BufferGeometryLoader().parse({data}):null])):null};
@@ -189,6 +263,7 @@ export function mountPremiumVehicle(group, template, color) {
     dispose(){paint.dispose();brakeMaterial.dispose();reverseMaterial.dispose();hazardMaterial.dispose();headlampMaterial.dispose();}};
   group.userData.vehicleVisual=data;
   group.userData.vehicleDimensions={width:VEHICLE.width,length:VEHICLE.length};
+  addVehicleShadow(group,{width:template.size.x,length:template.size.z});
   return data;
 }
 
@@ -205,28 +280,36 @@ export function updatePremiumVehicleVisual(group,state) {
     }
   }
   data.braking=!!(state.brake>.08||state.handbrake||disabled);
-  data.brakeMaterial.emissiveIntensity=data.braking?2.6:.24+(data.nightLevel||0)*.4;
+  data.brakeMaterial.emissiveIntensity=data.braking?2.6:.24+(data.nightLevel||0)*.9;
   data.reverseMaterial.emissiveIntensity=state.gear==='R'?1.4:0;
   data.hazardMaterial.emissiveIntensity=disabled?(Math.floor(performance.now()/380)%2?2.5:.05):0;
 }
 
 // Keep a bounded number of rich models nearby. Every level uses the same
 // authored silhouette and independent wheel pivots, so no car turns into a box.
-// Phones use authored medium detail even for the driven car: selecting it must
-// not suddenly upload the largest buffers while changing camera and controls.
+// Phones ship no maximum-detail model: loading it caused crashes there. Their
+// "near" places are filled with medium detail, so twelve cars get the richest
+// model a phone has and level 0 is never selected.
+export const VEHICLE_DETAIL=Object.freeze({
+  desktop:Object.freeze({near:8,mid:16,nearDistance:32,midDistance:115}),
+  touch:Object.freeze({near:4,mid:8,nearDistance:18,midDistance:62}),
+});
+const eye=new THREE.Vector3();
 export function updateVehicleDetail(refs,camera,{mobile=false,focusVehicle=null}={}) {
-  const cameraPosition=camera.getWorldPosition(new THREE.Vector3());
+  const limits=VEHICLE_DETAIL[mobile?'touch':'desktop'],cameraPosition=camera.getWorldPosition(eye);
   const candidates=refs.map(ref=>ref.group||ref).filter(group=>group.userData.vehicleVisual?.kind==='premium')
     .map(group=>({group,distance:group.position.distanceTo(cameraPosition)}))
     .sort((a,b)=>(a.group===focusVehicle?-1:b.group===focusVehicle?1:a.distance-b.distance));
-  let near=0,mid=0;
+  let near=0,mid=0;const richest=mobile?1:0,counts=[0,0,0];
   for(const {group,distance} of candidates) {
-    const data=group.userData.vehicleVisual,nearLimit=(mobile?14:24)*(data.activeLevel===0?1.15:1),midLimit=(mobile?42:72)*(data.activeLevel===1?1.1:1);
-    const level=!mobile&&(group===focusVehicle||distance<nearLimit)&&near<4?(near++,0):(group===focusVehicle||distance<midLimit)&&mid<(mobile?5:10)?(mid++,1):2;
+    const data=group.userData.vehicleVisual,focus=group===focusVehicle,nearLimit=limits.nearDistance*(data.nearPlace?1.15:1),midLimit=limits.midDistance*(data.activeLevel<2?1.1:1);
+    data.nearPlace=(focus||distance<nearLimit)&&near<limits.near;
+    const level=data.nearPlace?(near++,richest):(focus||distance<midLimit)&&mid<limits.mid?(mid++,1):2;counts[level]++;
     if(data.activeLevel===level)continue;
     data.levels.forEach((entry,i)=>entry.root.visible=i===level);
     data.activeLevel=level;data.body=data.levels[level].body;data.wheels=data.levels[level].wheels;
   }
+  return counts;
 }
 
 export function setVehicleEnvironment(refs,templates,environment) {
@@ -240,7 +323,7 @@ export function setVehicleEnvironment(refs,templates,environment) {
     });
   }
   for(const material of materials)if(material.isMeshStandardMaterial) {
-    material.envMap=environment;material.envMapIntensity=1;material.needsUpdate=true;
+    material.envMap=environment;material.envMapIntensity=material.userData.vehicleReflect??1;material.needsUpdate=true;
   }
 }
 

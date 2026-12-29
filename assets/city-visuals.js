@@ -236,7 +236,7 @@ export function createCityVisuals(renderer, scene, {mobile = false, water = null
     if(on&&layeredSun===undefined){layeredSun=createLayeredSun();if(layeredSun)scene.add(layeredSun);}
     if(layeredSun){layeredSun.visible=on;sun.visible=!on;layeredSun.color.copy(sun.color);layeredSun.intensity=sun.intensity;layeredSun.position.copy(lightDirection);}
     if(capturing)return;
-    if(!on){scene.environment=environment.texture;reflectionClock=Infinity;return;}
+    if(!on){scene.environment=environment.texture;atmosphere.setVehicleReflection(environment.texture);reflectionClock=Infinity;return;}
     fade??=createEnvironmentFade(renderer);const tick=performance.now();fade.update(Math.min(.1,(tick-fadeClock)/1000));fadeClock=tick;
     const {sunDirection,skyNight}=atmosphere.sample,now={x:sunDirection.x,y:sunDirection.y,rain:atmosphere.rain,night:skyNight},age=performance.now()-reflectionClock;
     const travelled=street?street.moved(position):0,walked=!atmosphere.indoors&&age>500&&travelled>4;
@@ -253,6 +253,8 @@ export function createCityVisuals(renderer, scene, {mobile = false, water = null
       try{fade.show(skyCapture.fromScene(environmentScene,.04,.1,10000),snap);}finally{uniforms.showSunDisc.value=disc;uniforms.citySkyFill.value=0;}
     }
     scene.environment=atmosphere.indoors?environment.texture:fade.texture;
+    // Cars mirror the same capture of sky and nearby buildings, which already follows the hour.
+    atmosphere.setVehicleReflection(fade.texture,atmosphere.indoors?1:scene.environmentIntensity);
   }
   // Shadows are redrawn once per frame, not once per render pass. The new look's
   // three layers alternate frames, at most a sixtieth of a second behind.

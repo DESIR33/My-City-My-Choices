@@ -242,9 +242,9 @@ const garageSign=shopSign("MAPLE MOTORS · SERVICE",5);garageSign.position.set(-
 for(const [sign,x,z,name] of [[restaurantSign,18,90,"MAPLE DINER"],[goodsSign,-42,30,"MAPLE GOODS"],[serviceSign,78,-38,"NEIGHBORHOOD HELP"],[homesSign,143,90,"MAPLE HOMES"],[garageSign,-90,90,"MAPLE MOTORS · SERVICE"]]){const b=buildings.find(b=>b.x===x&&b.z===z);if(b?.mapleBlock){b.shopName=name;sign.userData.classicSkin=true;}}
 cube(scene,-96,-.05,105,5,.1,7,concrete,false);const pumpMetal=M(0x2a635b,.45,.35),pumpBlack=M(0x18262b,.55),pumpWhite=M(0xb5c2be,.65);cube(scene,-97,0,104,1,.12,.9,pumpBlack);cube(scene,-97,.12,104,.8,1.25,.65,pumpMetal);cube(scene,-97,1.37,104,.93,.85,.7,pumpWhite);cube(scene,-97,1.58,104.365,.65,.32,.03,pumpBlack,false);cube(scene,-97,2.22,104,.99,.08,.76,pumpMetal);const hose=new THREE.Mesh(new THREE.TorusGeometry(.37,.028,8,24,Math.PI*1.8),pumpBlack);hose.position.set(-96.43,1.2,104.15);scene.add(hose);obstacles.push({minX:-97.55,maxX:-96.45,minZ:103.5,maxZ:104.5});
 
-function car(x,z,color,rot=0,moving=false,speed=0,axis="z"){const appearance=civilianAppearance(vehicleRefs.filter(ref=>!ref.group.userData.policeVehicle).length);color=appearance.color;const g=new THREE.Group();g.userData.fleetAppearance=appearance;g.position.set(x,0,z);g.rotation.y=rot;g.userData.vehicleId="vehicle-"+vehicleRefs.length;g.userData.spawn={x,z,heading:rot};g.userData.traffic=moving;mountVehicle(g,null,color,vehicleRefs.length);g.add(visualKit.contactShadow(2.55,5.1,.063));scene.add(g);vehicleRefs.push({group:g,color});if(moving)traffic.push({mesh:g,speed:speed,axis});else{cars.push(g);g.userData.obstacle=parkedObstacle(g);obstacles.push(g.userData.obstacle)}return g}
+function car(x,z,color,rot=0,moving=false,speed=0,axis="z"){const appearance=civilianAppearance(vehicleRefs.filter(ref=>!ref.group.userData.policeVehicle).length);color=appearance.color;const g=new THREE.Group();g.userData.fleetAppearance=appearance;g.position.set(x,0,z);g.rotation.y=rot;g.userData.vehicleId="vehicle-"+vehicleRefs.length;g.userData.spawn={x,z,heading:rot};g.userData.traffic=moving;mountVehicle(g,null,color,vehicleRefs.length);scene.add(g);vehicleRefs.push({group:g,color});if(moving)traffic.push({mesh:g,speed:speed,axis});else{cars.push(g);g.userData.obstacle=parkedObstacle(g);obstacles.push(g.userData.obstacle)}return g}
 const policeCars=[];
-function policeCar(x,z,heading=0,moving=false,speed=0,index=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=heading;g.userData.vehicleId="vehicle-"+vehicleRefs.length;g.userData.spawn={x,z,heading};mountVehicle(g,null,0x17212b,vehicleRefs.length);addPoliceVehicleDetails(g,index);g.add(visualKit.contactShadow(2.55,5.1,.063));scene.add(g);vehicleRefs.push({group:g,color:0x17212b});policeCars.push(g);if(moving){g.userData.policeVehicle.active=true;traffic.push({mesh:g,speed})}else{g.userData.obstacle=parkedObstacle(g);obstacles.push(g.userData.obstacle)}return g}
+function policeCar(x,z,heading=0,moving=false,speed=0,index=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=heading;g.userData.vehicleId="vehicle-"+vehicleRefs.length;g.userData.spawn={x,z,heading};mountVehicle(g,null,0x17212b,vehicleRefs.length);addPoliceVehicleDetails(g,index);scene.add(g);vehicleRefs.push({group:g,color:0x17212b});policeCars.push(g);if(moving){g.userData.policeVehicle.active=true;traffic.push({mesh:g,speed})}else{g.userData.obstacle=parkedObstacle(g);obstacles.push(g.userData.obstacle)}return g}
 let colors=[0x4b626b,0x8b423a,0xc1c2b9,0x414747,0xb08d53];for(let i=0;i<17;i++){let lane=streets[i%5],z=-145+Math.floor(i/5)*39;if(lane===0&&Math.abs(z+15)<28)lane=60;car(lane+(i%2?5:-5),z,colors[i%5],i%2?Math.PI:0)}car(-118,-35,0x4b626b,0,true,8);car(59,145,0x8b423a,Math.PI,true,-7);
 car(-145,-62.4,0x607b6c,Math.PI/2,true,6.5,"x");car(142,2.4,0xc4bba7,-Math.PI/2,true,-6,"x");car(-95,57.6,0x4c5d78,Math.PI/2,true,7,"x");car(62.4,-130,0x8a5140,0,true,6);
 for(const t of traffic)if(t.axis==='x'){const bounds=mapleTrafficBounds(t.mesh.position.z);if(bounds)Object.assign(t,bounds);}
@@ -283,7 +283,6 @@ async function loadDetailedCars(){try{
   const activePolice=ref.group.userData.policeVehicle?.active,travel=ref.group.userData.vehicleVisual?.travel||0;
   mountVehicle(ref.group,template,ref.color,i);ref.group.userData.vehicleVisual.travel=travel;
   if(ref.group.userData.policeVehicle){addPoliceVehicleDetails(ref.group,i);ref.group.userData.policeVehicle.active=activePolice;}
-  ref.group.add(visualKit.contactShadow(2.55,5.1,.063));
   if(ref.group===driving&&vehicleState)updateVehicleVisual(ref.group,vehicleState,0);
   await nextVehicleFrame();
  }
@@ -304,7 +303,6 @@ async function loadPremiumCars(){
     const previous=ref.group.userData.vehicleVisual,travel=previous?.travel||0;
     mountVehicle(ref.group,template,ref.color,i);
     ref.group.userData.vehicleVisual.travel=travel;
-    ref.group.add(visualKit.contactShadow(2.55,5.1,.063));
     if(ref.group===driving&&vehicleState)updateVehicleVisual(ref.group,vehicleState,0);
     await nextVehicleFrame();
   }
@@ -319,7 +317,7 @@ function updateDesktopFleet(dt){
 }
 const mobileFleet=mobileGraphics?createMobileFleet({refs:vehicleRefs,mount:(ref,template,index)=>{
  const travel=ref.group.userData.vehicleVisual?.travel||0;mountVehicle(ref.group,template,ref.color,index);ref.group.userData.vehicleVisual.travel=travel;
- ref.group.add(visualKit.contactShadow(2.55,5.1,.063));if(ref.group===driving&&vehicleState)updateVehicleVisual(ref.group,vehicleState,0);
+ if(ref.group===driving&&vehicleState)updateVehicleVisual(ref.group,vehicleState,0);
 }}):null;
 
 function tree(x,z,s=1){scene.add(visualKit.treeModel(x,z,s))}

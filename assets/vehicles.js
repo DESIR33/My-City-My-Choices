@@ -3,11 +3,15 @@ import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUt
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mountVehicleWheel} from './vehicle-wheels.js';
 import {VEHICLE} from './vehicle-physics.js';
-import {mountPremiumVehicle,updatePremiumVehicleVisual} from './premium-vehicles.js';
+import {addVehicleShadow} from './vehicle-shadow.js';
+import {vehicleLampGeometry} from './vehicle-lamps.js';
+import {mountPremiumVehicle,updatePremiumVehicleVisual,VEHICLE_REFLECTION,LAMP_COLOURS} from './premium-vehicles.js';
+const reflects=(material,kind)=>{material.userData.vehicleReflect=VEHICLE_REFLECTION[kind];return material;};
 const unit = new THREE.BoxGeometry(1, 1, 1);
 const metal = new THREE.MeshStandardMaterial({color: 0x85949c, metalness: .92, roughness: .24});
 const dark = new THREE.MeshStandardMaterial({color: 0x11191e, roughness: .62, metalness: .25});
 const rubber = new THREE.MeshStandardMaterial({color: 0x171b1e, roughness: .97});
+reflects(metal,'Chrome');reflects(dark,'Trim');reflects(rubber,'Rubber');
 function box(parent, material, x, y, z, w, h, d) {
   const mesh = new THREE.Mesh(unit, material); mesh.position.set(x, y, z); mesh.scale.set(w, h, d);
   mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
@@ -70,7 +74,11 @@ export function prepareVehicleTemplate(original) {
   const packedBody=packed(body),rearSurface=new THREE.Mesh(packedBody.geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));rearSurface.updateMatrixWorld();
   return {body:packedBody,centers,rearSurface,rearPanels:new Map()};
 }
-function physicalMaterial(name, paint) {
+function physicalMaterial(name, paint, led) {
+  const m=makePhysical(name,paint,led);
+  m.userData.vehicleReflect??=VEHICLE_REFLECTION[/Windows|Glass/.test(name)?'Glass':/Light|Material.00[67]/.test(name)?'Headlamp':'Trim'];return m;
+}
+function makePhysical(name, paint, led) {
   let mat;
   if (name === 'Gloss_Red') mat = paint;
   else if(name==='RadiatorGrille') {
@@ -80,8 +88,9 @@ function physicalMaterial(name, paint) {
       shader.fragmentShader='varying vec3 grillePosition;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat openings=step(.18,fract(grillePosition.y*55.0))*step(.16,fract(grillePosition.x*42.0));diffuseColor.rgb*=mix(.8,.055,openings);');
     };mat.customProgramCacheKey=()=> 'vehicle-radiator-mesh-v1';
   }
-  else if (/Windows|Glass/.test(name)) mat = new THREE.MeshPhysicalMaterial({color: 0x182a33, metalness: .05, roughness: .09, clearcoat: 1, clearcoatRoughness: .055, envMapIntensity: 1.1, transparent:true, opacity:.82, depthWrite:false});
-  else if (/White_Light|Material.006/.test(name)) mat = new THREE.MeshStandardMaterial({color: 0xdcecff, metalness: .2, roughness: .22, emissive: 0xd1e4ff, emissiveIntensity: .45});
+  else if (/Windows|Glass/.test(name)) mat = new THREE.MeshPhysicalMaterial({color: 0x141e24, metalness: .05, roughness: .09, clearcoat: 1, clearcoatRoughness: .055, transparent:true, opacity:.86, depthWrite:false});
+  // The car's real lamp glass shares the headlamp material, so it follows day, night and engine state.
+  else if (/White_Light|Material.006/.test(name)) mat = led;
   else if (/Material.007/.test(name)) mat = new THREE.MeshStandardMaterial({color: 0xaa3e15, roughness: .3, metalness: .2});
   else if (name === 'Material.005') mat = dark;
   else if (/Mirror|Material.001/.test(name)) mat = metal;
@@ -119,9 +128,11 @@ export function mountVehicle(group, template, color, index = 0) {
   group.rotation.order='YXZ';
   if(template?.kind==='premium')return mountPremiumVehicle(group,template,color);
   group.userData.vehicleVisual?.dispose?.();
-  group.clear(); const paint = new THREE.MeshPhysicalMaterial({color, metalness: .36, roughness: .29, clearcoat: 1, clearcoatRoughness: .13, envMapIntensity: 1.15});
+  group.clear(); const paint = new THREE.MeshPhysicalMaterial({color, metalness: .36, roughness: .29, clearcoat: 1, clearcoatRoughness: .13});reflects(paint,'Paint');
+  const led = reflects(new THREE.MeshStandardMaterial({color:0xe7eff5,roughness:.2,emissive:LAMP_COLOURS.head,emissiveIntensity:.12}),'Headlamp');
+  led.name='Vehicle_Headlamp';
   const rig = new THREE.Group(), body = new THREE.Group(); rig.name = 'Vehicle rig'; body.name = 'Sprung body'; rig.add(body); group.add(rig);
-  const cache = new Map(); const material = name => {if (!cache.has(name)) cache.set(name, physicalMaterial(name, paint));return cache.get(name);};
+  const cache = new Map(); const material = name => {if (!cache.has(name)) cache.set(name, physicalMaterial(name, paint, led));return cache.get(name);};
   const mesh = template ? new THREE.Mesh(template.body.geometry, template.body.names.map(material)) : profileBody(paint);
   mesh.castShadow = mesh.receiveShadow = true; body.add(mesh);
   if (!template) {
@@ -140,10 +151,9 @@ export function mountVehicle(group, template, color, index = 0) {
   // Real recessed dark grille, painted bumpers, a splitter, and supported lamp lenses.
   if(!template){for(let i=0;i<6;i++)box(body,dark,0,.57+i*.035,2.21,1.2,.014,.018);}
   box(body,dark,0,.30,2.24,1.56,.045,.075);
-  const brakeMaterial = new THREE.MeshStandardMaterial({color:0x931c19,roughness:.27,emissive:0xff2415,emissiveIntensity:.28});
+  const brakeMaterial = new THREE.MeshStandardMaterial({color:0x931c19,roughness:.27,emissive:LAMP_COLOURS.tail,emissiveIntensity:.28});
   const reverseMaterial = new THREE.MeshStandardMaterial({color:0xa9bac4,roughness:.3,emissive:0xe8f4ff,emissiveIntensity:0});
-  const led = new THREE.MeshStandardMaterial({color:0xe7eff5,roughness:.2,emissive:0xcde5ff,emissiveIntensity:.65});
-  led.name='Vehicle_Headlamp';
+  if(template)body.add(new THREE.Mesh(vehicleLampGeometry('mustang','head'),led));
   for(const side of [-1,1]) {
     if(!template)box(body,led,side*.69,.78,2.18,.38,.034,.035);
     if(template){
@@ -180,6 +190,7 @@ export function mountVehicle(group, template, color, index = 0) {
   body.traverse(o=>{if(!o.isMesh)return;if(!sharedGeometry.has(o.geometry))ownedGeometry.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(![metal,dark,rubber].includes(m))ownedMaterials.add(m);});
   data.dispose=()=>{ownedGeometry.forEach(g=>g.dispose());ownedMaterials.forEach(m=>m.dispose());};
   group.userData.vehicleVisual=data;group.userData.vehicleDimensions={width:VEHICLE.width,length:VEHICLE.length};
+  addVehicleShadow(group,group.userData.vehicleDimensions);
   return data;
 }
 export function updateVehicleVisual(group, state, dt) {
@@ -195,7 +206,7 @@ export function updateVehicleVisual(group, state, dt) {
     wheel.spin.rotation.x=(state.wheelTravel||0)/VEHICLE.wheelRadius;
   }
   data.braking=!!(state.brake>.08||state.handbrake||disabled);
-  data.brakeMaterial.emissiveIntensity=data.braking?2.6:.28+(data.nightLevel||0)*.4;
+  data.brakeMaterial.emissiveIntensity=data.braking?2.6:.28+(data.nightLevel||0)*.9;
   data.reverseMaterial.emissiveIntensity=state.gear==='R'?1.4:0;
   if(data.hazardMaterial)data.hazardMaterial.emissiveIntensity=disabled?(Math.floor(performance.now()/380)%2?2.5:.05):0;
 }

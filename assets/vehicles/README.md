@@ -25,9 +25,15 @@ and 10 McLarens across the 50 civilian slots. `vehicle-fleet.js` assigns 12 body
 options deterministically and separately from the police roster. Every model has
 multiple colors, and all three districts contain all three models. The owned coupe is
 a Mustang; purchasing or restoring it preserves its offer paint. Police livery is
-unchanged. Premium near detail is limited to four cars on desktop and two on touch devices.
-Medium detail is limited to ten and five respectively. Remaining cars use the
-same model's simplified silhouette. Geometry is shared between instances.
+unchanged. Premium near detail is limited to eight cars within 32 m on desktop, and
+medium detail to sixteen within 115 m. Touch devices have four near places and eight
+medium places within 62 m, but no near model: loading it crashed phones, so their near
+places use medium detail. Remaining cars use the distant model. Geometry is shared
+between instances. Limits live in `VEHICLE_DETAIL` (`assets/premium-vehicles.js`).
+
+Every level keeps separate paint, dark glass, tire, hub and lamp materials. The distant
+model is dressed at load time (`farLevel`): the authored distant files lost their tires
+and wore pale metal as trim. The Mustang has a single level of detail.
 
 A single 128px desktop / 64px mobile cube-map capture supplies real neighborhood
 reflections. This is a static capture near the player when the assets finish
