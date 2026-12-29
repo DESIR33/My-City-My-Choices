@@ -26,9 +26,9 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
   const lights=[];for(const [x,z] of [[-32,-34],[-23,-34],[-42,-87]]){old(box(root,new THREE.MeshBasicMaterial({color:0xffe5b5}),x,3.72,z,1.1,.055,.45));const light=new THREE.PointLight(0xffe2b7,23,17,2);light.position.set(x,3.3,z);root.add(light);lights.push(light);}
   const cashier=characters.create({x:-22,z:-40.05,model:'maya',customizable:true,shirt:0x174c46});cashier.rotation.y=0;cashier.name='Maple Cafe cashier';characters.setAppearance(cashier,{shirt:0x174c46,shoes:0x262925,skin:0xa97854,hair:0x32271f,style:'bun'});
   const heldCashier=cup();cashier.add(heldCashier);heldCashier.visible=false;
-  const available=civicWorld.seats.filter(s=>s.type==='chair'&&s.z>=-34&&s.z<=-14&&s.x<-18&&s.x>-42).sort((a,b)=>a.z-b.z);
-  // Reserve six seats and leave the other cafe seats for the player.
-  const seats=available.filter((_,i)=>i%3!==2).slice(0,6),customers=[],queue=[];
+  const terrace=civicWorld.seats.filter(s=>s.type==='chair'&&s.z>=-22&&s.z<=-13&&s.x<-18&&s.x>-42),room=civicWorld.seats.filter(s=>s.guest);
+  // Guests use seven seats, mostly indoors. Every table keeps at least one seat for the player.
+  const seats=[room[0],room[1],terrace[0],room[2],terrace[3],room[3],terrace[4]],customers=[],queue=[];
   const styles=[['mom',0xc87654,0xe0af84],['casual',0x628bb0,0x825435],['neighbor',0xd4b861,0xc99472],['maya',0x786390,0x684432],['casual',0x4e8876,0xd8ab8d],['neighbor',0xae6465,0x976c50],['mom',0x6d8197,0xbb8b65],['casual',0xe1b35b,0x825435]];
   for(let i=0;i<8;i++){const [model,shirt,skin]=styles[i],actor=characters.create({x:-23,z:-36+i*.9,model,customizable:true,shirt});characters.setAppearance(actor,{shirt,skin,hair:i%2?0x362b27:0x78523a,style:i%2?'curls':'bun'});actor.name='Cafe customer '+(i+1);const drink=cup(),food=meal();actor.add(drink,food);drink.visible=food.visible=false;const bill=box(actor,green,0,1,.35,.23,.012,.1);bill.visible=false;const c={bill,id:'cafe-guest-'+i,actor,drink,food,wallet:2000,phase:i<4?'initialSeat':'queue',seat:null,path:[],timer:0,item:CAFE_MENU[(i*3)%CAFE_MENU.length].id};customers.push(c);if(i>=4)queue.push(c);}
   let active=null,seenTicket=null,clock=0,initialized=false,playerHeld=null,heldId=null;
@@ -36,10 +36,12 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
   function reserve(c){const seat=seats.find(s=>!s.occupiedBy);if(seat){seat.occupiedBy=c.id;c.seat=seat;}return seat;}
   function path(c,points,phase){c.path=points.map(([x,z])=>({x,z}));c.phase=phase;characters.setSeated(c.actor,null);activity(c.actor,'carry',['sandwich','fruit'].includes(c.item)?c.food:c.drink);}
   function walk(c,dt,player){const p=c.path[0];if(!p)return true;const a=c.actor.position,dx=p.x-a.x,dz=p.z-a.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*1.15);if(player&&Math.hypot(a.x-player.x,a.z-player.z)<.8&&Math.hypot(p.x-player.x,p.z-player.z)<Math.hypot(a.x-player.x,a.z-player.z))return false;if(d>.01){a.x+=dx/d*step;a.z+=dz/d*step;c.actor.rotation.y=Math.atan2(dx,dz);}if(d<=step+.02)c.path.shift();return !c.path.length;}
-  function seatRoute(c){const s=c.seat;if(s.z<-27)return [[-30,-30],[s.x,-31.5],[s.x,s.z]];return [[-30,-29],[-30,-24],[-30,s.z+2.4],[s.x,s.z+2.4],[s.x,s.z]];}
+  // From the till, back along the queue and past the window tables, never through the middle table.
+  const BACK=[[-24.05,-36.6],[-24.05,-31]];
+  function seatRoute(c){const s=c.seat;if(s.z<-27)return [...BACK,[-30,-30.4],[s.x,-31.5],[s.x,s.z]];return [...BACK,[-30,-29],[-30,-24],[-30,s.z+2.4],[s.x,s.z+2.4],[s.x,s.z]];}
   function sit(c){const s=c.seat;c.actor.position.set(s.x,.21,s.z);c.actor.rotation.y=s.heading;characters.setSeated(c.actor,{height:s.height});c.phase='dining';c.timer=28+customers.indexOf(c)*3;const food=['sandwich','fruit'].includes(c.item);c.drink.visible=!food;c.food.visible=food;activity(c.actor,food?'eat':'sip',food?c.food:c.drink);}
   function start(c){active={customer:c,phase:'payment',time:1.8};c.phase='serving';c.bill.visible=true;activity(c.actor,'pay',c.bill);}
-  return {classic,cashier,customers,queue,seats,root,
+  return {classic,lights,cashier,customers,queue,seats,root,
     update(dt,state,playerActor){
       const player=playerActor.position;
       clock+=dt;const service=state.cafeService;if(!service)return;
@@ -53,13 +55,13 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
       let qi=0;for(const c of queue){if(c.player)continue;const target={x:-23,z:-37.4+qi++*1.05};if(c.phase==='queue'){c.path=[target];walk(c,dt,player);c.actor.rotation.y=Math.PI;activity(c.actor,'idle');}}
       if(!active&&queue.length){const c=queue[0];if(c.player){queue.shift();if(service.pending?.ticket===c.ticket&&service.pending.status!=='ready')active={customer:c,phase:'prepare',time:0};}else if(Math.hypot(c.actor.position.x+23,c.actor.position.z+37.4)<.12){queue.shift();start(c);}}
       let phase='idle';if(active){phase=active.phase;active.time-=dt;const c=active.customer;
-        if(phase==='payment'&&active.time<=0){c.bill.visible=false;if(payCafeCustomer(state,c,c.item)){active.phase='prepare';active.time=c.item==='latte'?9:6;}else{c.phase='leaving';c.path=[{x:-30,z:-29},{x:-30,z:-24}];active=null;}}
+        if(phase==='payment'&&active.time<=0){c.bill.visible=false;if(payCafeCustomer(state,c,c.item)){active.phase='prepare';active.time=c.item==='latte'?9:6;}else{c.phase='leaving';c.path=[{x:-24.05,z:-36.6},{x:-24.05,z:-31},{x:-30,z:-30.4},{x:-30,z:-24}];active=null;}}
         else if(phase==='prepare'){
           if(Math.abs(cashier.position.x+25.5)>.15){active.time+=dt;}else {
           if(c.player){if(progressCafeOrder(state,dt)){onReady(service.pending);active=null;}}
           else if(active.time<=0){active.phase='handoff';active.time=1.5;const food=['sandwich','fruit'].includes(c.item);c.drink.visible=!food;c.food.visible=food;activity(c.actor,'carry',food?c.food:c.drink);}
           }
-        }else if(phase==='handoff'&&active.time<=0){if(reserve(c))path(c,seatRoute(c),'toSeat');else path(c,[[-30,-30],[-30,-24]],'leaving');active=null;}
+        }else if(phase==='handoff'&&active.time<=0){if(reserve(c))path(c,seatRoute(c),'toSeat');else path(c,[...BACK,[-30,-30.4],[-30,-24]],'leaving');active=null;}
       }
       phase=active?.phase||'idle';const cashierX=phase==='prepare'?-25.5:phase==='handoff'?-24:-22,delta=cashierX-cashier.position.x;cashier.position.x+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.4);cashier.rotation.y=0;heldCashier.visible=phase==='handoff';activity(cashier,phase==='prepare'?'brew':phase==='handoff'?'handoff':phase==='payment'?'pay':'idle',heldCashier);
       prepCup.visible=steam.visible=phase==='prepare';steam.children.forEach((m,i)=>{m.position.set(Math.sin(clock*2+i)*.025,((clock*.15+i*.1)%.42),0);});
@@ -70,7 +72,7 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
         else if(c.phase==='toSeat'&&walk(c,dt,player))sit(c);
         else if(c.phase==='leaving'&&walk(c,dt,player)){path(c,[[-30,-10],[-33+customers.indexOf(c)*.8,-10]],'outside');}
         else if(c.phase==='outside'&&walk(c,dt,player)){c.phase='returning';c.timer=12+customers.indexOf(c)*2;activity(c.actor,'idle');}
-        else if(c.phase==='returning'){c.timer-=dt;if(c.timer<=0){c.wallet=2000;c.item=CAFE_MENU[(customers.indexOf(c)+Math.floor(clock/30))%CAFE_MENU.length].id;path(c,[[-30,-10],[-30,-29],[-27,-29],[-23,-29]],'arriving');}}
+        else if(c.phase==='returning'){c.timer-=dt;if(c.timer<=0){c.wallet=2000;c.item=CAFE_MENU[(customers.indexOf(c)+Math.floor(clock/30))%CAFE_MENU.length].id;path(c,[[-30,-10],[-30,-29.6],[-23.6,-31]],'arriving');}}
         else if(c.phase==='arriving'&&walk(c,dt,player)){c.phase='queue';queue.push(c);}
       }
     }

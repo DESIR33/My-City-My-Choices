@@ -153,3 +153,11 @@ Three views in New look in the full game: `main` with its Daylight choice on the
 Late afternoon default on the right. Software renders.
 
 ![Daylight before and late afternoon after](new-look-golden-light.webp)
+
+## Lamp light and fuller rooms (2026-12-29)
+
+The first two rows are the cafe in the full game, before on the left and after on the right.
+The last row is the west side of the cafe in the full game and the bakery in a small test
+scene. Software renders.
+
+![Cafe and bakery before and after lamp light](new-look-room-light.webp)

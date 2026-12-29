@@ -7,6 +7,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {createCityMaterials} from './city-materials.js';
 import { createCityAtmosphere } from './city-atmosphere.js';
+import { createRoomLamps } from './room-lamps.js';
 import { installCitySky,SKY_FILL_NEUTRAL } from './city-sky.js';
 import { createLayeredSun } from './layered-sun.js';
 import { skyChanged,skyJumped } from './new-look-light.js';
@@ -260,8 +261,14 @@ export function createCityVisuals(renderer, scene, {mobile = false, water = null
     const on=!!layeredSun?.visible,changed=on!==shadowLook;shadowLook=on;shadowFrame++;
     return !on||changed||shadowFrame%2===0;
   }
-  function updateLighting(position,{reduced=false,indoors=false}={}) {
-    if(!capturing)atmosphere.setIndoors(indoors);
+  let roomShade=0;const roomLamps=createRoomLamps(scene);
+  // `room` names a room with its own lamps (room-lamps.js); `indoors` covers every interior.
+  function updateLighting(position,{reduced=false,indoors=false,room=null,dt=0}={}) {
+    if(!capturing){
+      const on=!mobile&&atmosphere.newLook;atmosphere.setIndoors(indoors);
+      atmosphere.setLamplit(roomLamps.update(on&&indoors?room:null,dt,atmosphere.sample.night));
+      roomShade=on&&indoors?Math.min(1,roomShade+dt*2.2):0;
+    }
     syncNewLook(position);
     // Shorter far shadows accompany the automatic drop in picture detail.
     if(layeredSun)layeredSun.shadow.reach=reduced?.5:1;
@@ -418,6 +425,6 @@ export function createCityVisuals(renderer, scene, {mobile = false, water = null
     asphalt: surface('asphalt', 0x41484c), concrete: surface('concrete', 0x92948f),
     grass: surface('grass', 0x3c6335), masonry: hex => surface('stone', hex),
     brick: hex => surface('brick', hex), siding: hex => surface('siding', hex), roofing: hex => surface('roof', hex),
-    stucco:hex=>surface('stucco',hex),wood:hex=>surface('wood',hex),pbr,windowMaterial, shrub, contactShadow, treeModel, addForest, forestHeight, shopSign, decorateCity, batchArchitecture, updateLighting, shadowsDue, lightDirection, sun, captureVehicleEnvironment, atmosphere,
+    stucco:hex=>surface('stucco',hex),wood:hex=>surface('wood',hex),pbr,windowMaterial, shrub, contactShadow, treeModel, addForest, forestHeight, shopSign, decorateCity, batchArchitecture, updateLighting, get roomShade(){return roomShade;}, get roomLevel(){return roomLamps.level;}, shadowsDue, lightDirection, sun, captureVehicleEnvironment, atmosphere,
   };
 }
