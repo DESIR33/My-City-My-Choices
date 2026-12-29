@@ -4,12 +4,13 @@ const unit=new THREE.BoxGeometry(1,1,1);
 export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurfaces,characters}){
   const seats=[],wood=new THREE.MeshStandardMaterial({color:0x865d3d,roughness:.82}),metal=new THREE.MeshStandardMaterial({color:0x243a3a,metalness:.55,roughness:.44}),cream=new THREE.MeshStandardMaterial({color:0xd5c9ad,roughness:.85}),red=new THREE.MeshStandardMaterial({color:0xa72e24,roughness:.5,metalness:.18}),navy=new THREE.MeshStandardMaterial({color:0x253846,roughness:.76});
   function box(parent,mat,x,y,z,w,h,d){const m=new THREE.Mesh(unit,mat);m.position.set(x,y+h/2,z);m.scale.set(w,h,d);m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
-  // Pieces that the new look replaces. Glass, floors, furniture and colliders are never in this list.
-  const classic=[],old=m=>{classic.push(m);return m;};
+  // Pieces that the new look replaces. Shopfront glass, floors and colliders are never in this list.
+  // `furniture` records where seats and tables stand, so civic-interiors.js can put better ones there.
+  const classic=[],furniture=[],old=m=>{classic.push(m);return m;};
   const obstacle=(x,z,w,d)=>obstacles.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
   function label(parent,text,x,y,z,w=5,h=.7){const c=document.createElement('canvas');c.width=1024;c.height=160;const q=c.getContext('2d');q.fillStyle='#173837';q.fillRect(0,0,1024,160);q.fillStyle='#f1dfb3';q.textAlign='center';q.textBaseline='middle';q.font='bold 66px Arial';q.fillText(text,512,82);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.8,side:THREE.DoubleSide}));p.position.set(x,y,z);parent.add(p);return p;}
   function chair(x,z,heading=0,type='chair'){
-    const g=new THREE.Group();g.position.set(x,.21,z);g.rotation.y=heading;scene.add(g);
+    const g=new THREE.Group();g.position.set(x,.21,z);g.rotation.y=heading;scene.add(old(g));furniture.push({kind:type,x,z,heading});
     const width=type==='sofa'?2.4:type==='bench'?1.8:.62,depth=type==='sofa'?.85:.6,height=type==='sofa'?.43:.48;
     const fabric=type==='sofa'?new THREE.MeshStandardMaterial({color:0x54726c,roughness:.98}):wood;
     box(g,fabric,0,height,0,width,.12,depth);box(g,fabric,0,height+.12,-depth/2+.05,width,.63,.11);
@@ -19,7 +20,7 @@ export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurf
     seats.push(seat);return seat;
   }
   function table(x,z,umbrella=false){
-    const g=new THREE.Group();g.position.set(x,.21,z);scene.add(g);box(g,metal,0,0,0,.11,.76,.11);box(g,wood,0,.76,0,1.65,.1,1.65);obstacle(x,z,1.65,1.65);
+    const g=new THREE.Group();g.position.set(x,.21,z);scene.add(old(g));furniture.push({kind:'table',x,z,umbrella});box(g,metal,0,0,0,.11,.76,.11);box(g,wood,0,.76,0,1.65,.1,1.65);obstacle(x,z,1.65,1.65);
     if(umbrella){box(g,metal,0,.86,0,.055,1.8,.055);const canopy=new THREE.Mesh(new THREE.ConeGeometry(1.85,.58,12,1,true),new THREE.MeshStandardMaterial({color:0xc89750,side:THREE.DoubleSide,roughness:.9}));canopy.position.y=2.7;canopy.castShadow=true;g.add(canopy);for(let i=0;i<12;i++){const a=i*Math.PI/6;const rib=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,1.9,5),metal),end=new THREE.Vector3(Math.sin(a)*1.8,2.42,Math.cos(a)*1.8),top=new THREE.Vector3(0,2.98,0);rib.position.copy(top).add(end).multiplyScalar(.5);rib.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),end.sub(top).normalize());g.add(rib);}}
   }
   // The café is a real shell: the doorway and the room remain open for walking.
@@ -40,8 +41,8 @@ export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurf
   for(const x of [-39,-21])for(const z of [-21,-14]){table(x,z,true);chair(x-1.45,z,Math.PI/2);chair(x+1.45,z,-Math.PI/2);}
   table(-36,-34);chair(-37.4,-34,Math.PI/2);chair(-34.6,-34,-Math.PI/2);chair(-37,-38,0,'sofa');
   chair(-44,-17,Math.PI/2,'bench');
-  box(scene,wood,-24,.21,-38.8,6,1.05,1.25);obstacle(-24,-38.8,6,1.25);box(scene,cream,-24,1.26,-38.8,6.2,.09,1.4);label(scene,'ORDER HERE',-24,2.25,-39.6,3.5,.5);
-  box(scene,navy,-22,1.35,-38.7,.5,.35,.35);for(const x of [-25.6,-25,-24.4]){const cup=new THREE.Mesh(new THREE.CylinderGeometry(.09,.07,.22,12),cream);cup.position.set(x,1.46,-38.4);scene.add(cup);}
+  old(box(scene,wood,-24,.21,-38.8,6,1.05,1.25));obstacle(-24,-38.8,6,1.25);old(box(scene,cream,-24,1.26,-38.8,6.2,.09,1.4));old(label(scene,'ORDER HERE',-24,2.25,-39.6,3.5,.5));
+  old(box(scene,navy,-22,1.35,-38.7,.5,.35,.35));for(const x of [-25.6,-25,-24.4]){const cup=new THREE.Mesh(new THREE.CylinderGeometry(.09,.07,.22,12),cream);cup.position.set(x,1.46,-38.4);scene.add(old(cup));}
   buildings.push({x:-30,z:-34,w:22,d:14,shop:false,height:4.45});
   // Maple Bakery replaces the former solid shop at the same street address.
   const bakeryWalls=new THREE.Group();scene.add(bakeryWalls);
@@ -60,8 +61,8 @@ export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurf
   // Umbrella tables flank the unbroken central route to the open doorway.
   for(const x of [-50,-34]){table(x,-74.5,true);chair(x-1.45,-74.5,Math.PI/2);chair(x+1.45,-74.5,-Math.PI/2);}
   table(-45,-88);chair(-46.45,-88,Math.PI/2);chair(-43.55,-88,-Math.PI/2);chair(-45,-95,0,'bench');
-  box(scene,wood,-38.5,.21,-97,5,1.05,1.3);obstacle(-38.5,-97,5,1.3);box(scene,cream,-38.5,1.26,-97,5.2,.1,1.4);box(scene,glass,-38.5,1.36,-97,5,.55,1.2);label(scene,'FRESHLY BAKED • ORDER HERE',-40,2.5,-99.6,8,.6);
-  for(let i=0;i<7;i++){const bun=new THREE.Mesh(new THREE.SphereGeometry(.16,16,10),pastry);bun.scale.set(1,.6,.8);bun.position.set(-40+i*.5,1.48,-96.8);scene.add(bun);}
+  old(box(scene,wood,-38.5,.21,-97,5,1.05,1.3));obstacle(-38.5,-97,5,1.3);old(box(scene,cream,-38.5,1.26,-97,5.2,.1,1.4));old(box(scene,glass,-38.5,1.36,-97,5,.55,1.2));old(label(scene,'FRESHLY BAKED • ORDER HERE',-40,2.5,-99.6,8,.6));
+  for(let i=0;i<7;i++){const bun=new THREE.Mesh(new THREE.SphereGeometry(.16,16,10),pastry);bun.scale.set(1,.6,.8);bun.position.set(-40+i*.5,1.48,-96.8);scene.add(old(bun));}
   buildings.push({x:-42,z:-90,w:14,d:20,shop:false,height:8.91});
   const bakeryInside=p=>p.x>-48.5&&p.x<-35.5&&p.z>-99.5&&p.z<-80;
   let bakeryOrder=null;
@@ -148,7 +149,7 @@ export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurf
     if(id==='sandwich'){box(servedOrder,cream,0,.025,0,.38,.05,.28);box(servedOrder,new THREE.MeshStandardMaterial({color:0xd7a841}),0,.075,0,.39,.025,.29);box(servedOrder,cream,0,.1,0,.38,.05,.28);}
     else if(id==='fruit'){const bowl=new THREE.Mesh(new THREE.CylinderGeometry(.2,.12,.12,16),cream);bowl.position.y=.085;servedOrder.add(bowl);for(let i=0;i<5;i++){const fruit=new THREE.Mesh(new THREE.SphereGeometry(.06,12,8),new THREE.MeshStandardMaterial({color:[0x9b3832,0x6a8f40,0xd29a36][i%3]}));fruit.position.set(Math.cos(i*1.3)*.1,.17,Math.sin(i*1.3)*.1);servedOrder.add(fruit);}}
     else{const cup=new THREE.Mesh(new THREE.CylinderGeometry(.11,.085,.23,16),cream);cup.position.y=.14;servedOrder.add(cup);const drink=new THREE.Mesh(new THREE.CircleGeometry(.098,16),new THREE.MeshStandardMaterial({color:id==='juice'?0xe2a13a:0x5f3624}));drink.rotation.x=-Math.PI/2;drink.position.y=.258;servedOrder.add(drink);}}
-  return {classic,seats,chair,firefighters,fireEngine:engine,serveOrder,serveBakeryOrder,bakeryInside,cafeInside:p=>p.x>-40.5&&p.x<-19.5&&p.z>-40.5&&p.z<-27,
+  return {classic,furniture,seats,chair,firefighters,fireEngine:engine,serveOrder,serveBakeryOrder,bakeryInside,cafeInside:p=>p.x>-40.5&&p.x<-19.5&&p.z>-40.5&&p.z<-27,
     shells:[walls,roof,bakeryWalls,bakeryRoof],
     interior(p){if(this.cafeInside(p))return {minX:-40.35,maxX:-19.65,minZ:-40.45,maxZ:-27.25,ceiling:4.2};if(bakeryInside(p))return {minX:-48.35,maxX:-35.65,minZ:-99.4,maxZ:-80.25,ceiling:4};return null;},
     update(p){return this.cafeInside(p)||bakeryInside(p);}};

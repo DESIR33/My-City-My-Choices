@@ -36,9 +36,9 @@ test('the fire extinguisher outside the station keeps a clear patch of wall',()=
  const w=world(),{group}=buildCivicExteriors({visualKit:w.visualKit,document});
  points(group,(p,m)=>{if(p.x<140.45&&p.x>139&&Math.abs(p.z+90)<.45&&p.y>.7&&p.y<2.4)assert.fail(m.name);});
 });
-test('classic pieces swap out and back, while glass, floors, furniture and colliders never do',()=>{
+test('classic pieces swap out and back, while shopfront glass, floors and colliders never do',()=>{
  const w=world(),classic=[...w.civic.classic,...w.store.classic];assert.ok(classic.length>30);assert.equal(new Set(classic).size,classic.length);
- const clear=m=>m.material?.transparent;assert.equal(classic.filter(clear).length,3,'only the bakery upstairs panes are replaced glass');
+ const clear=m=>m.material?.transparent;assert.equal(classic.filter(clear).length,4,'only the bakery upstairs panes and its counter case are replaced glass');
  const before=JSON.stringify(w.obstacles),block=createMapleBlock({scene:w.scene,buildings:[{x:18,z:90,w:14,d:20,height:13,shop:true,mapleBlock:true}],visualKit:w.visualKit,document,civic:{classic,build:()=>buildCivicExteriors({visualKit:w.visualKit,document})}});
  block.set(true);assert.ok(block.built.civic.group.parent);assert.ok(classic.every(m=>!m.visible));block.update(1);block.set(false);assert.ok(classic.every(m=>m.visible));assert.equal(block.built.group.visible,false);assert.equal(JSON.stringify(w.obstacles),before);
 });
@@ -47,5 +47,5 @@ test('a failed civic build keeps every classic building',()=>{
  assert.equal(block.set(true),false);console.warn=warn;assert.ok(w.civic.classic.every(m=>m.visible));
 });
 test('the game wires the new exteriors, and only desktops can hide the police station',()=>{
- assert.match(html,/station\.userData\.classicSkin=!mobileGraphics/);assert.match(html,/classic:\[\.\.\.civicWorld\.classic,\.\.\.clothingWorld\.classic\]/);assert.equal(shopKind('THREAD & SOLE CLOTHES'),'fashion');
+ assert.match(html,/station\.userData\.classicSkin=!mobileGraphics/);assert.match(html,/classic:\[\.\.\.civicWorld\.classic,\.\.\.cafeActivity\.classic,\.\.\.clothingWorld\.classic\]/);assert.equal(shopKind('THREAD & SOLE CLOTHES'),'fashion');
 });

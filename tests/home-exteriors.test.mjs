@@ -50,4 +50,4 @@ test('classic outsides swap out and back; doors, rooms and colliders never do',(
  block.set(true);assert.ok(classic.every(m=>!m.visible));block.update(1);block.set(false);assert.ok(classic.every(m=>m.visible));assert.equal(JSON.stringify(w.obstacles),before);
 });
 test('phones keep one undivided classic neighbourhood',()=>{assert.equal(tagged(world(true).scene).length,0);});
-test('the game joins the homes to the other new places',()=>{assert.match(html,/joinExteriors\(buildCivicExteriors\(\{visualKit,document\}\),buildHomeExteriors\(\{visualKit\}\)\)/);});
+test('the game joins the homes to the other new places',()=>{assert.match(html,/joinExteriors\(buildCivicExteriors\([^;]*buildHomeExteriors\(\{visualKit\}\)\)/);});
