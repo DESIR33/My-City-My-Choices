@@ -21,8 +21,8 @@ const SEEN=`
 		// Distance is measured here, not per vertex: across a wide road quad it would not blend straight.
 		// Materials that shorten vFogDepth on purpose keep that shortening.
 		float fogAhead=-dot(vFogRay,vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])),fogFar=length(vFogRay)*vFogDepth/max(fogAhead,.001);
-		// Haze lies low, so peaks and towers stand a little clearer than what is at their feet.
-		float fogThin=mix(1.,.6,smoothstep(40.,480.,vFogRay.y+cameraPosition.y));
+		// Haze lies low, so towers stand a little clearer than what is at their feet. Mountains past them get no such help.
+		float fogThin=mix(1.,.6,smoothstep(40.,480.,vFogRay.y+cameraPosition.y)*(1.-smoothstep(1500.,2600.,fogFar)));
 		fogFactor=${f(HAZE_LIMIT)}*(1.-exp(-max(0.,fogFar-${f(HAZE_START)})*horizonSky[${LAST}].z*fogThin));
 		// The sky by a low sun is many times brighter than white. A thin veil of that turns buildings solid
 		// red, so thin haze gets a softened copy and only the far distance takes the sky's full strength.
