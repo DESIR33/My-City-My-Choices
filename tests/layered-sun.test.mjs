@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import {SHADOW_LAYERS,sliceSphere,enableThreeLayers,createLayeredSun} from '../assets/layered-sun.js';
+import {CasterFrustum,LAYER_MIN_RADIUS,SHADOW_LAYERS,sliceSphere,enableThreeLayers,createLayeredSun} from '../assets/layered-sun.js';
 import {newLookLight,skyChanged} from '../assets/new-look-light.js';
 import {createCityAtmosphere} from '../assets/city-atmosphere.js';
 import {createCinematicRenderer,restoreGraphics,renderPixelScale,RENDER_PIXEL_BUDGET} from '../assets/cinematic-renderer.js';
@@ -68,4 +68,19 @@ test('Ultra draws up to 3 million pixels on computers, steps down when slow and 
  for(const x of p.passes)x.render=()=>{};for(let i=0;i<130;i++)p.render(.06);assert.ok(p.adaptive&&w*h*ratio*ratio<1.4e6);
  p.setQuality('cinematic');assert.equal(names().length,6);assert.equal(names().at(-1),'ShaderPass','FXAA returns outside Ultra');p.dispose();
  const phone=createCinematicRenderer(renderer,new THREE.Scene(),new THREE.PerspectiveCamera(),{mobile:true,width:400,height:800});assert.equal(phone.setQuality('ultra'),'cinematic');phone.dispose();
+});
+
+test('far layers skip only objects too small to matter',()=>{
+ const f=new CasterFrustum(1.2);f.setFromProjectionMatrix(new THREE.Matrix4().makeOrthographic(-50,50,50,-50,.1,100));
+ const cup=new THREE.Mesh(new THREE.SphereGeometry(.2)),tree=new THREE.Mesh(new THREE.SphereGeometry(2)),many=new THREE.InstancedMesh(new THREE.SphereGeometry(.2),undefined,2);
+ for(const o of [cup,tree,many]){o.position.z=-10;o.updateMatrixWorld();}many.setMatrixAt(0,new THREE.Matrix4());many.setMatrixAt(1,new THREE.Matrix4().makeTranslation(8,0,0));
+ assert.equal(f.intersectsObject(cup),false);assert.equal(f.intersectsObject(tree),true);assert.equal(f.intersectsObject(many),true,'A wide batch of small things stays');
+ tree.position.z=500;tree.updateMatrixWorld();assert.equal(f.intersectsObject(tree),false);assert.equal(LAYER_MIN_RADIUS[0],0,'Nothing is dropped beside the player');
+});
+
+test('contact shading reuses the depth of whichever buffer the scene was drawn into',()=>{
+ let ratio=1,renders=0;const renderer={getPixelRatio:()=>ratio,getSize:v=>v.set(640,360),setSize(){},setPixelRatio(v){ratio=v},getRenderTarget:()=>null,setRenderTarget(){},getClearColor(c){return c},getClearAlpha:()=>1,setClearColor(){},setClearAlpha(){},clear(){},render(){renders++}};
+ const p=createCinematicRenderer(renderer,new THREE.Scene(),new THREE.PerspectiveCamera(),{width:640,height:360});p.setQuality('cinematic');const ao=p.passes[1];assert.equal(ao._renderGBuffer,false,'No second pass over the city');
+ for(const texture of [new THREE.DepthTexture(8,8),new THREE.DepthTexture(8,8)]){ao.render(renderer,{},{depthTexture:texture,texture:null});assert.equal(ao.gtaoMaterial.uniforms.tDepth.value,texture);assert.equal(ao.pdMaterial.uniforms.tDepth.value,texture);}
+ p.dispose();
 });
