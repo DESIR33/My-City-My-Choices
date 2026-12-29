@@ -30,7 +30,7 @@ export function buildHomeExteriors({visualKit}){
  return kit.finish();
 
  function dress(home){
-  kit.start(home.street+(home.street==='Maple Street'?home.address:''));
+  kit.start(home.street+(home.street==='Maple Street'?home.address:''),home.street+home.address);
   const {w,d}=home,s=home.heading===0?1:-1,L=homeLayout(home),P=HOME_PALETTES[home.palette],style=HOME_STYLES[home.plan],[stoneKind,stoneTone]=P.masonry,front=d/2;
   const place=new THREE.Matrix4().makeRotationY(home.heading).setPosition(home.x,0,home.z);
   const box=(m,c,x,y,z,ww,h,dd,low=1,high=1,shadow=true)=>kit.box(m,c,home.x+s*x,y,home.z+s*z,ww,h,dd,low,high,shadow);

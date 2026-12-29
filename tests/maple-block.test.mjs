@@ -44,7 +44,7 @@ test('new buildings keep the classic outline, stay hollow-proof and fit a fixed 
 });
 
 test('shop windows are stocked to match the name over the door',()=>{
- for(const [name,kind] of [['CITY FLORIST','flowers'],['MAPLE DINER','dining'],['PARKSIDE DELI','dining'],['MAPLE MOTORS · SERVICE','workshop'],['MAPLE HOMES','office'],['BOOK NOOK','goods']])assert.equal(shopKind(name),kind);
+ for(const [name,kind] of [['CITY FLORIST','flowers'],['MAPLE DINER','dining'],['PARKSIDE DELI','dining'],['MAPLE MOTORS · SERVICE','workshop'],['MAPLE HOMES','office'],['BOOK NOOK','books'],['QUILL PAPER CO','books'],['GREENLEAF MARKET','market'],['HARBOR MUSIC','goods']])assert.equal(shopKind(name),kind);
  const g=roomPanesGeometry([roomPane({centre:[0,0,0],normal:[0,1],width:2,height:2,shop:'dining'}),roomPane({centre:[0,0,0],normal:[0,1],width:2,height:2})]);assert.equal(g.attributes.room.getY(0),SHOP_KINDS.dining);assert.equal(g.attributes.room.getY(4),0);
 });
 

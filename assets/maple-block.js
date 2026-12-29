@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {createRoomGlass,roomPane,roomPanesGeometry,shopKind} from './room-windows.js';
+import {createRoomGlass,roomPane,roomPanesGeometry,shopKind,shopLight,buildingGlass,COVERS} from './room-windows.js';
 
 import {BLOCK_STYLES,isMapleBlock,blockChunk} from './downtown-styles.js';
 import {pile} from './facade-kit.js';
@@ -12,6 +12,7 @@ export {BLOCK_STYLES,isMapleBlock};
 // Muted, real-world masonry for the rest of downtown while the new look is on.
 export const NATURAL_PALETTE=Object.freeze({0x874a36:0x7d4d3f,0x395e68:0x74787a,0xad7948:0xa58d70,0x63504a:0x6b5a52,0x3d6458:0x85806f,0x995438:0x8b6250,0x36566a:0x6d7479,0x94603e:0x937a62,0x40594f:0x7b7a6e,0x476154:0x827c6c,0x9a6748:0x9c8268,0x536d5b:0x8a8674});
 const GROUND=4.1,WALL=.32;
+const MISSION=new Set(['18,90','-42,30','78,-38','143,90','-90,90']);
 
 export function blockLayout(b){
  const upper=Math.max(1,Math.round((b.height-GROUND)/3.1)),storey=(b.height-GROUND)/upper;
@@ -45,7 +46,9 @@ export function buildMapleBlock({buildings,visualKit,groundY=.07,streets=[-120,-
  function tint(g,colour,low=1,high=1){const p=g.attributes.position,c=new Float32Array(p.count*3);g.computeBoundingBox();const {min,max}=g.boundingBox;shade.set(colour);for(let i=0;i<p.count;i++){const k=low+(high-low)*(max.y>min.y?(p.getY(i)-min.y)/(max.y-min.y):0);c[i*3]=shade.r*k;c[i*3+1]=shade.g*k;c[i*3+2]=shade.b*k;}g.setAttribute('color',new THREE.BufferAttribute(c,3));return g;}
  for(const [order,b] of buildings.entries()){
   chunk=blockChunk(b);if(!panesBy.has(chunk)){panesBy.set(chunk,[]);signs.set(chunk,[]);}
-  const style=BLOCK_STYLES[b.x+','+b.z],layout=blockLayout(b),stock=shopKind(b.shopName||style.sign),wall=walls(style.wall[0]),WALLS=style.wall[1],WHITE=0xffffff,top=b.height,dice=n=>{const v=Math.sin(n*127.1+order*311.7)*43758.5453;return v-Math.floor(v);};
+  const style=BLOCK_STYLES[b.x+','+b.z],layout=blockLayout(b),stock=shopKind(b.shopName||style.sign),wall=walls(style.wall[0]),WALLS=style.wall[1],WHITE=0xffffff,top=b.height,dice=n=>{const v=Math.sin(n*127.1+order*311.7)*43758.5453;return v-Math.floor(v);},glass=buildingGlass(order+3);
+  // Businesses the player visits are always open and bright; the rest vary.
+  const light=shopLight(order+3,MISSION.has(b.x+','+b.z)),shut=light<.1,stocked={shop:stock,light,flip:dice(9)<.5};
   // Faces: t runs left to right for someone looking at the wall, n points out.
   const faces=[{n:[0,-1],w:b.w,o:b.d/2,cols:layout.front,shop:true},{n:[0,1],w:b.w,o:b.d/2,cols:layout.front,shop:true,garage:style.garage},{n:[1,0],w:b.d,o:b.w/2,cols:layout.side},{n:[-1,0],w:b.d,o:b.w/2,cols:layout.side}];
   for(const f of faces){
@@ -53,7 +56,7 @@ export function buildMapleBlock({buildings,visualKit,groundY=.07,streets=[-120,-
    const at=(u,out)=>[b.x+tx*u+nx*(f.o+out),b.z+tz*u+nz*(f.o+out)];
    // u, base and depth are centre, foot and outward centre of a box on this face.
    const box=(material,colour,u,base,out,w,h,d,low=1,high=1,shadow=true)=>{if(w<=.001||h<=.001)return;const [x,z]=at(u,out);pieces(material,shadow).box(x,base+h/2,z,nz?w:d,h,nz?d:w,colour,low,high);};
-   const pane=(u,base,out,w,h,o)=>{const [x,z]=at(u,out);const p=roomPane({centre:[x,base,z],normal:f.n,width:w,height:h,seed:seed++,...o});panes.push(p);panesBy.get(chunk).push(p);};
+   const pane=(u,base,out,w,h,o)=>{const [x,z]=at(u,out);const p=roomPane({centre:[x,base,z],normal:f.n,width:w,height:h,seed:seed++,glass,...o});panes.push(p);panesBy.get(chunk).push(p);};
    // A projecting bay window, one storey at a time, clear of anyone walking below.
    const oriel=(u,y,s)=>{const w=Math.min(2.3,bay*.8),h=layout.storey,out=.62;box(wall,WALLS,u,y,-WALL/2,bay,h,WALL);box(paint,style.trim,u,y+(s?0:.12),out/2,w,.7,out,.82,1);box(paint,style.trim,u,y+h-.42,out/2,w,.42,out,.9,1);
     for(const e of [-1,0,1])box(paint,style.trim,u+e*(w/2-.05),y+.7,out-.05,.1,h-1.12,.1);for(const e of [-1,1])box(paint,style.trim,u+e*(w/2-.03),y+.7,out/2,.06,h-1.12,out,.86,.96,false);
@@ -88,11 +91,11 @@ export function buildMapleBlock({buildings,visualKit,groundY=.07,streets=[-120,-
     for(const e of [-1,1]){box(wall,WALLS,e*(half-end/2),0,-WALL/2,end,GROUND,WALL,.66,1);box(stone,style.trim,e*(half-end/2),0,-.06,end+.04,.55,.26,.7,.95);
      box(paint,style.front,e*(door/2+mid/2),.1,-.14,mid,fascia-.1,.2);const u=e*(door/2+mid+win/2);
      if(f.garage){garageDoor(u,win,fascia);continue;}
-     box(paint,style.front,u,.1,-.12,win,.6,.22,.75,1);pane(u,.7,-.2,win,fascia-.78,{sill:.55,roomHeight:3.1,depth:5,shop:stock});
+     box(paint,style.front,u,.1,-.12,win,.6,.22,.75,1);pane(u,.7,-.2,win,fascia-.78,{sill:.55,roomHeight:3.1,depth:5,x:u,...stocked,cover:shut?{kind:COVERS.roller,amount:.3+.66*dice(4+e*2+nz)}:null});
      box(paint,style.front,u,2.55,-.16,win,.07,.12,1,1,false);const lights=Math.max(2,Math.round(win/2.65));for(let k=0;k<=lights;k++)box(paint,style.front,u-win/2+.03+k*(win-.06)/lights,.7,-.16,.06,fascia-.78,.12,1,1,false);
      box(lamp,WHITE,e*(door/2+mid/2),2.35,.02,.14,.26,.12,1,1,false);}
-    pane(0,.25,-.3,door-.12,2.2,{sill:.1,roomHeight:3.1,depth:5,shop:stock});for(const e of [-1,1])box(paint,style.front,e*(door/2-.05),.1,-.26,.1,2.4,.1,1,1,false);
-    box(paint,style.front,0,.1,-.26,door,.3,.1,1,1,false);box(paint,style.front,0,2.4,-.24,door,.12,.12,1,1,false);pane(0,2.52,-.3,door,fascia-2.6,{sill:2.3,roomHeight:3.1,depth:5,shop:stock});
+    pane(0,.25,-.3,door-.12,2.2,{sill:.1,roomHeight:3.1,depth:5,x:0,...stocked,cover:shut?{kind:COVERS.slats,amount:1}:null});for(const e of [-1,1])box(paint,style.front,e*(door/2-.05),.1,-.26,.1,2.4,.1,1,1,false);
+    box(paint,style.front,0,.1,-.26,door,.3,.1,1,1,false);box(paint,style.front,0,2.4,-.24,door,.12,.12,1,1,false);pane(0,2.52,-.3,door,fascia-2.6,{sill:2.3,roomHeight:3.1,depth:5,x:0,...stocked});
     box(metal,0xc9a95a,.38,1.05,-.19,.035,.34,.05,1,1,false);
     box(paint,style.front,0,fascia-.08,-.1,f.w-end*2,.72,.24);box(stone,style.trim,0,fascia+.64,0,f.w+.06,.28,.3,.86,1);
     {
@@ -108,7 +111,7 @@ export function buildMapleBlock({buildings,visualKit,groundY=.07,streets=[-120,-
    }else{
     box(wall,WALLS,0,0,-WALL/2,span,GROUND,WALL,.64,1);box(stone,style.trim,0,0,-.04,f.w,.55,.24,.7,.95);box(stone,style.trim,0,GROUND-.28,0,f.w+.06,.28,.3,.86,1);
     // One display window turns the corner toward each shopfront.
-    for(const e of [-1,1]){const u=e*(f.w/2-2.3);pane(u,.95,.012,2.3,2.1,{sill:.7,roomHeight:3.1,depth:4,shop:stock});for(const k of [-1,1])box(paint,style.front,u+k*1.18,.88,.01,.1,2.24,.1,1,1,false);box(paint,style.front,u,3.02,.01,2.46,.1,.1,1,1,false);box(paint,style.front,u,.86,.03,2.5,.1,.14,1,1,false);}
+    for(const e of [-1,1]){const u=e*(f.w/2-2.3);pane(u,.95,.012,2.3,2.1,{sill:.7,roomHeight:3.1,depth:4,x:e*2.6,...stocked});for(const k of [-1,1])box(paint,style.front,u+k*1.18,.88,.01,.1,2.24,.1,1,1,false);box(paint,style.front,u,3.02,.01,2.46,.1,.1,1,1,false);box(paint,style.front,u,.86,.03,2.5,.1,.14,1,1,false);}
     box(metal,0x4e5452,f.w/2-.5,.2,.1,.11,top-.3,.11,.9,1);
    }
    // Cornice with dentils and a capped parapet.

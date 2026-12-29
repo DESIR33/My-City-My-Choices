@@ -22,7 +22,7 @@ for(const mobile of [false])for(const fail of [false,true]){
   async loadAsync(url){assert.equal(this.loader.disposed,false);requests.push(url);if(url==='sofa.glb')await sofaGate;if(fail&&url.endsWith('/chair.glb'))throw Error('missing chair');return {scene:{url}}}
  }
  const home={surfaces:{},applyBake(){events.push('bake')},installFurniture(scenes){events.push('furniture');assert.deepEqual(Object.keys(scenes).sort(),fail?['bed']:['bed','chair'])}};
- const context={globalThis:{landmarkHome:home},plannedCommunity:{sofaSets:{count:14,install(){events.push('sofa')}}},KTX2Loader,GLTFLoader,mobileGraphics:mobile,renderer:{capabilities:{getMaxAnisotropy:()=>16}},visualKit:{pbr:{}},SOFA_SET_URL:'sofa.glb',HOUSE_FURNITURE_MODELS:{bed:{},chair:{}},console:{warn:(...args)=>warnings.push(args)},
+ const context={globalThis:{landmarkHome:home},plannedCommunity:{sofaSets:{count:14,install(){events.push('sofa')}}},KTX2_TRANSCODER:'basis/',KTX2Loader,GLTFLoader,mobileGraphics:mobile,renderer:{capabilities:{getMaxAnisotropy:()=>16}},visualKit:{pbr:{}},SOFA_SET_URL:'sofa.glb',HOUSE_FURNITURE_MODELS:{bed:{},chair:{}},console:{warn:(...args)=>warnings.push(args)},
   async upgradeCitySurfaces(_,options){await options.load('shared.ktx2');await cityGate;events.push('city');if(fail)throw Error('city failed')},
   async loadHouseSurfaceMaps(_,options){assert.equal(options.size,mobile?512:1024);assert.equal(options.anisotropy,mobile?2:8);await options.load('shared.ktx2');events.push('maps');if(fail)throw Error('maps failed')},
   async loadHouseBake(){if(fail)throw Error('bake failed');return {texture:{},data:{}}}
