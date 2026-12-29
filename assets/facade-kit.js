@@ -27,6 +27,20 @@ export function createFacadeKit({visualKit,name='Facade'}){
   lamp:new THREE.MeshStandardMaterial({name:'Building lamps',color:0xfff0cc,emissive:0xffc278,emissiveIntensity:.05,roughness:.4})};
  // Rooms glow a little from their own lamps, tinted by each surface's colour, so they read warm from the street.
  materials.inside.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(.19,.163,.12);');};materials.inside.customProgramCacheKey=()=>'lamplit-interior';
+ // Lap siding: every board darkens towards the lip above it, and leans out a little at its foot. The pattern
+ // fades to its average before boards get as small as a pixel, so distant walls don't shimmer.
+ materials.boards=plain('Lap siding',.62);materials.boards.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying float vCourse;').replace('#include <begin_vertex>','#include <begin_vertex>\n vCourse=(position.y-3.24)/.18;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vCourse;')
+   .replace('#include <color_fragment>','#include <color_fragment>\n float lapFade=1.-smoothstep(.12,.4,fwidth(vCourse)),lapUp=fract(vCourse);\n diffuseColor.rgb*=mix(.87,(1.-.2*lapUp)*mix(.62,1.,1.-smoothstep(.9,.97,lapUp)),lapFade);')
+   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal=normalize(normal-(viewMatrix*vec4(0.,.09*lapFade,0.,0.)).xyz);');};
+ materials.boards.customProgramCacheKey=()=>'lap-siding';
+ // Board and batten: upright strips every .42 m, faded the same way.
+ materials.battens=plain('Board and batten',.6);materials.battens.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying float vStrip;').replace('#include <begin_vertex>','#include <begin_vertex>\n vStrip=(abs(normal.x)>.5?position.z:position.x)/.42;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vStrip;')
+   .replace('#include <color_fragment>','#include <color_fragment>\n float stripWide=fwidth(vStrip),stripFade=1.-smoothstep(.04,.14,stripWide),stripEdge=abs(abs(fract(vStrip)-.5)-.09);\n diffuseColor.rgb*=mix(.96,(abs(fract(vStrip)-.5)<.09?1.04:.96)*(1.-.4*(1.-smoothstep(.0,.022+stripWide,stripEdge))),stripFade);');};
+ materials.battens.customProgramCacheKey=()=>'board-and-batten';
  materials.cloth.side=THREE.DoubleSide;visualKit.atmosphere.registerGlow(materials.lamp,{day:.05,night:5,color:0xffc278});visualKit.atmosphere.registerGlow(materials.blue,{day:.25,night:3.5,color:0x3f7ff0});
  for(const kind of ['brick','stucco','stone','roof','concrete'])Object.defineProperty(materials,kind,{enumerable:true,get:()=>visualKit.pbr.surface(kind,0xffffff,{weathered:true})});
  const pieces=(material,shadow=true)=>{const m=materials[material],key=chunk+':'+m.uuid+':'+shadow;if(!parts.has(key))parts.set(key,{material:m,shadow,pile:pile()});return parts.get(key).pile;};
@@ -40,9 +54,10 @@ export function createFacadeKit({visualKit,name='Facade'}){
    box(material,colour,u,y,out,w,h,d,low=1,high=1,shadow=true){const [x,z]=at(u,out);box(material,colour,x,y,z,nz?w:d,h,nz?d:w,low,high,shadow);},
    pane(u,y,out,w,h,o){const [x,z]=at(u,out);panes.push(roomPane({centre:[x,y,z],normal:[nx,nz],width:w,height:h,seed:seed++,...o}));},
    mesh(geometry,material,u,y,out,label){const [x,z]=at(u,out),m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.rotation.y=Math.atan2(nx,nz);m.name=label;m.receiveShadow=true;extras.push(m);return m;},
-   // Masonry between two heights with real openings; `foot` darkens the base.
-   wall(material,colour,from,to,y0,y1,openings=[],{out=-.13,thick=.26,foot=1}={}){const cuts=[...new Set([y0,y1,...openings.flatMap(o=>[o.y,o.y+o.h])])].filter(y=>y>=y0&&y<=y1).sort((a,b)=>a-b);
-    for(let i=0;i<cuts.length-1;i++)for(const [l,r] of solidSpans(from,to,openings,(cuts[i]+cuts[i+1])/2))f.box(material,colour,(l+r)/2,cuts[i],out,r-l,cuts[i+1]-cuts[i],thick,i?1:foot,1);},
+   // Masonry between two heights with real openings; `foot` darkens the base. Cladding on a wall that
+   // already casts a shadow can pass shadow:false and skip being drawn into the shadow maps.
+   wall(material,colour,from,to,y0,y1,openings=[],{out=-.13,thick=.26,foot=1,shadow=true}={}){const cuts=[...new Set([y0,y1,...openings.flatMap(o=>[o.y,o.y+o.h])])].filter(y=>y>=y0&&y<=y1).sort((a,b)=>a-b);
+    for(let i=0;i<cuts.length-1;i++)for(const [l,r] of solidSpans(from,to,openings,(cuts[i]+cuts[i+1])/2))f.box(material,colour,(l+r)/2,cuts[i],out,r-l,cuts[i+1]-cuts[i],thick,i?1:foot,1,shadow);},
    // Sash, sill and lintel for one opening, with a room behind the glass.
    window({u,y,w,h},{trim,frame=trim,deep=.17,bars=2,rail=true,stone='stone',...room}){f.pane(u,y,-deep-.03,w,h,room);
     for(const e of [-1,1])f.box('paint',frame,u+e*(w/2-.04),y,-deep,.08,h,.08,1,1,false);for(const k of [0,1])f.box('paint',frame,u,y+k*(h-.08),-deep,w,.08,.08,1,1,false);
@@ -72,3 +87,6 @@ export function createFacadeKit({visualKit,name='Facade'}){
  }
  return {box,shape,face,lettering,finish,materials,start(key){chunk=key;}};
 }
+
+// Several finished sets treated as one, so they switch and light up together.
+export function joinExteriors(...sets){const group=new THREE.Group();group.name='New look places';group.userData.cameraIgnore=true;group.add(...sets.map(s=>s.group));return {group,sets,panes:sets.flatMap(s=>s.panes),setNight:v=>sets.forEach(s=>s.setNight(v))};}

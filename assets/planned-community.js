@@ -21,12 +21,14 @@ export function createPlannedCommunity({scene,visualKit,obstacles,buildings,grou
   ].map(([s,b,r,d])=>({siding:visualKit.siding(s),brick:visualKit.brick(b),roof:visualKit.roofing(r),door:material(d,.56)}));
   const porchLight=new THREE.MeshStandardMaterial({color:0xffe7bb,emissive:0xffc575,emissiveIntensity:.08,roughness:.35});
   visualKit.atmosphere.registerGlow(porchLight,{day:.04,night:2.3});
+  // Outside pieces that home-exteriors.js replaces are tagged, so desktops can hide them. Phones never split them.
+  let dressing=false;const dressed=build=>{dressing=!mobile;build();dressing=false;};
   function box(parent,x,y,z,w,h,d,mat,shadow=true){
     // PBR materials derive UVs from world/instance transforms. The legacy
     // grass material still needs metre-scaled UVs, shared by lawn dimensions.
     let geometry=unit;
     if(mat===grass&&mat.userData?.tileSize){const tile=mat.userData.tileSize,key=[w,h,d].join(':');if(!grassGeometries.has(key)){const g=unit.clone(),p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;for(let i=0;i<p.count;i++){const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i));uv.setXY(i,((ay>.5||ax<.5?p.getX(i)*w:p.getZ(i)*d)+(ay>.5||ax<.5?w:d)/2)/tile,((ay>.5?p.getZ(i)*d:p.getY(i)*h)+(ay>.5?d:h)/2)/tile);}grassGeometries.set(key,g);}geometry=grassGeometries.get(key);}
-    const mesh=new THREE.Mesh(geometry,mat);mesh.position.set(x,y+h/2,z);mesh.scale.set(w,h,d);mesh.castShadow=shadow;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+    const mesh=new THREE.Mesh(geometry,mat);mesh.position.set(x,y+h/2,z);mesh.scale.set(w,h,d);mesh.castShadow=shadow;mesh.receiveShadow=true;if(dressing)mesh.userData.classicSkin=true;parent.add(mesh);return mesh;
   }
   function solid(home,x,z,w,d,kind){const p=home?communityPoint(home,x,z):{x,z};const obstacle={minX:p.x-w/2,maxX:p.x+w/2,minZ:p.z-d/2,maxZ:p.z+d/2,kind,homeId:home?.id};obstacles.push(obstacle);return obstacle;}
   function surface(home,x,z,w,d,top,mat,kind,bottom=top-.08){const p=home?communityPoint(home,x,z):{x,z};if(mat!==grass||!home)box(streetRoot,p.x,bottom,p.z,w,top-bottom,d,mat,false);const s={minX:p.x-w/2,maxX:p.x+w/2,minZ:p.z-d/2,maxZ:p.z+d/2,top,kind,homeId:home?.id};groundSurfaces.push(s);return s;}
@@ -83,7 +85,7 @@ export function createPlannedCommunity({scene,visualKit,obstacles,buildings,grou
     for(const side of [-1,1]){const panel=box(g,side*run/2,rise/2-.1,0,slope,.2,d,roof);panel.rotation.z=-side*angle;box(g,side*run,-.15,0,.18,.25,d+.08,trim);}
     box(g,0,rise-.12,0,.23,.23,d+.12,roof);
     const shape=new THREE.Shape();shape.moveTo(-run+.35,0);shape.lineTo(run-.35,0);shape.lineTo(0,rise-.14);shape.closePath();const geometry=new THREE.ExtrudeGeometry(shape,{depth:.12,bevelEnabled:false});
-    for(const side of [-1,1]){const face=new THREE.Mesh(geometry,siding);face.position.set(0,0,side*(d/2-.18));if(side<0)face.rotation.y=Math.PI;face.castShadow=face.receiveShadow=true;g.add(face);}
+    for(const side of [-1,1]){const face=new THREE.Mesh(geometry,siding);face.position.set(0,0,side*(d/2-.18));if(side<0)face.rotation.y=Math.PI;face.castShadow=face.receiveShadow=true;if(dressing)face.userData.classicSkin=true;g.add(face);}
   }
   function windowOn(root,x,y,z,width=1.3,height=1.4,yaw=0,index=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=yaw;root.add(g);box(g,0,-.1,0,width+.2,height+.2,.12,trim,false);box(g,0,0,.08,width,height,.05,visualKit.windowMaterial(index),false);box(g,0,0,.12,.045,height,.035,trim,false);box(g,0,height*.49,.12,width,.055,.035,trim,false);box(g,0,-.15,.08,width+.33,.12,.27,trim,false);}
   // A see-through window for furnished homes: reveal, glass, mullions and sills.
@@ -342,37 +344,44 @@ export function createPlannedCommunity({scene,visualKit,obstacles,buildings,grou
       if(livingHomes.has(home.id)){const set=sofaSetPlacement(home),tvX=Math.max(set.x-.14,w*.2+.85+.55);props.add(home,'cabinet',{x:tvX,z:front-.25-.21},{name:'media-console'});box(root,tvX,1.2,front-.29,1.32,.76,.05,inside.materials.black,false);box(root,tvX,1.225,front-.32,1.26,.71,.012,inside.materials.screen,false);props.add(home,'plant',{x:w/2-.6,z:front-.7,yaw:Math.PI},{name:'living-plant'});spots.down[0]=ceilingLight(root,set.x-.6,set.z+.4);}
       else if(home.address!==144){const set=sofaSetPlacement(home),sx=set.x-.2,sz=set.z-1.1,fab=inside.fabric(scheme.accent),mm=inside.materials;box(root,sx,.3,sz,2.4,.42,.95,fab,false);box(root,sx,.72,sz-.38,2.4,.45,.2,fab,false);for(const s of [-1,1])box(root,sx+s*1.12,.72,sz,.18,.22,.95,fab,false);for(const s of [-1,1])box(root,sx+s*.52,.72,sz+.06,1.0,.13,.7,mm.upper,false);furn(home,'sofa',sx,sz,2.4,.95,.3,.9,null);
         box(root,sx,.3,sz+1.35,1.2,.4,.65,mm.walnut,false);furn(home,'coffee-table',sx,sz+1.35,1.2,.65,.3,.4,null);rug(root,sx,sz+1.1,3.0,2.2,.3,inside.fabric(scheme.walls));}}
+    dressed(()=>{
     box(root,0,3.04,front+.08,w+.08,.17,.15,trim);box(root,0,6.27,front+.08,w+.16,.13,.15,trim);
     for(const side of [-1,1]){box(root,side*(w/2+.07),.3,front,.13,6.1,.15,trim,false);box(root,side*(w/2+.16),.24,-front+.4,.09,6.1,.09,metal,false);}
     const turn=home.plan===2?Math.PI/2:0;gable(root,0,0,turn?d+1:w+1,turn?w+1:d+1,6.4,home.plan===3?2.45:2.12,p.roof,p.siding,turn);
     if(home.plan===1||home.plan===3)gable(root,home.plan===1?garageX:porchX,front-1.35,home.plan===1?6.7:5.8,4.1,6.38,1.52,p.roof,p.siding);
     for(const [i,x] of [-w*.29,0,w*.29].entries()){if(!realWindows)windowOn(root,x,4.27,front+.11,home.plan===3?1.45:1.35,1.45,0,i+home.palette);if(home.plan%2===1)for(const s of [-1,1])box(root,x+s*.94,4.17,front+.1,.28,1.65,.09,dark,false);}
+    });
     if(realWindows){realWindow(root,w*.40,1.12,front,1.05,1.35,0);for(const o of glazing.right)realWindow(root,w/2,1.2,(o.a+o.b)/2,1.1,1.38,Math.PI/2);for(const o of glazing.left)realWindow(root,-w/2,1.2,(o.a+o.b)/2,1.1,1.38,-Math.PI/2);
       for(const o of glazing.upFront)realWindow(root,(o.a+o.b)/2,4.27,front,o.b-o.a,1.45,0,UPPER);for(const o of glazing.upRear)realWindow(root,(o.a+o.b)/2,4.27,-front,1.35,1.45,Math.PI,UPPER);for(const side of [-1,1])for(const o of side<0?glazing.upLeft:glazing.upRight)realWindow(root,side*w/2,4.27,(o.a+o.b)/2,1.1,1.38,side*Math.PI/2,UPPER);
-      windowOn(root,-w/2-.08,1.2,-d*.27,1.1,1.38,-Math.PI/2,home.palette+1);}
-    else windowOn(root,w*.40,1.12,front+.1,1.05,1.35,0,4);
+      dressed(()=>windowOn(root,-w/2-.08,1.2,-d*.27,1.1,1.38,-Math.PI/2,home.palette+1));}
+    dressed(()=>{
+    if(!realWindows)windowOn(root,w*.40,1.12,front+.1,1.05,1.35,0,4);
     for(const side of [-1,1])for(const z of [-d*.27,d*.24])for(const y of (realWindows?[]:[1.2,4.27]))windowOn(root,side*(w/2+.08),y,z,1.1,1.38,side*Math.PI/2,home.palette+Math.round(y));
     for(const x of [-w*.27,w*.27]){if(!realWindows)windowOn(root,x,4.27,-front-.08,1.35,1.45,Math.PI,home.palette+3);if(x<0)windowOn(root,x,1.2,-front-.08,1.45,1.4,Math.PI,home.palette+2);}
     // Both garage bays share one paneled two-car overhead door.
     for(const side of [-1,1]){box(root,garageX+side*3.09,.3,front+.12,.16,2.55,.2,trim,false);box(root,doorX+side*.93,.3,front+.12,.16,2.55,.2,trim,false);}
     box(root,garageX,2.85,front+.12,6.34,.15,.2,trim,false);box(root,doorX,2.85,front+.12,2.02,.15,.2,trim,false);
+    });
     doorSystem.add(home,'garage',{x:garageX,z:front+.18,width:5.98,height:2.5,material:p.door});doorSystem.add(home,'front',{x:doorX,z:front+.18,material:p.door});
     surface(home,porchX,front+.87,w*.40,1.65,.3,concrete,'concrete',.14);surface(home,doorX,front+1.94,1.65,.65,.17,concrete,'concrete',.08);surface(home,doorX,front+2.53,1.7,.6,.09,concrete,'concrete',.025);
+    dressed(()=>{
     for(const x of [w*.08,w*.48]){box(root,x,.3,front+1.42,.18,2.65,.18,trim);solid(home,x,front+1.42,.22,.22,'porch-post');}box(root,porchX,3.02,front+.88,w*.44,.16,2.05,trim);box(root,porchX,3.18,front+.88,w*.45,.12,2.15,p.roof);
     for(const x of [garageX-3.3,doorX+.94]){box(root,x,2.03,front+.19,.2,.42,.18,dark,false);box(root,x,2.1,front+.29,.14,.23,.08,porchLight,false);}
+    });
     }
     const drive=communityDriveway(home);surface(null,(drive.minX+drive.maxX)/2,(drive.minZ+drive.maxZ)/2,drive.maxX-drive.minX,drive.maxZ-drive.minZ,drive.top,concrete,'concrete',.025);
     for(let localZ=front+3;localZ<Math.abs(home.roadZ-home.z)-7.3;localZ+=3.2)box(root,garageX,.081,localZ,6.5,.003,.018,foundation,false);
     const walkEnd=Math.abs(home.roadZ-home.z)-9.1,walkStart=front+2.7;surface(home,doorX,(walkStart+walkEnd)/2,1.55,walkEnd-walkStart,.085,concrete,'concrete',.025);
     // A rear door, patio and lawn make every backyard a usable separate space.
-    if(home.id!=='maple-grove-1'){for(const side of [-1,1])box(root,w*.24+side*.93,.3,-front-.12,.16,2.55,.2,trim,false);box(root,w*.24,2.85,-front-.12,2.02,.15,.2,trim,false);doorSystem.add(home,'rear',{x:w*.24,z:-front-.18,material:p.door});
+    if(home.id!=='maple-grove-1'){dressed(()=>{for(const side of [-1,1])box(root,w*.24+side*.93,.3,-front-.12,.16,2.55,.2,trim,false);box(root,w*.24,2.85,-front-.12,2.02,.15,.2,trim,false);});doorSystem.add(home,'rear',{x:w*.24,z:-front-.18,material:p.door});
     }
     const patio=surface(home,w*.2,-front-2.3,5.2,4.2,.085,concrete,'concrete',.025);
     if(home.id!=='maple-grove-1'){box(root,-w/2-1.05,.05,-front+1,1.25,.08,1.3,concrete,false);box(root,-w/2-1.05,.13,-front+1,1.05,.92,1.05,metal);for(let y=.23;y<.95;y+=.13)box(root,-w/2-1.05,y,-front+1.53,.96,.035,.025,dark,false);solid(home,-w/2-1.05,-front+1,1.1,1.1,'air-conditioner');
     const shrubs=material(0x5d7750);for(const x of [-w*.44,w*.46]){box(root,x,.025,front+.8,1.35,.08,.9,mulch,false);for(let i=0;i<2;i++){const p=communityPoint(home,x+(i-.5)*.5,front+.83);if(visualKit.shrub?.(p.x,.1,p.z,{width:.86,height:.66,tint:0x5d7750}))continue;const shrub=new THREE.Mesh(new THREE.SphereGeometry(.42,10,7),shrubs);shrub.position.set(x+(i-.5)*.5,.44,front+.83);shrub.scale.y=.78;root.add(shrub);}}
     }
     const mailboxX=home.lotWidth*.39,mailboxZ=Math.abs(home.roadZ-home.z)-11.2;box(root,mailboxX,.025,mailboxZ,.1,1.05,.1,metal);box(root,mailboxX,1.07,mailboxZ,.42,.3,.58,dark);textPlate(root,String(home.address),mailboxX,1.22,mailboxZ+.301,.38,.16,'#344b43');
-    addressPlaque(root,home,doorX-1.6,front+.24);
+    // Beside the garage, so the porch post no longer stands in front of the number.
+    addressPlaque(root,home,home.id==='maple-grove-1'?doorX-1.6:garageX+3.83,front+.24);
     if(home.fenced){const fenceMat=home.palette===4?whiteFence:wood,bound=home.lotWidth/2-.4,start=-front+.65,gapFront=-front-.7,gapBack=-front-3.1;
       fence(root,home,-bound,rear,bound,rear,fenceMat);fence(root,home,-bound,rear,-bound,start,fenceMat);fence(root,home,bound,rear,bound,gapBack,fenceMat);fence(root,home,bound,gapFront,bound,start,fenceMat);
       // An open gate leaf rests perpendicular to the side fence; the 2.4 m
@@ -395,14 +404,14 @@ export function createPlannedCommunity({scene,visualKit,obstacles,buildings,grou
   unit.computeBoundingBox();
   for(const root of architectureRoots)root.traverse(mesh=>{
     if(!mesh.isMesh||mesh.geometry!==unit)return;
-    const key=mesh.material.uuid+':'+mesh.castShadow;
-    if(!batches.has(key))batches.set(key,{material:mesh.material,shadow:mesh.castShadow,sources:[]});
+    const classic=!!mesh.userData.classicSkin,key=mesh.material.uuid+':'+mesh.castShadow+':'+classic;
+    if(!batches.has(key))batches.set(key,{material:mesh.material,shadow:mesh.castShadow,classic,sources:[]});
     batches.get(key).sources.push(mesh);
   });
   const architectureBatches=[];
   for(const batch of batches.values()){
     const mesh=new THREE.InstancedMesh(unit,batch.material,batch.sources.length),boxes=[];
-    mesh.name='Maple Grove instanced architecture';mesh.castShadow=batch.shadow;mesh.receiveShadow=true;
+    mesh.name='Maple Grove instanced architecture';mesh.userData.classicSkin=batch.classic;mesh.castShadow=batch.shadow;mesh.receiveShadow=true;
     batch.sources.forEach((source,i)=>{
       mesh.setMatrixAt(i,source.matrixWorld);
       const bounds=unit.boundingBox.clone().applyMatrix4(source.matrixWorld);bounds.getSize(size);

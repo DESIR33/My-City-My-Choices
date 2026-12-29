@@ -386,8 +386,8 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
     for (const root of groups) root.traverse(mesh => {
       if (!mesh.isMesh || mesh.isInstancedMesh || Array.isArray(mesh.material)) return;
       // Buildings with a new-look replacement batch apart so they can be hidden.
-      const key = mesh.material.uuid + ':' + mesh.castShadow + ':' + !!root.userData.classicSkin;
-      if (!batches.has(key)) batches.set(key, { material: mesh.material, castShadow: mesh.castShadow, classicSkin: !!root.userData.classicSkin, geometry: [] });
+      const classic = !!(root.userData.classicSkin || mesh.userData.classicSkin), key = mesh.material.uuid + ':' + mesh.castShadow + ':' + classic;
+      if (!batches.has(key)) batches.set(key, { material: mesh.material, castShadow: mesh.castShadow, classicSkin: classic, geometry: [] });
       let geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
       geo.applyMatrix4(mesh.matrixWorld);
       for (const attribute of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(attribute)) geo.deleteAttribute(attribute);
