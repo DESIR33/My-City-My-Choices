@@ -3,6 +3,8 @@ import {cityLightingAt} from './city-time.js';
 import {installCitySky,applySkyLook} from './city-sky.js';
 import {newLookLight,lowSunHeight,GOLDEN} from './new-look-light.js';
 
+import {installHorizonFog,updateHorizon,hazeAt} from './horizon-fog.js';
+
 // Practical lighting uses fixed pools of non-shadow-casting lights. There are
 // never hundreds of real lights following the city's hundreds of fixtures.
 // Newer environment filtering returns about a tenth more light from the same sky.
@@ -12,7 +14,7 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   const streetLamps=[], glows=new Map(), vehicleCache=new WeakMap();
   const lampLights=[], headLights=[], vector=new THREE.Vector3(), target=new THREE.Vector3();
   const overcastColor=new THREE.Color(0x78868d),goldenSun=new THREE.Color(GOLDEN.sun),neutralFill=new THREE.Color(0xf4ebdd),roomFill=new THREE.Color(0xffe2bd);
-  const skyUniforms=installCitySky(sky),nightSky=skyUniforms.cityNight;let newLook=false,indoors=false,lamplit=0;
+  const skyUniforms=installCitySky(sky),nightSky=skyUniforms.cityNight;let newLook=false,indoors=false,lamplit=0;const horizon=!mobile&&installHorizonFog();
 
   function radialTexture() {
     const size=64, bytes=new Uint8Array(size*size*4);
@@ -106,7 +108,7 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     }
     lightDirection.set(sample.lightDirection.x,sample.lightDirection.y,sample.lightDirection.z).normalize();
     sky.material.uniforms.sunPosition.value.set(sample.sunDirection.x,sample.sunDirection.y,sample.sunDirection.z);
-    sky.material.uniforms.turbidity.value=2.2+sample.night*1.3+rain*7;nightSky.value=sample.skyNight;applySkyLook(skyUniforms,newLook,rain,sample.sunDirection.y);
+    sky.material.uniforms.turbidity.value=2.2+sample.night*1.3+rain*7;nightSky.value=sample.skyNight;applySkyLook(skyUniforms,newLook,rain,sample.sunDirection.y);if(horizon)updateHorizon(skyUniforms,{on:newLook,haze:hazeAt(sample.night,rain)});
     stars.material.opacity=sample.skyNight*.78*(1-rain*.8);stars.visible=sample.skyNight>.02;
     moon.material.opacity=sample.skyNight*(1-rain*.65);moon.visible=sample.skyNight>.02;
     for(const [material,values] of glows)material.emissiveIntensity=values.day+(values.night-values.day)*sample.night;

@@ -175,3 +175,10 @@ The first three rows are the full game, before on the left and after on the righ
 is close-ups of the new road and paint in a small test scene. Software renders.
 
 ![Roads, paint, paving, lawns and floorboards before and after wear](new-look-worn-ground.webp)
+
+## Horizon haze
+
+Before on the left and after on the right, enlarged from the full game: Northstar at sunset, the
+mountains at the end of the street at sunset, and Northstar at night. Software renders.
+
+![Distant towers and mountains before and after sky-matched haze](new-look-horizon-haze.webp)
