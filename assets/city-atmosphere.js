@@ -79,7 +79,7 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   const moon=new THREE.Mesh(new THREE.SphereGeometry(11,16,10),new THREE.MeshBasicMaterial({color:0xd8e4f2,fog:false,toneMapped:false,transparent:true,opacity:0}));
   moon.name='Moon';moon.visible=false;scene.add(moon);
 
-  let sample=cityLightingAt(15), lastHour=NaN,lastRain=NaN, selectClock=Infinity, lastNight=NaN;
+  let sample=cityLightingAt(15), lastHour=NaN,lastRain=NaN, selectClock=Infinity;
   let selectedLamps=[];
   function applyPalette(hour,rain=0) {
     rain=THREE.MathUtils.clamp(Number(rain)||0,0,1);lastRain=rain;
@@ -114,6 +114,18 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     for(const [material,values] of glows)material.emissiveIntensity=values.day+(values.night-values.day)*sample.night;
     poolMaterial.opacity=sample.night*.26;if(poolMesh)poolMesh.visible=sample.night>.02;
   }
+  // What cars mirror: a picture, and its strength when that picture already changes with the hour.
+  // A replaced picture is swapped at once: the one before it may already be freed.
+  let vehicleReflection={texture:null,level:null},vehicleMaterials=new Set();
+  function setVehicleReflection(texture,level=null){const swap=texture!==vehicleReflection.texture;vehicleReflection={texture,level};if(swap)reflectOnVehicles();}
+  function reflectOnVehicles(){
+    const {texture,level}=vehicleReflection,base=level??(1-sample.night*.94)*.6;
+    // Phones included. Models that load later are caught on the next frame.
+    for(const material of vehicleMaterials){
+      if(texture)material.envMap=texture;else if(!material.envMap)continue;
+      const want=base*(material.userData.vehicleReflect??1);if(Math.abs(material.envMapIntensity-want)>.004)material.envMapIntensity=want;
+    }
+  }
   function updateVehicles(refs,focusVehicle) {
     const shared=new Set(),lowBeam=Math.max(sample.night,lastRain*.8);
     for(const ref of refs) {
@@ -128,17 +140,11 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
       const running=car===focusVehicle||car.userData.traffic||car.userData.responding;
       const enabled=!!running&&!car.userData.disabled;
       data.nightLevel=enabled?lowBeam:0;
-      if(data.headlampMaterial)data.headlampMaterial.emissiveIntensity=enabled?.35+lowBeam*2:.06;
-      if(data.brakeMaterial&&!data.braking)data.brakeMaterial.emissiveIntensity=.24+data.nightLevel*.4;
+      if(data.headlampMaterial)data.headlampMaterial.emissiveIntensity=enabled?.35+lowBeam*2.4:.06;
+      if(data.brakeMaterial&&!data.braking)data.brakeMaterial.emissiveIntensity=.24+data.nightLevel*.9+(enabled||car.userData.disabled?0:lowBeam*.25);
       for(const material of cached.materials)shared.add(material);
     }
-    if(!Number.isFinite(lastNight)||Math.abs(lastNight-sample.night)>.003) {
-      for(const material of shared)if(material.envMap)material.envMapIntensity=1-sample.night*.94;
-      lastNight=sample.night;
-    } else {
-      // Newly loaded models also inherit the current reflection level.
-      for(const material of shared)if(material.envMap&&Math.abs(material.envMapIntensity-(1-sample.night*.94))>.005)material.envMapIntensity=1-sample.night*.94;
-    }
+    vehicleMaterials=shared;reflectOnVehicles();
   }
   function update({hour,position,vehicles=[],focusVehicle=null,dt=0,rain=0}) {
     if(!Number.isFinite(lastHour)||Math.abs(hour-lastHour)>.001||Math.abs(rain-lastRain)>.001)applyPalette(hour,rain);
@@ -179,6 +185,6 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   function setNewLook(value){value=!!value;if(value===newLook)return;newLook=value;if(Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
   function setIndoors(value){value=!!value;if(value===indoors)return;indoors=value;if(newLook&&Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
   function setLamplit(value){if(Math.abs(value-lamplit)<.004&&(value>0)===(lamplit>0))return;lamplit=value;if(newLook&&Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
-  return {setNewLook,setIndoors,setLamplit,get indoors(){return indoors;},get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
+  return {setVehicleReflection,setNewLook,setIndoors,setLamplit,get indoors(){return indoors;},get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
     get sample(){return sample;},get rain(){return Number.isFinite(lastRain)?lastRain:0;},get streetLamps(){return streetLamps;},get lampLights(){return lampLights;},get headLights(){return headLights;},get poolMesh(){return poolMesh;},get headBeamMesh(){return headBeamMesh;}};
 }

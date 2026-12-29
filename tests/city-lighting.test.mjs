@@ -6,6 +6,7 @@ import {Sky} from 'three/addons/objects/Sky.js';
 import {createCityAtmosphere} from '../assets/city-atmosphere.js';
 import {CITY_LIGHT_PRESETS,CITY_LIGHT_STORAGE,CITY_DAY_SECONDS,restoreCityTime,advanceCityTime,setCityLightPreset,formatCityTime,cityLightingAt} from '../assets/city-time.js';
 import {mountVehicle,updateVehicleVisual} from '../assets/vehicles.js';
+import {VEHICLE_REFLECTION} from '../assets/premium-vehicles.js';
 import {bridgeHeight,bridgePitch} from '../assets/world-rules.js';
 
 assert.deepEqual(restoreCityTime(),{hour:15.5,cycling:false});
@@ -81,7 +82,7 @@ car.userData.disabled=true;kit.update(args);
 assert.ok(kit.headLights.every(light=>!light.visible));assert.equal(car.userData.vehicleVisual.headlampMaterial.emissiveIntensity,.06);
 car.userData.disabled=false;
 kit.update({...args,hour:15});
-assert.equal(glow.emissiveIntensity,.1);assert.ok(kit.headLights.every(light=>!light.visible));assert.equal(kit.poolMesh.visible,false);assert.equal(paint.envMapIntensity,1);
+assert.equal(glow.emissiveIntensity,.1);assert.ok(kit.headLights.every(light=>!light.visible));assert.equal(kit.poolMesh.visible,false);assert.ok(Math.abs(paint.envMapIntensity-.6*VEHICLE_REFLECTION.Paint)<.005,'Daytime paint mirrors the sky at its own strength');
 kit.update({...args,hour:22,position:new THREE.Vector3(900,0,0)});
 assert.ok(kit.lampLights.some(light=>light.visible&&Math.abs(light.position.x-900)<20),'The fixed light pool follows the observer across the city');
 assert.equal(scene.children.filter(o=>o.isLight).length,liveLights,'Time changes and moving do not allocate more lights');

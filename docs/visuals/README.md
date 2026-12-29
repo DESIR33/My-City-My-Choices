@@ -197,3 +197,11 @@ Before on the left and after on the right for Willow Way, Cedar Run and a downto
 row is the new look only: a downtown corner, and Willow Way at night. All full game, software renders.
 
 ![Streets before and after parked cars, hydrants, bins and power lines](new-look-street-life.webp)
+
+## Vehicle visual floor
+
+Before on the left and after on the right at noon, dusk and night, from the same spot. Fleet cars were
+lined up on one downtown street for the comparison, and the parked neighbour cars were hidden.
+All full game, software renders.
+
+![Cars before and after dark glass, lamps, two-part wheels and contact shadows](vehicle-visual-floor.webp)
