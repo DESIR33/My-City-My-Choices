@@ -25,18 +25,7 @@ float vine(vec2 uv){
  float crystal=length(vec2(x,t*.5));
  return max(stem,max(1.-smoothstep(.019,.046,crystal),max(rib,max(.42*(1.-smoothstep(.7,1.,leaf)),threadLine(leaf-1.,.086)))));
 }
-// A double scalloped edge with leaf pairs that taper into each point.
-// The thread widths include a screen-space filter for the city camera.
-float laceEdge(vec2 uv,float repeats){
- float x=fract(uv.x*repeats)-.5;
- float y=(1.-uv.y)*8.;
- float arch=.49-.38*cos(x*6.2832);
- float rail=threadLine(y-arch,.024)+.64*threadLine(y-arch-.086,.015);
- vec2 q=vec2(abs(x)-.117,y-arch-.13);
- float petal=length(vec2((q.x+.19*q.y)*24.,q.y*6.5));
- float stud=length(vec2(x*17.,(y-arch-.25)*8.));
- return min(1.,rail+.7*threadLine(petal-1.,.21)+.92*(1.-smoothstep(.38,.67,stud)));
-}
+// Crystal glints are filtered according to the projected stitch width.
 float facets(vec2 uv){
  vec2 p=fract(uv)-.5;
  return 1.-smoothstep(.09,.27+min(.2,fwidth(uv.x)*.17),length(p));
@@ -63,12 +52,12 @@ const finish=/* glsl */`
   #ifdef GOWN_SKIRT
    float coverage=1.-smoothstep(.07,.75,v+.14*sin(u*69.)+.079*cos(u*145.));
    float frost=vine(vec2(u+.007*sin(v*19.),v*.51));
-   outgoingLight*=vec3(.64,.86,1.07);
+   outgoingLight*=vec3(.74,.86,.97);
    outgoingLight+=coverage*(frost*.62+.67*glint)+glint*.16;
-   outgoingLight+=vec3(.59,.78,1.)*laceEdge(uvG,28.)*.74;
+   outgoingLight+=vec3(.38,.54,.7)*.16*edge;
   #elif defined(GOWN_VEIL)
-   float lace=laceEdge(uvG,28.);
-   diffuseColor.a*=.53+1.7*lace+min(glint,1.);
+   float lace=vine(uvG*vec2(1.5,.73))*(1.-smoothstep(.1,.74,v));
+   diffuseColor.a*=.96+1.31*lace+min(glint,1.);
    outgoingLight+=.92*lace+glint;
   #else
    outgoingLight+=.46*vine(vec2(u,v*.38))+.76*glint;
@@ -78,41 +67,42 @@ const finish=/* glsl */`
   #if defined(GOWN_FLOUNCE) || defined(GOWN_RUFFLE)
    // The underside of each curl is shaded by the tier above it.
    outgoingLight*=.38+.73*smoothstep(.08,.95,v);
-   outgoingLight+=vec3(.44,.029,.04)*(.31*threadLine(v-.979,.011)+.22*satin);
+   outgoingLight+=vec3(.23,.013,.025)*(.25*threadLine(v-.979,.011)+.22*satin);
   #else
    float leaf=vine(vec2(u,v*.63));
-   outgoingLight+=vec3(.41,.022,.036)*(leaf*.36+glint*.89);
+   outgoingLight+=vec3(.32,.011,.017)*(leaf*.23+glint*.57);
    #ifdef GOWN_SKIRT
     outgoingLight*=1.-.52*smoothstep(.32,.46,v);
    #endif
   #endif
-  outgoingLight+=vec3(.24,.014,.027)*(grazing*grazing+.22*satin);
+  outgoingLight+=vec3(.145,.007,.016)*(grazing*grazing+.12*satin);
  #elif defined(GOLDEN)
   #ifdef GOWN_CAPE
    float border=threadLine(min(u,1.-u)-.018,.006)+threadLine(v-.985,.005);
-   diffuseColor.a*=.71+border;
-   outgoingLight+=vec3(.9,.63,.19)*(.69*border+.27*glint);
+   diffuseColor.a*=.92+.25*border;
+   outgoingLight+=vec3(.9,.63,.19)*(.08*border+.12*glint+.17*satin+.053);
   #else
-   float flute=cos(578.05*u+1.6*sin(v*4.2+u*25.133));
-   outgoingLight*=.91+.09*flute;
-   outgoingLight+=vec3(.96,.71,.33)*(.62*satin+.69*glint+.23*grazing*grazing);
+   float fold=578.05*u+1.6*sin(v*4.2+u*25.133);
    #ifdef GOWN_SKIRT
-    float chevron=abs(fract(26.*u)-.5)*.103;
-    outgoingLight+=vec3(.72,.56,.29)*(edge+threadLine(v+chevron-.964,.0026));
+    fold+=sin(6.283*u)*44.*pow(1.-v,3.);
    #endif
+   float flute=cos(fold);
+   outgoingLight*=.91+.09*flute;
+   outgoingLight+=vec3(.96,.71,.33)*(.44*satin+.29*glint+.19*grazing*grazing);
+
   #endif
  #elif defined(ONYX)
   #ifdef GOWN_BODICE
-   float ray=fract((u-.5)*(98.-46.*v));
-   outgoingLight+=vec3(.84,.87,1.)*(.057+glint)*threadLine(ray-.5,.078)+.31*glint;
+   float ray=fract((u-.5)*(103.-68.*v));
+   outgoingLight+=vec3(.84,.87,1.)*(.038+glint)*threadLine(ray-.5,.064)+.41*glint;
   #elif defined(GOWN_SKIRT)
    outgoingLight*=.56;
    outgoingLight+=vec3(.032,.026,.041)*grazing;
   #else
-   outgoingLight+=vec3(.13,.12,.16)*(.87*satin+.43*grazing*grazing);
+   outgoingLight+=vec3(.072,.07,.085)*(.71*satin+.37*grazing*grazing);
    #ifdef GOWN_DRAPE
     float piping=threadLine(u-.008,.0022)+.6*threadLine(u-.016,.0013);
-    outgoingLight+=vec3(.29,.27,.37)*(piping+.27*edge);
+    outgoingLight+=vec3(.095,.083,.11)*(.48*piping+.14*edge);
    #endif
   #endif
  #elif defined(ORCHID)
@@ -126,11 +116,11 @@ const finish=/* glsl */`
   #elif defined(GOWN_VEIL)
    diffuseColor.a*=.68+glint;
   #endif
-  outgoingLight+=vec3(.19,.089,.32)*(.57*satin+.49*grazing*grazing);
+  outgoingLight+=vec3(.19,.079,.176)*(.42*satin+.46*grazing*grazing);
  #else
-  outgoingLight+=vec3(.036,.339,.192)*(.61*satin+.32*grazing*grazing);
+  outgoingLight+=vec3(.014,.225,.111)*(.47*satin+.27*grazing*grazing);
   #ifdef GOWN_SKIRT
-   outgoingLight+=vec3(.14,.4,.25)*(.48*edge+.25*laceEdge(uvG,22.));
+   outgoingLight+=vec3(.02,.121,.068)*.18*edge;
   #endif
  #endif
  #ifdef GOWN_BODICE
@@ -145,7 +135,7 @@ const finish=/* glsl */`
 `;
 
 export function gownFabric(item,part='skirt',color=item.color,opacity=1){
- const roughness={emerald:.32,ruby:.71,ice:.64,gold:.37,amethyst:.58,black:.4};
+ const roughness={emerald:.4,ruby:.82,ice:.7,gold:.41,amethyst:.71,black:.54};
  const material=new THREE.MeshStandardMaterial({
   color,roughness:item.gown==='black'&&part==='skirt'?.91:roughness[item.gown],metalness:item.gown==='gold'?.31:.06,
   side:THREE.DoubleSide,transparent:opacity<1,opacity,depthWrite:opacity===1
@@ -182,7 +172,7 @@ export function gownSleeves(shader){
    float pearl=1.-smoothstep(.05,.41,length(net));
    float cuff=smoothstep(.543,.548,arm)*(1.-smoothstep(.56,.565,arm));
    float mesh=1.-smoothstep(.561,.577,arm);
-   skin=mix(skin,vec3(.26,.53,.87)+.17*thread+.76*pearl+.34*cuff,mesh*.74);
+   skin=mix(skin,vec3(.31,.49,.74)+.18*thread+.82*pearl+.33*cuff,mesh*.54);
   }
   diffuseColor.rgb=skin;
   personSkin=gownSleeve==2?1.-glove:1.;

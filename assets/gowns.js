@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {gownMotion} from './gown-motion.js';
 import {gownTrim} from './gown-trim.js';
 import {gownFabric} from './gown-fabric.js';
 
@@ -46,23 +47,23 @@ function bodice(style,u,t){
   const a=angle(u),s=sin(a),c=cos(a);
   let neck=.21+.022*c,waist=-.009;
   if(style==='emerald'){
-   neck+=.064*s;waist-=.098*pow(max(0,c),7);
+   neck+=.048*s;waist-=.104*max(0,1-abs(a)/1.19);
   }else if(style==='ruby'){
    neck+=.023*sin(abs(s)*5)-.029*pow(max(0,c),14)+.0025*cos(36*a);
   }else if(style==='gold')neck=.323;
-  else if(style==='ice')neck=.219+.05*abs(s)+.005*cos(a*22);
-  else if(style==='amethyst')neck-=s*.036;
+  else if(style==='ice')neck=.201+.041*abs(s)+.004*cos(a*20);
+  else if(style==='amethyst')neck-=s*.029+.026*max(0,c)**3;
   const y=lerp(neck,waist,t),h=fade(y,-.015,.175);
-  const bias=y*147+s*4+sin(2*a+7*y);
+  const bias=y*188+s*5+sin(2*a+5*y)+3*cos(a*2+y*11);
   let gather=.0017*cos(a*12)*sin(t*PI);
   if(style==='amethyst')gather=.005*sin(bias)+.002*cos(2*bias);
   if(style==='gold')gather=.003*cos(a*46+.12*sin(a*6));
-  if(style==='emerald')gather+=.0035*cos(7*bias/9-6*s)*sin(PI*t);
+  if(style==='emerald')gather=.00085*cos(14*a)*sin(PI*t);
   if(style==='ruby')gather+=.003*sin(6*s-y*98)*sin(PI*t);
-  const halter=style==='gold'?fade(y,.19,.326):0;
-  const point=style==='emerald'?max(0,-y)/.107:0;
-  const width=lerp(.126+.019*h-.008*sin(PI*h),.061,halter)+gather+.138*point;
-  const depth=lerp(.103-.015*h,.072,halter)+gather+.096*point;
+  const halter=style==='gold'?fade(y,.18,.34):0;
+  const point=style==='emerald'?max(0,-y)/.113:0;
+  const width=lerp(.111+.028*h-.005*sin(PI*h),.055,halter)+gather+.112*point;
+  const depth=lerp(.094-.008*h,.061,halter)+gather+.077*point;
   return [width*s,y,depth*c+.005+.03*h];
 }
 
@@ -71,41 +72,43 @@ function sweep(style,a,t){
  const rear=back(a),s=sin(a),c=cos(a);
  let width,depth,train,pleat,amplitude;
  if(style==='emerald'){
-  width=.134+.458*pow(t,.64);depth=.103+.394*pow(t,.76);train=.48;
-  pleat=11;amplitude=.078;
+  width=.116+.488*pow(t,.89);depth=.092+.401*pow(t,.95);train=.54;
+  pleat=12;amplitude=.071;
  }else if(style==='ice'){
-  width=.134+.438*pow(t,.74);depth=.104+.41*t;train=.35;
+  width=.117+.449*pow(t,.88);depth=.094+.411*t;train=.43;
   pleat=22;amplitude=.046;
  }else if(style==='ruby'){
-  width=.139+.04*sin(PI*min(t*1.8,1))+.245*pow(fade(t,.44,1),1.4);
-  depth=.103+.036*fade(t,0,.19)+.264*pow(fade(t,.51,1),1.7);
+  width=.117+.053*sin(PI*min(t*1.85,1))+.265*pow(fade(t,.51,1),1.45);
+  depth=.094+.042*fade(t,0,.21)+.264*pow(fade(t,.53,1),1.7);
   train=.49;pleat=10;amplitude=.043;
  }else if(style==='gold'){
-  width=.137+.046*fade(t,0,.21)+.092*pow(t,5);
-  depth=.11+.041*fade(t,0,.23)+.103*pow(t,4);
+  width=.118+.043*fade(t,0,.19)+.098*pow(t,6);
+  depth=.096+.049*fade(t,0,.19)+.119*pow(t,5);
   train=.23;pleat=18;amplitude=.024;
  }else if(style==='amethyst'){
-  width=.132+.314*pow(t,.81);depth=.107+.302*t;train=.42;
+  width=.116+.323*pow(t,.93);depth=.093+.325*t;train=.52;
   pleat=15;amplitude=.044;
  }else{
-  width=.136+.072*fade(t,0,.36)+.093*pow(t,3);
-  depth=.107+.245*t;train=.37;pleat=13;amplitude=.025;
+  width=.116+.083*fade(t,0,.36)+.129*pow(t,3);
+  depth=.094+.245*t;train=.37;pleat=13;amplitude=.025;
  }
- const phi=pleat*a+.56*sin(3*a+2.4*t)+.22*sin(a*5-t*4);
+ const bias=style==='gold'?4.8*max(0,1-t*1.7)*sin(a+.23):0;
+ const phi=pleat*a+.56*sin(3*a+2.4*t)+.22*sin(a*5-t*4)+bias;
  // Pleats open just below the waist. Bias wrinkles widen and change
  // direction near the ground as the train pools behind the wearer.
- const crest=style==='emerald'?Math.tanh(1.65*cos(phi)):.78*cos(phi)-.21*cos(phi*2);
+ const crest=style==='emerald'?(.8*cos(phi)-.22*cos(phi*2)):.78*cos(phi)-.21*cos(phi*2);
  const ripple=.19*sin(phi*2+3*t)+.11*cos(phi*3-6*t);
  const fold=amplitude*((crest+.31*sin(7*a+4*t))*pow(t,.78)+ripple*t
    +.28*sin(4*a+27*t)*t**4+.17*cos(17*a)*sin(PI*t));
- const long=train*pow(t,5)*rear;
- return [(width+fold+.47*long)*s,-.83*t+.006*t*sin(phi),(depth+fold)*c-long];
+ const long=train*pow(t,6)*rear;
+ const pool=fade(t,.85,1)*(.02+.026*cos(5*a)+.018*sin(phi*1.4));
+ return [(width+fold+.58*long+pool)*s,-.83*t+.004*t*sin(phi),(depth+fold+pool)*c-long];
 }
 
 function train(style){
  return [panel(144,30,(u,t)=>{
   const a=angle(u);
-  const basque=style==='emerald'?.108*pow(max(0,cos(a)),7):0;
+  const basque=style==='emerald'?.117*max(0,1-abs(a)/1.19):0;
   return sweep(style,a,lerp(basque,1,t));
  })];
 }
@@ -133,11 +136,11 @@ function flounces(){
  for(let k=0;k<5;k++)layers.push(panel(156,12,(u,v)=>{
   const a=angle(u),wave=7*a+k*2.35+v*.82;
   const curl=.57*sin(wave)+.24*sin(wave*2+1)+.19*cos(11*a-.8*k+v*3);
-  const t=.354+.109*k+.208*v+.049*cos(a*2+.7*k)+.028*sin(3*a+k);
+  const t=.48+.083*k+.191*v+.043*cos(a*2+.7*k)+.031*sin(3*a+k);
   const [x,y,z]=sweep('ruby',a,min(1,t));
-  const r=.009+(.078+.074*curl)*sin(v*1.97)+.025*v*sin(14*a+v*3+k);
+  const r=.009+(.073+.065*curl)*sin(v*1.97)+.025*v*sin(14*a+v*3+k);
   const rot=.046*v*cos(wave);
-  return [x+sin(a+rot)*r,max(-.829,y+.094*v*curl),z+cos(a+rot)*r];
+  return [x+sin(a+rot)*r,max(-.829,y+.109*v*curl),z+cos(a+rot)*r];
  }));
  return layers;
 }
@@ -145,25 +148,28 @@ function flounces(){
 function shoulderFold(){
  const band=panel(116,28,(u,t)=>{
   const a=angle(u);
-  const fold=.014*sin(PI*t)-.005*cos(6*PI*t+sin(a*2)*t);
-  return [(.192+fold+.019*t)*sin(a),.25+.072*sin(a)-(.089-.023*sin(a))*t,(.103+fold)*cos(a)+.028];
+  const fold=.009*sin(PI*t)-.004*cos(4*PI*t+sin(a*2)*t);
+  return [(.174+fold+.025*t)*sin(a),.248+.047*sin(a)-(.083-.023*sin(a))*t,(.112+fold)*cos(a)+.027];
  });
  const fan=panel(84,18,(u,t)=>{
-  const a=lerp(-.4,1.57,u),r=t*(.134+.051*sin(u*PI)+.003*cos(14*PI*u));
-  return [.088+r*sin(a),.225+r*cos(a),.122-.066*t+.023*t*cos(u*12*PI)];
+  const a=lerp(-.54,1.91,u),r=t*(.115+.069*sin(u*PI)+.003*cos(12*PI*u));
+  return [.084+r*sin(a),.226+r*cos(a),.132-.079*t+.024*t*cos(u*10*PI)];
  });
  return [band,fan];
 }
 
 function sashBow(){
- const pieces=[new THREE.SphereGeometry(.039,18,12).scale(1,1.13,.83).translate(.102,-.035,.13)];
+ const pieces=[panel(32,18,(u,v)=>{
+  const a=angle(u),r=.032+.005*sin(5*PI*v);
+  return [.087+r*sin(a)-.016*v,.021-.065*v,.143+r*cos(a)];
+ })];
  for(const side of [-1,1]){
   pieces.push(panel(36,14,(u,v)=>{
    const t=sin(u*PI),w=(v-.5)*(.039+.156*pow(t,.73));
-   return [.102+side*(.173*t-.28*w-.048*t*(2*v-1)**2),-.035+side*(.064*t)+w,.144+.052*sin(TAU*u)+.014*cos(4*PI*v)*t+.02*t*t];
+   return [.08+side*(.19*t-.27*w-.047*t*(2*v-1)**2),-.016+side*(.061*t)+w,.151+.052*sin(TAU*u)+.014*cos(4*PI*v)*t+.02*t*t];
   }));
   pieces.push(panel(12,26,(u,t)=>{
-   const w=(u-.5)*(.041+.084*t);
+   const w=(u-.5)*(.048+.121*t);
    const a=.61+side*(t*.43+w*5)+.076*sin(6*t);
    const v=.056+t*(side===1?.51:.4)-w*side;
    const [x,y,z]=sweep('black',a,v);
@@ -202,10 +208,10 @@ function orchids(){
 function cape(){
  return [-1,1].map(side=>panel(28,28,(u,t)=>{
   const q=u-.5,ripple=sin(24*u+5*t)+.36*cos(41*u-4*t);
-  const width=.057+.39*t;
+  const width=.092+.509*t;
   const drift=.039*sin(7*t+side)*t+.021*t*ripple;
   return [side*(.071+.135*t+.24*t*t+q*width+drift),.307-1.134*t,
-    -.018-.365*t-.29*pow(t,6)+(.014+.058*t)*ripple+q*.2*t];
+    -.027-.49*t-.258*pow(t,6)+(.014+.058*t)*ripple+q*.2*t];
  }));
 }
 
@@ -214,8 +220,8 @@ function collar(style){
  if(style==='gold'||style==='ice'||style==='amethyst'){
   const height=style==='gold'?.32:0;
   pieces.push(panel(80,5,(u,t)=>{
-   const a=angle(u),r=height?.066:.136;
-   return [(r+.002*sin(t*PI))*sin(a),height+.013-.028*t,(r-(height?0:.028))*cos(a)+.003];
+   const a=angle(u),r=height?.057:.121;
+   return [(r+.002*sin(t*PI))*sin(a),height+.011-.021*t,(r-(height?0:.02))*cos(a)+(height?.033:.004)];
   }));
  }
  if(style==='ruby')for(const side of [-1,1])pieces.push(panel(6,32,(u,t)=>{
@@ -240,7 +246,10 @@ export function makeGown(item){
   root.add(mesh);
   if(moving){
    const p=g.attributes.position;p.setUsage(THREE.DynamicDrawUsage);
-   panels.push({p,cut:p.array.slice()});
+   const free=mat.transparent||name==='Draped overskirt'||name==='Velvet flounces';
+   const geometry=free||name==='Skirt and train'||name==='Satin bow'?g:null;
+   if(geometry)g.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+   panels.push({p,cut:p.array.slice(),free,geometry});
   }
  }
  const bust=(u,v)=>bodice(style,u,v);
@@ -248,30 +257,30 @@ export function makeGown(item){
  sew('Skirt and train',train(style),gownFabric(item),true);
  const binding=collar(style);
  if(binding.length)sew('Binding',binding,new THREE.MeshStandardMaterial({color:item.trim,side:THREE.DoubleSide,roughness:.32,metalness:.34}));
- if(style==='emerald')sew('Fan shoulder',shoulderFold(),gownFabric(item,'fold',0x056644));
- if(style==='ruby')sew('Velvet flounces',flounces(),gownFabric(item,'flounce',0x9b0621),true);
- if(style==='black'||style==='amethyst')sew('Draped overskirt',overskirt(style),gownFabric(item,'drape',style==='black'?0x191720:0x763ca0),true);
+ if(style==='emerald')sew('Fan shoulder',shoulderFold(),gownFabric(item,'fold',0x02422e));
+ if(style==='ruby')sew('Velvet flounces',flounces(),gownFabric(item,'flounce',0x730620),true);
+ if(style==='black'||style==='amethyst')sew('Draped overskirt',overskirt(style),gownFabric(item,'drape',style==='black'?0x17151d:0x693a67),true);
  if(style==='ruby')sew('Organza edges',[0,1,2].map(k=>panel(104,7,(u,t)=>{
-  const a=angle(u),v=.496+k*.133+.127*t+.039*sin(6*a+k),r=.014+t*(.072+.043*cos(8*a+k));
+  const a=angle(u),v=.561+k*.123+.14*t+.039*sin(6*a+k),r=.014+t*(.072+.043*cos(8*a+k));
   const [x,y,z]=sweep('ruby',a,v);
   return [x+r*sin(a),y,z+r*cos(a)];
  })),gownFabric(item,'ruffle',0xc2152b,.28),true);
  if(style==='black')sew('Satin bow',sashBow(),gownFabric(item,'sash',0x17151d),true);
- if(style==='gold')sew('Chiffon cape',cape(),gownFabric(item,'cape',0xf4cb8b,.59),true);
+ if(style==='gold')sew('Chiffon cape',cape(),gownFabric(item,'cape',0xe6c28e,.61),true);
  if(style==='ice'||style==='amethyst')sew('Tulle veil',[panel(136,22,(u,t)=>{
   const a=angle(u),[x,y,z]=sweep(style,a,t),extra=.012+.038*t*(1+.5*sin(27*a+.72*t));
   return [x+extra*sin(a),y,z+extra*cos(a)];
  })],gownFabric(item,'veil',item.trim,style==='ice'?.27:.19),true);
  if(style==='amethyst'){
   const {petals,hearts}=orchids();
-  sew('Orchid petals',petals,gownFabric(item,'flowers',0xb372df),true);
-  sew('Orchid centres',hearts,new THREE.MeshStandardMaterial({color:0xf5b269}),true);
+  sew('Orchid petals',petals,gownFabric(item,'flowers',0xb16d9d),true);
+  sew('Orchid centres',hearts,new THREE.MeshStandardMaterial({color:0x67274d}),true);
  }
  const trim=gownTrim(style,bust,(a,t)=>sweep(style,a,t));
  sew('Hand-set trim',[trim],new THREE.MeshStandardMaterial({
   vertexColors:true,metalness:.46,roughness:.23,side:THREE.DoubleSide
  }),true);
- return {root,panels};
+ return {root,panels,style};
 }
 
 // The scans have cuffs and sleeve seams sculpted into the skinned body.
@@ -284,7 +293,7 @@ function smoothSleeves(source){
  // The trousers under a floor-length gown would otherwise poke through
  // a narrow skirt on long strides. Keep the ankles and footwear intact.
  const visible=[];
- const covered=i=>p.getZ(i)<.155&&p.getZ(i)>-.74&&abs(p.getX(i))<.4;
+ const covered=i=>p.getZ(i)<.274&&p.getZ(i)>-.74&&abs(p.getX(i))<.4;
  for(let i=0;i<ix.length;i+=3){
   if(!covered(ix[i])||!covered(ix[i+1])||!covered(ix[i+2]))visible.push(ix[i],ix[i+1],ix[i+2]);
  }
@@ -314,7 +323,7 @@ function smoothSleeves(source){
  }
  for(const {point} of moving){
   const torso=(1-fade(abs(point.x),.085,.18))*(1-fade(point.z,.48,.64))*fade(point.z,-.13,.14);
-  point.y*=1-.28*torso;point.x*=1-.16*torso;
+  point.y*=1-.32*torso;point.x*=1-.23*torso;
  }
  keys.forEach(({point},i)=>p.setXYZ(i,point.x,point.y,point.z));
  g.computeVertexNormals();
@@ -331,30 +340,25 @@ export function gownFitter(actor,data,prefix,body){
  const joint=name=>data.source.getObjectByName(prefix+'_'+name);
  const bones=['Spine','L_UpperArm','R_UpperArm','L_Calf','R_Calf'].map(joint);
  const points=bones.map(()=>V()),inverse=new THREE.Matrix4(),frame=new THREE.Matrix4();
- const right=V(),up=V(),front=V(),target=V(),turn=new THREE.Quaternion();
+ const right=V(),up=V(),front=V();
  const size=data.height/1.4,cache=new Map();
- let active,spread,column;
- const arms=bones.slice(1,3).map(bone=>({bone,original:new THREE.Quaternion()}));
- let adjusted=false;
- function release(){
-  if(adjusted)for(const arm of arms)arm.bone.quaternion.copy(arm.original);
-  adjusted=false;
- }
+ let active;
+ const motion=gownMotion(actor,data,joint,size);
  function select(item){
+  motion.release();
+  if(active?.style!==item?.gown)motion.reset();
   if(active)data.detailRoot.remove(active.root);
   active=null;
-  if(!item?.gown){if(!data.dressLayers)body.geometry=original;release();return;}
+  if(!item?.gown){if(!data.dressLayers)body.geometry=original;return;}
   body.geometry=smoothSleeves(data.dressLayers?body.geometry:original);
   if(!cache.has(item.id))cache.set(item.id,makeGown(item));
   active=cache.get(item.id);
-  column=item.gown==='gold';
-  spread=({emerald:.39,ice:.39,amethyst:.26,black:.247})[item.gown]??.19;
   data.detailRoot.add(active.root);
-  fit();
+  update(0);
  }
- function fit(){
+ function update(dt,gesture){
   if(!active)return;
-  const {root,panels}=active;
+  const {root}=active;
   inverse.copy(actor.matrixWorld).invert();
   bones.forEach((bone,i)=>points[i].setFromMatrixPosition(bone.matrixWorld).applyMatrix4(inverse));
   const [waist,left,r,kneeL,kneeR]=points;
@@ -366,56 +370,7 @@ export function gownFitter(actor,data,prefix,body){
   root.position.copy(waist).addScaledVector(front,data.model==='child'||data.model==='mom'?-.019*size:0);
   const width=left.distanceTo(r)/.25;
   root.scale.set(width,height/.27,max(size,width*.94));
-  const moving=data.uniforms.clothMotion?.value;
-  const phase=moving?.x??data.phase*3,speed=moving?.y??min(data.speed/4,1);
-  const swing=abs(kneeL.z-kneeR.z),seated=data.seated||data.riding;
-  // A long step can push the leading shoe through the narrow gold column.
-  // Let the lower front of that skirt travel with the furthest ankle.
-  let lead=0;
-  if(column&&!seated)for(const {bone} of data.contacts){
-   const foot=target.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(inverse);
-   lead=max(lead,foot.z-root.position.z+.03*size-swing*.5);
-  }
-  const sway=sin(.5*phase)*(.004+.045*speed);
-  const drop=data.resting?.83*size:root.position.y-.009;
-  const tilt=turn.copy(root.quaternion).invert();
-  for(const {p,cut} of panels){
-   const a=p.array;
-   for(let i=0;i<a.length;i+=3){
-    const x=cut[i],y=cut[i+1],z=cut[i+2],t=max(0,-y/.83);
-    if(t===0)continue;
-    const follow=fade(t,.02,.6);
-    const flutter=sin(12*x+phase+z*4)*t*t*(.002+.018*speed);
-    const side=fade(z,-.17,.17)*2-1;
-    let reach=z*size+side*swing*.54*follow;
-    if(lead)reach+=lead*fade(t,.55,.85)*fade(z,0,.12);
-    if(seated)reach=z*.58*size+min(.36*size,kneeL.z-waist.z)*follow;
-    if(data.resting){
-     a[i]=x*.62;a[i+1]=y;a[i+2]=z*.46;
-     continue;
-    }
-    target.set(x*size*(seated?.69:1)+sway*t*t,max(-drop,-drop*t+flutter),reach).applyQuaternion(tilt).divide(root.scale);
-    a[i]=lerp(x,target.x,follow);a[i+1]=lerp(y,target.y,follow);a[i+2]=lerp(z,target.z,follow);
-   }
-   p.needsUpdate=true;
-  }
+  motion.update(active,dt,gesture,waist,kneeL,kneeR);
  }
- function update(gesture){
-  if(!active)return;
-  // Leave the hands free for interactions and give the skirt extra room
-  // at rest. Restore the underlying clip before the next mixer step.
-  const time=gesture?.time??2;
-  const adjusting=fade(time,0,.4)*(1-fade(time,.59,1.05));
-  if(!data.seated&&!data.resting&&!data.riding&&(!data.activity||data.activity.type==='idle')){
-   for(const [i,{bone,original}] of arms.entries()){
-    original.copy(bone.quaternion);
-    const axis=target.set(0,0,1).applyQuaternion(actor.getWorldQuaternion(turn))
-     .applyQuaternion(bone.parent.getWorldQuaternion(turn).invert());
-    bone.quaternion.premultiply(turn.setFromAxisAngle(axis,(i===0?1:-1)*spread*(1-adjusting)));
-   }
-   adjusted=true;actor.updateMatrixWorld(true);
-  }
-  fit();
- }
- return {select,update,release};
+ return {select,update,release:motion.release};
 }

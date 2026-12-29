@@ -107,6 +107,46 @@ for(const wearer of [model,second]){
   assert.ok(start.some((v,i)=>Math.abs(v-pos.array[i])>.001),'Skirt responds to walking');
   const hem=new THREE.Vector3().fromBufferAttribute(pos,144*30+30).applyMatrix4(train.parent.matrix);
   assert.ok(hem.y>=-.01&&hem.y<.1,'Hem reaches the floor');
+  if(wearer===model){
+   // Exercise both sides of a stride, a sharp turn and the transition
+   // into a run. Cast segments through the animated fingers and shoes
+   // against every layer, including the bow, cape and raised decoration.
+   const at=part=>data.source.getObjectByName('Bip02_'+part).getWorldPosition(new THREE.Vector3());
+   const probe=new THREE.Raycaster();
+   const clear=(a,b)=>{
+    const span=b.clone().sub(a);
+    probe.far=span.length();
+    probe.set(a,span.normalize());
+    const [hit]=probe.intersectObjects(train.parent.children,false);
+    assert.ok(!hit,style+' intersects '+hit?.object.name);
+   };
+   for(let k=0;k<26;k++){
+    const yaw=k<9?0:k<18?(k-9)*.18:-.74;
+    const step=k<15?.06:.127;
+    wearer.position.x+=Math.sin(yaw)*step;wearer.position.z+=Math.cos(yaw)*step;
+    characters.update(1/30,wearer);
+    wearer.updateMatrixWorld(true);
+    if(k%3)continue;
+    for(const side of ['L_','R_']){
+     clear(at(side+'Hand'),at(side+'Finger22'));
+     const toe=at(side+'Toe0');
+     toe.y+=.035;
+     clear(at(side+'Foot'),toe);
+    }
+   }
+   // After the wearer stops, a turn should initially leave the train
+   // behind, and the cloth should then settle back below its attachment.
+   for(let k=0;k<20;k++)characters.update(1/20,wearer);
+   const tail=()=>new THREE.Vector3().fromBufferAttribute(pos,pos.count-1).applyMatrix4(train.parent.matrix);
+   const base=tail();
+   wearer.rotation.y+=.83;
+   characters.update(1/30,wearer);
+   const displaced=tail();
+   assert.ok(displaced.x-base.x>.15,style+' train lags the positive yaw');
+   for(let k=0;k<25;k++)characters.update(1/20,wearer);
+   assert.ok(tail().distanceTo(base)<.066,style+' settles after turning');
+   assert.ok(train.geometry.attributes.normal.array.every(Number.isFinite));
+  }
  }
  characters.setAppearance(wearer,wardrobeAppearance(freshWardrobe()));
  assert.equal(prior.parent,null);
