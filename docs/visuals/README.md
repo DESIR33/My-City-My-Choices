@@ -103,3 +103,11 @@ spots in the full game. Row 4 shows the cafe and clothing store doorways in a sm
 scene. Software renders.
 
 ![Cafe, stations and clothing store before and after](new-look-civic.webp)
+
+## New look homes (2026-12-28)
+
+Rows 1 to 3 show the classic look on the left and New look on the right, from the same
+spots in the full game: 205 Maple Street by day and at sunset, and Maple Grove Lane. Row 4
+shows more homes in a small test scene. Software renders.
+
+![Homes before and after](new-look-homes.webp)
