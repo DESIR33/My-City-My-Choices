@@ -118,6 +118,7 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
     const group = new THREE.Group(); group.position.set(x, -.07, z); group.name = 'Natural tree';
     const rng = randomSequence(Math.abs(Math.round(x * 83 + z * 217)) + 19);
     const species = speciesOverride ?? Math.floor(rng() * 3), tall = species === 1;
+    group.userData.tree = { size, species };
     const height = (tall ? 7.6 : 5.6) * size, spread = (tall ? 1.55 : 2.7) * size;
     const branchParts = [];
     function branch(a, b, radius) {
@@ -408,6 +409,6 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
     asphalt: surface('asphalt', 0x41484c), concrete: surface('concrete', 0x92948f),
     grass: surface('grass', 0x3c6335), masonry: hex => surface('stone', hex),
     brick: hex => surface('brick', hex), siding: hex => surface('siding', hex), roofing: hex => surface('roof', hex),
-    stucco:hex=>surface('stucco',hex),wood:hex=>surface('wood',hex),pbr,windowMaterial, shrub, contactShadow, treeModel, addForest, forestHeight, shopSign, decorateCity, batchArchitecture, updateLighting, shadowsDue, captureVehicleEnvironment, atmosphere,
+    stucco:hex=>surface('stucco',hex),wood:hex=>surface('wood',hex),pbr,windowMaterial, shrub, contactShadow, treeModel, addForest, forestHeight, shopSign, decorateCity, batchArchitecture, updateLighting, shadowsDue, lightDirection, sun, captureVehicleEnvironment, atmosphere,
   };
 }
