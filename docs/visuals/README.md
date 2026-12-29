@@ -190,3 +190,10 @@ in shade. The last row is the new look only, in a small test scene, seen at an a
 Software renders.
 
 ![Shop windows before and after modelled rooms](new-look-window-rooms.webp)
+
+## Street life
+
+Before on the left and after on the right for Willow Way, Cedar Run and a downtown street. The last
+row is the new look only: a downtown corner, and Willow Way at night. All full game, software renders.
+
+![Streets before and after parked cars, hydrants, bins and power lines](new-look-street-life.webp)
