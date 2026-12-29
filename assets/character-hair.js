@@ -1,0 +1,82 @@
+import * as THREE from 'three';
+// Curls and a bun that grow from the scalp of the actual head model.
+export function hairRandom(seed){let s=seed>>>0;return ()=>{s=(s+0x6d2b79f5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+
+// Points spread evenly over the part of the head that `isHair(u,v)` marks, measured from the head
+// bone in the actor's own space: +y up, +z the way the face looks.
+export function scalpRoots(mesh,actor,origin,isHair,count,seed=7){
+ const g=mesh.geometry,index=g.index,uv=g.attributes.uv,p=[0,1,2].map(()=>new THREE.Vector3()),faces=[];let total=0;
+ const at=(i,v)=>{mesh.getVertexPosition(i,v);return actor.worldToLocal(mesh.localToWorld(v)).sub(origin);};
+ for(let i=0;i<index.count;i+=3){
+  const id=[index.getX(i),index.getX(i+1),index.getX(i+2)],u=(uv.getX(id[0])+uv.getX(id[1])+uv.getX(id[2]))/3,v=(uv.getY(id[0])+uv.getY(id[1])+uv.getY(id[2]))/3;
+  if(!isHair(u,v))continue;
+  id.forEach((k,j)=>at(k,p[j]));const a=p[0].clone(),e1=p[1].clone().sub(a),e2=p[2].clone().sub(a),n=e1.clone().cross(e2),area=n.length()/2;
+  if(area<1e-9)continue;total+=area;faces.push({a,e1,e2,n:n.normalize(),end:total});
+ }
+ const random=hairRandom(seed),roots=[];if(!faces.length)return roots;
+ for(let i=0,f=0;i<count;i++){
+  const target=(i+random())/count*total;while(f<faces.length-1&&faces[f].end<target)f++;
+  let s=random(),t=random();if(s+t>1){s=1-s;t=1-t;}const {a,e1,e2,n}=faces[f];
+  roots.push({position:a.clone().addScaledVector(e1,s).addScaledVector(e2,t),normal:n.clone()});
+ }
+ return roots;
+}
+// Roots on the cap that closes the ponytail opening, so new hair covers the join as well.
+export function capRoots(cap,count,seed=3){
+ const p=cap.attributes.position,n=cap.attributes.normal,back=[];for(let i=0;i<p.count;i++)if(n.getZ(i)<-.2)back.push(i);
+ const random=hairRandom(seed);return Array.from({length:back.length?count:0},()=>{const i=back[Math.floor(random()*back.length)],r=new THREE.Vector3((random()-.5)*.008,(random()-.5)*.008,0);return {position:new THREE.Vector3().fromBufferAttribute(p,i).add(r),normal:new THREE.Vector3().fromBufferAttribute(n,i).normalize()};});
+}
+export function headTop(mesh,actor,origin){const p=new THREE.Vector3();let top=0;for(let i=0;i<mesh.geometry.attributes.position.count;i++)top=Math.max(top,actor.worldToLocal(mesh.localToWorld(mesh.getVertexPosition(i,p))).y-origin.y);return top;}
+
+// One mesh of tapered tubes along `paths` ({points,radius,shade}).
+export function strandGeometry(paths,sides=4){
+ const position=[],normal=[],color=[],index=[],tangent=new THREE.Vector3(),side=new THREE.Vector3(),up=new THREE.Vector3(),n=new THREE.Vector3();
+ for(const {points,radius,shade=1} of paths){
+  const base=position.length/3,last=points.length-1;side.set(1,0,0);
+  points.forEach((point,i)=>{
+   tangent.copy(points[Math.min(last,i+1)]).sub(points[Math.max(0,i-1)]).normalize();
+   side.addScaledVector(tangent,-side.dot(tangent));if(side.lengthSq()<1e-6)side.set(0,0,1).addScaledVector(tangent,-tangent.z);side.normalize();up.crossVectors(tangent,side);
+   const t=i/last,r=radius*Math.min(1,.55+t*4)*Math.sqrt(Math.max(0,1-Math.pow(t,3))),tone=shade*(.62+.5*t);
+   for(let k=0;k<sides;k++){const a=k/sides*Math.PI*2;n.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(up,Math.sin(a));position.push(point.x+n.x*r,point.y+n.y*r,point.z+n.z*r);normal.push(n.x,n.y,n.z);color.push(tone,tone,tone);}
+   if(i)for(let k=0;k<sides;k++){const a=base+(i-1)*sides+k,b=base+(i-1)*sides+(k+1)%sides,c=a+sides,d=b+sides;index.push(a,b,c,b,d,c);}
+  });
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g.setIndex(index);return g;
+}
+
+// Loose spiral curls: out from the scalp, then down, shorter where they would hang over the face.
+export function curlPaths(roots,{segments=20,seed=11,length=.09,coil=.0078,radius=.003,turns:wind=1}={}){
+ const random=hairRandom(seed),down=new THREE.Vector3(0,-1,0),axis=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3();
+ const crown=Math.max(...roots.map(r=>r.position.y)),front=Math.max(...roots.map(r=>r.position.z)),back=Math.min(...roots.map(r=>r.position.z));
+ return roots.map(({position,normal})=>{
+  const forward=THREE.MathUtils.smoothstep((position.z-back)/(front-back),.55,1),low=THREE.MathUtils.clamp((crown-position.y)/.2,0,1);
+  const reach=length*(.72+random()*.5)*(1-.38*forward)*(1-.25*low),turns=(1.7+random()*.9)*(reach/length)*wind,phase=random()*Math.PI*2,hand=random()<.5?-1:1,wide=coil*(.8+random()*.5);
+  const out=normal.clone().add(new THREE.Vector3((random()-.5)*.5,(random()-.2)*.35,(random()-.5)*.5+.12*forward)).normalize(),points=[];
+  for(let i=0;i<=segments;i++){
+   const t=i/segments,centre=position.clone().addScaledVector(normal,-.004).addScaledVector(out,reach*(t*.62-.16*t*t)).addScaledVector(down,reach*.62*t*t*(1-.2*forward));
+   axis.copy(out).multiplyScalar(1-t).addScaledVector(down,t).normalize();a.set(1,0,0).addScaledVector(axis,-axis.x).normalize();b.crossVectors(axis,a);
+   const w=wide*Math.min(1,t*3.5),angle=phase+hand*t*turns*Math.PI*2;points.push(centre.addScaledVector(a,Math.cos(angle)*w).addScaledVector(b,Math.sin(angle)*w));
+  }
+  return {points,radius:radius*(.8+random()*.45),shade:.78+random()*.4,crown:position.y};
+ });
+}
+
+// A wound bun: ropes of hair spiralling over a flattened ball behind the crown.
+export function bunPaths(centre,{size=.042,strands=30,segments=26,seed=5}={}){
+ const random=hairRandom(seed),axis=new THREE.Vector3(0,.45,-1).normalize(),x=new THREE.Vector3(1,0,0),y=new THREE.Vector3().crossVectors(axis,x),paths=[];
+ for(let s=0;s<strands;s++){
+  const start=s/strands*Math.PI*2,layer=.93+random()*.1,points=[];
+  for(let i=0;i<=segments;i++){const t=i/segments,theta=.12+t*2.1,angle=start+t*2.6+Math.sin(t*5+s)*.06,r=size*layer*Math.sin(theta);points.push(centre.clone().addScaledVector(axis,size*.78*Math.cos(theta)).addScaledVector(x,Math.cos(angle)*r).addScaledVector(y,Math.sin(angle)*r));}
+  paths.push({points:points.reverse(),radius:size*.135*(.85+random()*.3),shade:.8+random()*.35});
+ }
+ return paths;
+}
+
+// Covers the opening that the original ponytail leaves when another style replaces it.
+export function tailCap(mesh,actor,origin){
+ const uv=mesh.geometry.attributes.uv,box=new THREE.Box3(),p=new THREE.Vector3();
+ for(let i=0;i<uv.count;i++){const u=uv.getX(i),v=uv.getY(i);if(v>.09&&v<.26&&(u<.07||u>.93))box.expandByPoint(actor.worldToLocal(mesh.localToWorld(mesh.getVertexPosition(i,p))).sub(origin));}
+ if(box.isEmpty())return null;
+ const g=new THREE.SphereGeometry(1,20,14),size=box.getSize(p);g.scale(size.x*.62+.004,size.y*.62+.004,.011).rotateX(-.35);const c=box.getCenter(new THREE.Vector3());g.translate(c.x,c.y,c.z+.004);
+ const n=g.attributes.position.count,color=new Float32Array(n*3).fill(.72);g.setAttribute('color',new THREE.BufferAttribute(color,3));return g;
+}
