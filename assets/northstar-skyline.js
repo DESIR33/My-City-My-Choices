@@ -28,8 +28,8 @@ export function createSkylineMaterial(){
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nattribute float _level;varying float vLevel;varying vec3 vSkyWorld;varying vec3 vSkyNormal;')
       .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvLevel=_level;vSkyWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vSkyNormal=normalize(mat3(modelMatrix)*objectNormal);')
-      // The skyline is far away: thinner haze keeps its silhouette readable.
-      .replace('#include <fog_vertex>','#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth*=.3;\n#endif');
+      // The classic look thins its one-colour haze here to keep a silhouette. Haze that matches the sky needs far less help.
+      .replace('#include <fog_vertex>','#include <fog_vertex>\n#ifdef USE_FOG\n#ifdef HORIZON_FOG\nvFogDepth*=mix(.3,.8,horizonSky[HORIZON_FOG].w);\n#else\nvFogDepth*=.3;\n#endif\n#endif');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
 varying float vLevel;varying vec3 vSkyWorld;varying vec3 vSkyNormal;float skyWin=0.0,skyLit=0.0;
 float skyHash(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}`)
@@ -45,12 +45,19 @@ float skyHash(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758
  vec3 glass=mix(vec3(.10,.13,.16),vec3(.36,.44,.52),clamp(vSkyNormal.y*.5+.5+id*.25,0.,1.));
  diffuseColor.rgb=mix(diffuseColor.rgb,glass,skyWin*.85);
  diffuseColor.rgb*=mix(1.0,.9+.1*step(.94,f.y),facade*fade);
- skyLit=facade*mix(.2,w*step(.58,id),fade)*step(1.5,vLevel);}
+ float far=.2;
+ #if defined(USE_FOG)&&defined(HORIZON_FOG)
+ // One average glow turns distant towers into flat lit cards. In the new look, windows too small to
+ // draw are grouped into lit and dark patches a couple of pixels wide, brighter the fewer they are.
+ if(horizonSky[HORIZON_FOG].w>.5){float cell=exp2(ceil(log2(max(1.,max(fwidth(u),fwidth(v))*2.))));
+  vec2 room=floor(vec2(u,v)/cell);float spot=skyHash(vec3(room,floor(dot(vColor.rgb,vec3(97.0,13.0,41.0)))+cell));far=mix(.012,.42,smoothstep(.72,1.,spot));}
+ #endif
+ skyLit=facade*mix(far,w*step(.58,id),fade)*step(1.5,vLevel);}
 #endif`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.2,skyWin);')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance*=skyLit;');
   };
-  m.customProgramCacheKey=()=>'northstar-skyline-v1';
+  m.customProgramCacheKey=()=>'northstar-skyline-v2';
   return m;
 }
 
