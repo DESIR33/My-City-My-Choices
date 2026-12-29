@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile,stat} from 'node:fs/promises';
 import * as THREE from 'three';
 import {createCityMaterials,SURFACE_PROFILES} from '../assets/city-materials.js';
-import {CITY_SCANS,cityScanFiles,upgradeCitySurfaces} from '../assets/city-scans.js';
+import {CITY_SCANS,cityScanFiles,upgradeCitySurfaces,toneGain,CITY_TONE_MEAN} from '../assets/city-scans.js';
 
 const file=p=>new URL('../'+p,import.meta.url);
 const KTX2=[0xab,0x4b,0x54,0x58,0x20,0x32,0x30,0xbb,0x0d,0x0a,0x1a,0x0a];
@@ -12,7 +12,7 @@ assert.deepEqual(Object.keys(CITY_SCANS).sort(),Object.keys(SURFACE_PROFILES).so
 for(const size of [1024,512]){
  let bytes=0;const files=cityScanFiles(size);assert.equal(files.length,Object.keys(CITY_SCANS).length*3);
  for(const f of files){const path=file('assets/'+f.dir+'/textures/'+f.name),head=(await readFile(path)).subarray(0,12);assert.deepEqual([...head],KTX2,f.name+' is KTX2');if(f.dir==='city')bytes+=(await stat(path)).size;}
- assert.ok(bytes<(size===1024?3.4e6:1.1e6),'city scan download at '+size+' px: '+bytes);
+ assert.ok(bytes<(size===1024?7.6e6:1.3e6),'city scan download at '+size+' px: '+bytes);
 }
 // Rotated siding cannot share the house's unrotated maps.
 assert.ok(cityScanFiles(1024).filter(f=>f.kind==='siding').every(f=>f.dir==='city'));
@@ -41,5 +41,16 @@ const visualsSource=await readFile(file('assets/city-visuals.js'),'utf8');assert
 // Wet roads keep their scan roughness scale.
 pbr.setWetness(1);assert.ok(Math.abs(road.roughness-.33*(CITY_SCANS.asphalt.roughness??1))<1e-6);pbr.setWetness(0);assert.equal(road.roughness,CITY_SCANS.asphalt.roughness??1);
 // Shared house maps decode once when the same loader serves both.
-const urls=[...fake.keys()];assert.equal(new Set(urls).size,urls.length);assert.ok(urls.some(u=>u.startsWith('./assets/house/textures/red_brick_03-512-nor')));
+const urls=[...fake.keys()];assert.equal(new Set(urls).size,urls.length);assert.ok(urls.some(u=>u.startsWith('./assets/house/textures/grey_roof_tiles_02-512-nor')));
 console.log('City scans passed: every surface kind including lawns, KTX2 files and budgets, attribution, shared upgrade with tint, tile, roughness and wetness, failed-kind fallback and shared house maps.');
+
+// Hero surfaces: full contrast maps are brightened back to the shared average, with stronger relief and joint shading.
+assert.equal(toneGain(CITY_TONE_MEAN),1);assert.ok(toneGain(.62)>1.9&&toneGain(.62)<2.4);
+for(const kind of ['asphalt','brick','concrete','stone']){const scan=CITY_SCANS[kind],m=pbr.surface(kind,0x808080);
+ assert.ok(scan.relief>1&&scan.ao>=.9,kind);assert.equal(m.normalScale.x,scan.relief);assert.equal(m.aoMapIntensity,scan.ao);assert.ok(m.normalMap&&m.roughnessMap&&m.aoMap);
+ const sh={vertexShader:'#include <project_vertex>',fragmentShader:'#include <map_fragment>\n#include <roughnessmap_fragment>'};m.onBeforeCompile(sh);assert.match(sh.fragmentShader,/roughnessFactor=clamp/,kind+' sheen varies');assert.match(m.customProgramCacheKey(),/-scan/);}
+for(const kind of ['asphalt','brick'])assert.ok(cityScanFiles(1024).filter(f=>f.kind===kind).every(f=>f.name.includes('-2048-')));
+// Painted trim borrows relief whether the scan arrives before or after it.
+for(const early of [true,false]){const city=createCityMaterials(),paint=new THREE.MeshStandardMaterial({color:0xffffff}),nor=new THREE.Texture(),up=()=>city.upgrade('stucco',{map:new THREE.Texture(),normalMap:nor,packed:new THREE.Texture(),tile:2});
+ if(early)up();city.adopt(paint,'stucco',{tile:.9,relief:1.4,roughness:.85});if(!early){assert.equal(paint.normalMap,null);up();}
+ assert.equal(paint.normalMap,nor);assert.equal(paint.map,null,'its own colour stays');assert.equal(paint.normalScale.x,1.4);}

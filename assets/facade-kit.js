@@ -43,6 +43,8 @@ export function createFacadeKit({visualKit,name='Facade'}){
  materials.battens.customProgramCacheKey=()=>'board-and-batten';
  materials.cloth.side=THREE.DoubleSide;visualKit.atmosphere.registerGlow(materials.lamp,{day:.05,night:5,color:0xffc278});visualKit.atmosphere.registerGlow(materials.blue,{day:.25,night:3.5,color:0x3f7ff0});
  for(const kind of ['brick','stucco','stone','roof','concrete'])Object.defineProperty(materials,kind,{enumerable:true,get:()=>visualKit.pbr.surface(kind,0xffffff,{weathered:true})});
+ // Brushed paint: the relief and uneven sheen of the scanned painted wall, at a finer scale.
+ for(const name of ['paint','boards','battens'])visualKit.pbr.adopt?.(materials[name],'stucco',{tile:.9,relief:1.4,roughness:.85});
  const pieces=(material,shadow=true)=>{const m=materials[material],key=chunk+':'+m.uuid+':'+shadow;if(!parts.has(key))parts.set(key,{material:m,shadow,pile:pile()});return parts.get(key).pile;};
  // y is the foot of the box; colour runs from `low` at the foot to `high` at the top.
  function box(material,colour,x,y,z,w,h,d,low=1,high=1,shadow=true){if(w>.001&&h>.001&&d>.001)pieces(material,shadow).box(x,y+h/2,z,w,h,d,colour,low,high);}

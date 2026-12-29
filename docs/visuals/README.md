@@ -125,3 +125,10 @@ Both columns are New look: light captured from sky alone on the left, with the n
 on the right. Look at the upper windows, most clearly at night. Full game, software renders.
 
 ![Street light before and after](new-look-street-light.webp)
+
+## Better road and brick scans (2026-12-28)
+
+Before on the left, after on the right. The first three rows are close-ups in a small test
+scene. The last row is the full game. Software renders.
+
+![Road and brick before and after](new-look-real-surfaces.webp)
