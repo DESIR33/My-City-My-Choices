@@ -43,6 +43,7 @@ test('near shadows are sharper than the classic map, none are coarser out to its
 
 test('the light balance is continuous all day and rain softens the sun',()=>{
  let last=null;for(let h=0;h<=24;h+=.05){const l=newLookLight(h);for(const k of ['sun','hemi','env'])assert.ok(l[k]>0&&(!last||Math.abs(l[k]-last[k])<.2),`${k} at ${h}`);last=l;}
+ const noon=newLookLight(12),late=newLookLight(23);assert.ok(noon.hemi<.2&&noon.env>.4,'Daytime fill comes from the captured sky');assert.ok(late.hemi>1,'Night keeps the even fill');
  const dry=newLookLight(15),wet=newLookLight(15,1);assert.ok(wet.sun<dry.sun&&wet.hemi>dry.hemi&&wet.fogDensity>dry.fogDensity);
  const a={x:0,y:.5,rain:0,night:0};assert.ok(skyChanged(null,a));assert.ok(!skyChanged(a,{...a,x:.01}));assert.ok(skyChanged(a,{...a,x:.05}));assert.ok(skyChanged(a,{...a,rain:.3}));
 });
