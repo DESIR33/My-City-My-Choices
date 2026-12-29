@@ -619,7 +619,7 @@ This requirement comes directly from the owner: the context must be updated afte
 - Affected files / systems: new `civic-interiors.js`; `civic-world.js`, `cafe-activity.js`, `civic-exteriors.js`, `facade-kit.js`, `index.html`, `tools/make-character-masks.py` and `child-body.webp`, tests, plan, comparison image. No downloads.
 - Compatibility: no save, menu, price, order, seat or collision change. Phones and the classic look keep the old furniture.
 - Frame cost: about 225,000 triangles in 26 meshes. Not measured on a GPU.
-- Validation: full `npm test` suite passes (229 of 229). Full-game software renders of both rooms and the cafe terrace; close-ups in a small scene.
+- Validation: full `npm test` suite passes (229 of 229). Full-game software renders of both rooms and the cafe terrace; close-ups in a small scene. The comparison image is in `docs/visuals/new-look-cafe-bakery.webp`; one lamp near the cafe sign was removed after its full-game frame.
 - Limits: ordering, sitting and collecting food were not played through. No GPU.
 - Remaining work: owner check, clothing store fittings, 101 Maple Grove Lane.
 
