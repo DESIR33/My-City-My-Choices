@@ -631,7 +631,7 @@ This requirement comes directly from the owner: the context must be updated afte
 - Affected files / systems: new `character-shadows.js`; `characters.js`, `character-hair.js`, `character-looks.js`, `city-visuals.js`, `room-lamps.js`, `index.html`, tests, comparison image. No downloads.
 - Compatibility: no save, wardrobe, colour choice, collision or animation change. Hats still hide the crown hair.
 - Frame cost: one extra draw for all people. The player's curls are about 115,000 triangles, was 108,000. Cloth adds shader work on people only. Not measured on a GPU.
-- Validation: full `npm test` suite passes (239 of 239), with new checks for lifting shoes, lamp handover without jumps, capacity, hair budget and thread size. Full-game software renders at night under a lamp and by day against the previous branch; every hairstyle and close-ups in a small scene.
+- Validation: full `npm test` suite passes (239 of 239), with new checks for lifting shoes, lamp handover without jumps, capacity, hair budget and thread size. Full-game software renders at night under a lamp and by day against the previous branch; every hairstyle and close-ups in a small scene. The comparison image shows hair and the shirt up close.
 - Limits: still pictures only, so walking and jumping were checked by calculation. No GPU or phone. Flicker of fine hair at a distance is not ruled out.
 - Known issue seen while testing, not changed: paving beside the plaza lamp near (86, -13) shows striped flicker where two surfaces overlap.
 - Remaining work: owner check in motion, lamps for homes and the clothing store, 101 Maple Grove Lane.
