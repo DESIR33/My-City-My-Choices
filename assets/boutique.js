@@ -183,6 +183,30 @@ export function fittingRoom(scene){
  const tex=new THREE.DataTexture(alpha,64,64);tex.needsUpdate=true;
  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.08,.62),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.002;room.add(shadow);
+ // Extend the contact patch under the train as the camera turns.
+ // Keep the ordinary shoe shadow for shorter outfits.
+ const footprint={emerald:[.64,.78,.22],ruby:[.54,.69,.2],ice:[.61,.73,.18],
+  gold:[.31,.41,.09],amethyst:[.58,.7,.19],black:[.6,.69,.17]};
+ const trainAlpha=new Uint8Array(64*64*4);
+ for(let i=0;i<4096;i++){
+  const r=Math.hypot(i%64-31.5,Math.floor(i/64)-31.5)/32;
+  trainAlpha[4*i+3]=Math.round(209*(1-THREE.MathUtils.smoothstep(r,.49,1)));
+ }
+ const contact=new THREE.DataTexture(trainAlpha,64,64);
+ contact.magFilter=contact.minFilter=THREE.LinearFilter;contact.needsUpdate=true;
+ shadow.rotation.order='YXZ';
+ room.fitHem=(style,yaw)=>{
+  const patch=footprint[style];
+  if(!patch){
+   shadow.scale.set(1,1,1);shadow.rotation.y=0;shadow.position.set(0,.002,0);shadow.material.map=tex;
+   return;
+  }
+  const [width,length,offset]=patch;
+  shadow.material.map=contact;
+  shadow.scale.set(2.55*width/1.08,2.55*length/.62,1);
+  shadow.rotation.y=-yaw;
+  shadow.position.set(offset*Math.sin(yaw),.002,-offset*Math.cos(yaw));
+ };
  const key=new THREE.DirectionalLight(0xffe4c7,2.65),rim=new THREE.DirectionalLight(0xd6e8ff,2.15);
  key.position.set(-3,4,3);rim.position.set(2,2,-3);
  room.add(new THREE.HemisphereLight(0xfff7ee,0x947b69,1.16),key,rim,key.target,rim.target);

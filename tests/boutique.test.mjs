@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import {makeGown} from '../assets/gowns.js';
+import {CLOTHES} from '../assets/wardrobe.js';
 import {createClothingWorld} from '../assets/clothing-world.js';
 import {rack,mannequin,shopJoinery,shopFloor,homeCloset,fittingRoom} from '../assets/boutique.js';
 import {fitShop,shopFront} from '../assets/shop-gallery.js';
@@ -37,6 +39,17 @@ test('The fitting room uses a local light rig that turns with the view',()=>{
  room.position.set(-276,3.45,-202);room.rotation.y=Math.PI*.5;room.updateMatrixWorld(true);
  const lights=room.children.filter(m=>m.isDirectionalLight);
  assert.equal(lights.length,2);
+ const shadow=room.children.find(m=>m.material?.transparent);
+ const original=shadow.material.map;
+ room.fitHem('emerald',0);
+ assert.ok(shadow.scale.x>1&&shadow.position.z<0);
+ const offset=shadow.position.z;
+ room.fitHem('emerald',Math.PI);
+ assert.ok(Math.abs(shadow.position.z+offset)<1e-6);
+ room.fitHem(null,Math.PI);
+ assert.equal(shadow.material.map,original);
+ assert.equal(shadow.scale.x,1);
+ assert.equal(shadow.position.z,0);
  for(const l of lights)assert.ok(l.target.getWorldPosition(new THREE.Vector3()).distanceTo(room.position)<.0001);
 });
 
@@ -113,4 +126,29 @@ test('The full store builds without a DOM, preserves the fitting approach and tr
  atmosphere.sample.night=1;
  store.update({x:46.29,z:31.9});
  assert.equal(sun.value,0);
+});
+
+test('Raised embellishments follow the cloth, with bounded geometry and light across folds',()=>{
+ const gowns=CLOTHES.filter(item=>item.gown);
+ assert.equal(gowns.length,6);
+ for(const item of gowns){
+  const {root,panels}=makeGown(item);
+  const trim=root.getObjectByName('Hand-set trim');
+  assert.ok(trim.material.vertexColors);
+  assert.equal(trim.geometry.attributes.color.count,trim.geometry.attributes.position.count);
+  assert.ok(panels.some(({p})=>p===trim.geometry.attributes.position));
+  let faces=0;
+  for(const mesh of root.children){
+   const g=mesh.geometry;
+   for(const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite),item.name+' '+mesh.name);
+   assert.ok(g.index.array.every(i=>i<g.attributes.position.count));
+   faces+=g.index.count/3;
+   if(!mesh.material.userData.woven)continue;
+   const {position,crevice}=g.attributes;
+   assert.equal(position.count,crevice.count);
+   assert.ok(crevice.array.every(v=>v>0&&v<=1));
+   if(mesh.name==='Skirt and train')assert.ok(crevice.array.some(v=>v<.9),item.name);
+  }
+  assert.ok(faces<60000&&root.children.length<=8,item.name);
+ }
 });
