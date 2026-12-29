@@ -21,8 +21,10 @@ export function createNewLookGround({scene,renderer,visualKit,streets,groundLeve
   if(parts.wear)parts.wear.mesh.visible=on;if(parts.grass){parts.grass.group.visible=on;parts.grass.refresh();}
   if(parts.hill)for(const h of hills){h.userData.classicMaterial??=h.material;h.material=on?parts.hill:h.userData.classicMaterial;}
  }
- function update(position,{quality='cinematic',adaptive=false}={}){
-  if(!on)return;parts.trees?.update(position);const grass=parts.grass;if(!grass)return;const share=inGround(position)?grassShare(quality,adaptive):0;if(share!==grass.share)grass.setShare(share);
+ function update(position,{quality='cinematic',adaptive=false,wet=0}={}){
+  if(!on)return;
+  // Oil, patches and dirt all but vanish under water.
+  if(parts.wear)parts.wear.mesh.material.opacity=1-.7*wet;parts.trees?.update(position);const grass=parts.grass;if(!grass)return;const share=inGround(position)?grassShare(quality,adaptive):0;if(share!==grass.share)grass.setShare(share);
   if(share>0)try{grass.update(position);}catch(error){warn('New look grass stopped.',error);grass.group.visible=false;parts.grass=null;}
  }
  return {set,update,get active(){return on;},get parts(){return parts;}};

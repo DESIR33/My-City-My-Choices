@@ -132,3 +132,10 @@ Before on the left, after on the right. The first three rows are close-ups in a 
 scene. The last row is the full game. Software renders.
 
 ![Road and brick before and after](new-look-real-surfaces.webp)
+
+## New look wet streets (2026-12-28)
+
+The first three rows are the same soaked streets in New look, before on the left and after on
+the right, in the full game. The last row is a small test scene in heavy rain. Software renders.
+
+![Wet streets before and after](new-look-wet-streets.webp)
