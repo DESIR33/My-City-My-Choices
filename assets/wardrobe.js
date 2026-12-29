@@ -3,6 +3,30 @@ import {scaled} from './economy.js';
 export const clothingPrice=(item,tier)=>scaled(item.price,'clothes',tier);
 export const CLOTHING_STORE=Object.freeze({x:42,z:30,entry:{x:42,z:42},counter:{x:45,z:23.6}});
 export const CLOTHING_SLOTS=Object.freeze({top:'Tops',bottom:'Trousers',shoes:'Shoes',hat:'Hats',backpack:'Bags'});
+// The label, table stock and interaction target all use the same floor plan.
+export const SHOP_TABLES=[
+ {x:39.55,z:35.2,slot:'top'}, {x:44.45,z:35.2,slot:'backpack'},
+ {x:39.55,z:28.7,slot:'bottom'}, {x:44.45,z:28.7,slot:'hat'}
+];
+const departments=[
+ ...SHOP_TABLES.map(t=>({...t,w:1.42,d:2.56})),
+ ...[27,34].map(z=>({x:36.88,z,w:1.21,d:4,slot:'top'})),
+ ...[24.7,35.7].map(z=>({x:48.37,z,w:.4,d:4.2,slot:'shoes'})),
+ {x:37.17,z:20.8,w:3.28,d:.7,slot:'top'},
+ {x:40.76,z:20.8,w:1.73,d:.7,slot:'backpack'},
+ {x:45,z:22,w:5,d:1.15,slot:'checkout'}
+];
+export function shopDepartment({x,z}){
+ // Measure from the edge so the full length of a rail responds. Leave the
+ // middle of the runner neutral for browsing the whole collection.
+ let nearest=null,range=1.54;
+ for(const spot of departments){
+  const dx=Math.max(0,Math.abs(spot.x-x)-spot.w/2),dz=Math.max(0,Math.abs(spot.z-z)-spot.d/2);
+  const distance=Math.hypot(dx,dz);
+  if(distance<range){nearest=spot;range=distance;}
+ }
+ return nearest;
+}
 export const CLOTHES=Object.freeze([
  {id:'starter-top',slot:'top',name:'Original shirt',price:0,color:null},
  {id:'shirt',slot:'top',name:'City T-shirt',price:200,color:0xb85c4a},

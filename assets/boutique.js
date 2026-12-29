@@ -1,3 +1,4 @@
+import {lightDisplay} from './shop-lighting.js';
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -108,16 +109,25 @@ export function homeCloset(){
 export function fittingRoom(scene){
  const room=new THREE.Group();scene.add(room);
  const d=display('Fitting room · walnut and brushed brass');
- d.box(0x314641,0,1,-1.2,16,6,.1);
+ d.box(0x1c3731,0,1,-1.2,16,6,.1);
+ const lamps=display('Opal dressing room sconces');
  d.box(0x635041,0,-.063,0,16,.1,8);
  for(const side of [-1,1]){
   for(let i=0;i<18;i++)d.box(i%2?oak:0x754931,side*(1.04+i*.084),1.6,-1.08,.073,3.2,.13);
   d.box(brass,side*.946,1.6,-1.08,.016,3.2,.05);
+  d.box(brass,side*.88,1.07,-1.065,.074,1.135,.12);
+  for(const y of [.51,1.63])d.rod(brass,side*.88,y,-.975,.049,.086);
+  lamps.rod(0xffe4ad,side*.88,1.07,-.975,.039,1.065);
  }
  d.box(brass,0,.06,-1.12,12,.024,.06);
  d.add(new THREE.CylinderGeometry(.855,.855,.021,96),0x96836a,0,-.012,0);
  d.add(new THREE.TorusGeometry(.831,.004,5,96).rotateX(Math.PI/2),linen,0,0,0);
- room.add(d.finish());
+ d.add(new THREE.TorusGeometry(.793,.003,5,96).rotateX(Math.PI/2),walnut,0,0,0);
+ const surround=d.finish(),opal=lamps.finish();
+ lightDisplay(surround.material,true);
+ opal.material.dispose();
+ opal.material=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+ room.add(surround,opal);
  // Radial contact shadow on the mat, without a shadow pass.
  const alpha=new Uint8Array(64*64*4);
  for(let i=0;i<4096;i++)alpha[4*i+3]=Math.round(162*Math.max(0,1-((i%64-31.5)**2+(Math.floor(i/64)-31.5)**2)/1024)**3);

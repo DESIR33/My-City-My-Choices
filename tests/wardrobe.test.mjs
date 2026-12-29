@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
-import {CLOTHES,freshWardrobe,restoreWardrobe,buyClothes,wearClothing,wardrobeAppearance} from '../assets/wardrobe.js';
+import {CLOTHES,shopDepartment,freshWardrobe,restoreWardrobe,buyClothes,wearClothing,wardrobeAppearance} from '../assets/wardrobe.js';
 import {createClothingWorld} from '../assets/clothing-world.js';
 const paid=CLOTHES.filter(i=>i.price>0);assert.equal(paid.length,25);for(const slot of ['top','bottom','shoes','hat','backpack'])assert.ok(paid.filter(i=>i.slot===slot).length>=5,'At least five actual items in '+slot);
 for(const item of paid){const s=freshWardrobe(),r=buyClothes(s,item.price,[item.id,item.id]);assert.ok(r.ok);assert.equal(r.wallet,0);assert.equal(r.total,item.price);assert.equal(r.state.owned.filter(id=>id===item.id).length,1);assert.equal(r.state.equipped[item.slot],item.id);assert.equal(buyClothes(r.state,999,[item.id]).ok,false);assert.equal(buyClothes(s,item.price-1,[item.id]).ok,false);assert.equal(buyClothes(s,NaN,[item.id]).ok,false);const saved=restoreWardrobe(JSON.parse(JSON.stringify(r.state)));assert.equal(saved.equipped[item.slot],item.id);assert.equal(saved.receipts[0].total,item.price);}
@@ -26,6 +26,31 @@ for(const x of [38.15,45.78])for(let z=24;z<=37.2;z+=.1)
  assert.ok(!blocked(x,z),`Side passage blocked at ${x}, ${z}`);
 for(const z of [31.9,37.2])for(let x=38.15;x<45.78;x+=.1)
  assert.ok(!blocked(x,z),`Cross passage blocked at ${x}, ${z}`);
+for(const [x,z,expected] of [[40.96,35.2,'top'],[43,35.2,'backpack'],[40.96,28.7,'bottom'],[43,28.7,'hat'],[47.5,24.7,'shoes'],[38.1,33,'top'],[45,23.6,'checkout'],[42,35.2,null]]){
+ assert.ok(!blocked(x,z));
+ assert.equal(shopDepartment({x,z})?.slot??null,expected);
+}
+// Only draw the mirror when nearby, and always return the renderer and
+// the real player to their original state even on a failed reflection.
+const mirror=store.root.getObjectByName('Thread & Sole · fitting mirror');
+const shopper=new THREE.Group();scene.add(shopper);
+shopper.position.set(46.5,.21,31.51);
+store.update(shopper.position,shopper);
+assert.equal(mirror.visible,true);
+const view=new THREE.PerspectiveCamera(50,1,.05,50);
+view.position.set(44.5,1.7,31.51);view.lookAt(mirror.position);view.updateMatrixWorld();
+scene.updateMatrixWorld(true);
+let target=null,draws=0;
+const renderer={getRenderTarget:()=>target,setRenderTarget:t=>target=t,xr:{enabled:false},shadowMap:{autoUpdate:true},state:{buffers:{depth:{setMask(){}}}},autoClear:true,render(room){
+ draws++;assert.ok(room.children.includes(shopper)&&room.children.includes(store.root));
+ assert.equal(shopper.parent,scene);assert.equal(mirror.visible,false);
+ if(draws===2)throw Error('reflection failed');
+}};
+mirror.onBeforeRender(renderer,scene,view);
+assert.throws(()=>mirror.onBeforeRender(renderer,scene,view),/reflection failed/);
+assert.equal(draws,2);assert.equal(target,null);assert.equal(shopper.parent,scene);
+assert.ok(mirror.visible&&renderer.shadowMap.autoUpdate);
+store.update({x:42,z:39},shopper);assert.equal(mirror.visible,false);
 const boxes=cameraArchitectureBoxes(scene);
 for(const x of [39.55,44.45])for(const z of [28.7,35.2]){
  assert.ok(blocked(x,z),'Stocked tables are solid');
