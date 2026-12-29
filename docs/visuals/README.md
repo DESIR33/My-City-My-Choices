@@ -168,3 +168,10 @@ Before on the left, after on the right. The first two rows are the full game, at
 street lamp and by day. The rest are close-ups in a small test scene. Software renders.
 
 ![People before and after ground shadows, cloth texture and finer hair](new-look-grounded-people.webp)
+
+## Worn ground (2026-12-29)
+
+The first three rows are the full game, before on the left and after on the right. The last row
+is close-ups of the new road and paint in a small test scene. Software renders.
+
+![Roads, paint, paving, lawns and floorboards before and after wear](new-look-worn-ground.webp)
