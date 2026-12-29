@@ -9,11 +9,11 @@ import {POLICE_STATION} from './police-force.js';
 const SHOPS=[
  {id:'cafe',x:CAFE.x,front:-27,w:22,d:14,glass:[1.4,10.8],glassTop:3.91,ceiling:4.1,top:5.3,wall:['brick',0x96604a],trim:0xc4b79f,paint:0x22392f,awning:[0x2f5a48,0xe0d8c4],stock:'dining',sign:0,letters:1.05,plaster:0xd9cdb6,panel:0x5d4632,floor:0x8f6a47,pendants:[[-36,-34],[-30,-36],[-20.3,-37.9],[-36.8,-37.6]]},
  {id:'bakery',x:BAKERY.x,front:-80,w:14,d:20,glass:[1.4,6.9],glassTop:3.71,ceiling:3.98,top:9.1,storey:4.25,wall:['stucco',0xc8b797],trim:0xd9cfba,paint:0x24454c,awning:[0x8c3f3a,0xe6dcc8],stock:'dining',sign:1,letters:.92,plaster:0xe2d6bf,panel:0x4d6a69,floor:0xa07d56,pendants:[[-45,-88],[-39.8,-95.6],[-37.2,-95.6]]},
- {id:'clothing',x:CLOTHING_STORE.x,front:40,w:14,d:20,glass:[1.42,6.87],glassTop:3.61,ceiling:4.28,top:5.9,wall:['brick',0xb8a88e],trim:0xcfc5b0,paint:0x2b2c31,awning:[0x4a4f58,0xddd7ca],stock:'fashion',sign:2,letters:.86,plaster:0xe0d8ca,panel:0xcfc3b0,floor:0x9b8264,pendants:[],backShop:true},
+ {id:'clothing',x:CLOTHING_STORE.x,front:40,w:14,d:20,glass:[1.42,6.87],glassTop:3.61,ceiling:4.28,top:5.9,wall:['brick',0xb8a88e],trim:0xcfc5b0,paint:0x193632,awning:[0x193632,0xf1e4cc],stock:'fashion',sign:2,letters:.86,plaster:0xe0d8ca,panel:0xcfc3b0,floor:0x9b8264,pendants:[],backShop:true},
 ];
 export const CIVIC_SHOPS=Object.freeze(SHOPS.map(s=>Object.freeze(s)));
 export function buildCivicExteriors({visualKit,document=globalThis.document}){
- const kit=createFacadeKit({visualKit,name:'New look civic'}),letters=kit.lettering(document,[{text:'MAPLE CAFE',colour:'#f0dfb6'},{text:'MAPLE BAKERY',colour:'#f0dfb6'},{text:'THREAD & SOLE CLOTHES',colour:'#efe6d2'},{text:'MAPLE STREET POLICE',colour:'#1f2c3a'},{text:'MAPLE FIRE & RESCUE',colour:'#6d1d16'},{text:'EMERGENCY? CALL 911',colour:'#f3efe4'}]);
+ const kit=createFacadeKit({visualKit,name:'New look civic'}),letters=kit.lettering(document,[{text:'MAPLE CAFE',colour:'#f0dfb6'},{text:'MAPLE BAKERY',colour:'#f0dfb6'},{text:'THREAD & SOLE',colour:'#efd7a3'},{text:'MAPLE STREET POLICE',colour:'#1f2c3a'},{text:'MAPLE FIRE & RESCUE',colour:'#6d1d16'},{text:'EMERGENCY? CALL 911',colour:'#f3efe4'}]);
  for(const s of SHOPS)shop(s);
  police();fire();
  return kit.finish();
@@ -65,9 +65,12 @@ export function buildCivicExteriors({visualKit,document=globalThis.document}){
   const top=s.ceiling,wide=s.w-.6;kit.box('inside',0xe9e2d4,s.x,top,mid,s.w-.32,.1,s.d-.2,1,1,true);
   for(const e of [-1,1]){const x=s.x+e*(half-.23);kit.box('inside',s.plaster,x,1.3,mid,.14,top-1.3,s.d-.16,.96,1);kit.box('inside',s.panel,x,F,mid,.14,1.09,s.d-.16,.8,1);}
   const inner=back+.23;kit.box('inside',s.plaster,s.x,1.3,inner,wide+.2,top-1.3,.14,.96,1);kit.box('inside',s.panel,s.x,F,inner,wide+.2,1.09,.14,.8,1);
-  // A dark layer under the boards, so the joints between them never show the slab.
-  kit.box('inside',new THREE.Color(s.floor).multiplyScalar(.45).getHex(),s.x,F-.004,mid+.05,wide,.012,s.d-.5,1,1,false);
-  const boards=Math.round(wide/.17);for(let k=0;k<boards;k++){const c=new THREE.Color(s.floor).multiplyScalar(.92+((k*37)%11)/11*.15);kit.box('inside',c.getHex(),s.x-wide/2+(k+.5)*wide/boards,F,mid+.05,wide/boards-.004,.014,s.d-.5,1,1,false);}
+  // Thread & Sole already has its own textured oak flooring under the runner.
+  if(s.id!=='clothing'){
+   // A dark layer under the boards, so the joints between them never show the slab.
+   kit.box('inside',new THREE.Color(s.floor).multiplyScalar(.45).getHex(),s.x,F-.004,mid+.05,wide,.012,s.d-.5,1,1,false);
+   const boards=Math.round(wide/.17);for(let k=0;k<boards;k++){const c=new THREE.Color(s.floor).multiplyScalar(.92+((k*37)%11)/11*.15);kit.box('inside',c.getHex(),s.x-wide/2+(k+.5)*wide/boards,F,mid+.05,wide/boards-.004,.014,s.d-.5,1,1,false);}
+  }
   for(const [x,z] of s.pendants){kit.box('metal',0x20272a,x,2.72,z,.02,top-2.72,.02,1,1,false);const g=new THREE.CylinderGeometry(.06,.24,.22,18,1,true);g.translate(x,2.62,z);kit.shape('cloth',0x2f4a40,g,.9,false);const bulb=new THREE.SphereGeometry(.075,10,8);bulb.translate(x,2.55,z);kit.shape('lamp',0xffffff,bulb,1,false);}
  }
 

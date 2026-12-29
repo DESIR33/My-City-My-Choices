@@ -1,6 +1,6 @@
 # My City, My Choices — project context
 
-Last updated: 2026-12-28 (America/New_York). Maintained project handoff, product brief, architecture guide, decision record and change ledger.
+Last updated: 2026-12-29 (America/New_York). Maintained project handoff, product brief, architecture guide, decision record and change ledger.
 
 **Read this document before changing the project. Update it in every change commit, including fixes, assets, configuration, tests and documentation.** See [Maintenance contract](#maintenance-contract). This is the current-state guide; Git history and linked PRs retain implementation detail and earlier states.
 
@@ -155,7 +155,7 @@ World units are approximately meters; X is east/west, north is negative Z, south
 | Maple Commons | Maple frontage X 70.5–109.5, Z -27.5–-10.5 | Recessed shops, brick/stone plaza, timber pergola, festoon lights, picnic/bench seating, lawn, planting, play tower/stairs/slide and stepping logs |
 | Maple Cafe | Around `(-30,-34)` | Enterable interior/terrace, cashier and NPC service, player paid ticket queue, seating and physical cups/food |
 | Maple Bakery | North-central Maple; use shared BAKERY entry/counter data | Enterable counter, outdoor tables/umbrellas, food orders and courier pickup |
-| Thread & Sole | Store around `(42,30)` | Enterable racks, mirror, mannequins, cashier and persistent clothing purchases |
+| Thread & Sole | Store around `(42,30)` | Walk-in boutique with two window displays, paired merchandise tables, wall bays, rails, mirror, cashier and persistent clothing purchases |
 | Maple Motors | Around `(-90,105)` | Fictional car comparison/purchase, fuel/service, free roadside recovery and saved owned coupe |
 | Maple Fire & Rescue | Around `(150,-90)` | Procedural detailed engine, four firefighters and service landmark; no full playable firefighting simulation |
 | Police station | Eastern Maple, near `(150,-30)` | Enterable station, 20-officer roster, three station cruisers and two patrol cars |
@@ -249,6 +249,8 @@ Status: merged in PR #51 and included in private Site version 73. Owner decision
 - **Not done.** No real-world rate accuracy, credit scores or late fees by design. Planner tax is a flat pretend 10%. The story journal keeps old entries in the amounts they were written in.
 
 ### Shops, food and cars
+
+Thread & Sole on the local work branch has an evergreen, walnut and brass interior shared by Classic and New look. Two window platforms, four low tables and the back-wall niches have individual collision footprints. The merged trim and merchandise stay out of the camera obstacle snapshot. Keep the centre, side and cross aisles open for a 0.5 m player radius. Shelf products, gift boxes, plants and mannequins are scenery. Shopping uses the existing store interaction, basket and fitting room. The exterior switch replaces the classic sign and canopy along with the walls, leaving the glass and stocked room in place.
 
 Thread & Sole has 25 purchasable items: five each for tops, trousers, shoes, hats and backpacks, plus original/no-accessory choices. The catalogue shares a fitted, skinned body mesh with colour variants and a striped top. Only the customizable child uses the extra mesh detail. Garments follow the original rig and use procedural folds and motion rather than a physics solver. Closet tabs put owned items first and show shop prices for the rest. The home closet also links to My wardrobe. The live view stays open while shopping, changing tabs, equipping or resetting, and opens from behind for bags. Only the shop collection has basket controls, with an item list and any wallet shortfall displayed before checkout. As before, only owned pieces can be equipped, and purchases still require the shop. Try on renders the actual live character, clothing materials and accessory meshes in a small lit scene on the existing renderer, with quarter-turn rotation and a phone viewport above the panel. It uses no silhouette icon or extra canvas/render target. Temporary appearance never changes wardrobe state, receipts, cash or saves; closing/changing panel restores the equipped look, and renderer/parent state is restored in `finally`. The fitting room has a wood backdrop, a mat with a contact shadow, softer lighting, eased rotation and a slot-specific Detail view. The compact panel keeps Rotate, Detail and Done accessible while scrolling. Chromium software WebGL has been checked. Physical GPU and device acceptance remain open. Basket review, exact-cent costs, duplicate/affordability checks and receipts protect purchases. My wardrobe equips owned pieces free, removes accessories and restores original outfits; appearance updates on the real avatar.
 
@@ -402,7 +404,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `city-rules.js`, `civic-world.js`, `cafe-activity.js`, `interior-visits.js` | Café/bakery/services, food tickets, NPC service/visitors and seats; city-life/cafe-service/local-life tests |
 | `economy.js`, `money-life.js` | Tier money tables, conversion, formatting and change trays; weekly interest, payday, loans and bills; economy/story-flow tests |
 | `business-days.js`, `money-planner.js`, `city-errands.js` | Morning quotes/results, reservations/transfers and work steps; business-days/money-planner/local-life/story-flow tests |
-| `wardrobe.js`, `clothing-world.js`, `boutique.js`, `tailoring.js` | Catalogue and ownership, Thread & Sole, home closet, fitting room, skinned clothing detail and adjustment gestures. Covered by wardrobe, character and story tests |
+| `wardrobe.js`, `clothing-world.js`, `boutique.js`, `shop-gallery.js`, `tailoring.js` | Catalogue and ownership, Thread & Sole, home closet, fitting room, skinned clothing detail and adjustment gestures. Covered by wardrobe, character and story tests |
 | `courier-jobs.js`, `courier-visuals.js`, `city-navigation.js` | Delivery state/receipts, parcel/markers, road/sidewalk routing; courier-jobs/courier-visuals/city-navigation tests |
 | `crowd-life.js` | Ambient and seated clip lists, loner/conversation/seated schedules, phone crowd limits; crowd-life and seated-life tests |
 | `character-roster.js`, `pets.js`, `assets/characters/crowd/`, `assets/pets/` | Model roster, crowd picks, specular-to-roughness curve; pet wandering/following, yard and lawn spots, model fitting; people-pets tests |
@@ -608,6 +610,13 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-29 — Fuller luxury store for Thread & Sole
+
+- The owner wanted a fuller, more luxurious clothing shop. Built locally on work from 6390646. The classic storefront has striped fabric awnings, a framed sign, lanterns and a pair of mannequin displays. The optional civic exterior uses matching lettering colours and awnings.
+- Added four limestone-topped tables with folded stock and accessories, two 16-piece rails, a shirt feature wall, shoes and bags on shelving, arched checkout displays, plants and two tiered brass pendants. The added interior in `assets/shop-gallery.js` uses 11 meshes, generated stone grain and a shared soft shadow layer. It uses the existing two local point lights and the display group's 65 m visibility cut-off. No extra texture downloads.
+- Individual solid footprints keep merged decorative spans from blocking the walking route and camera. No catalogue, checkout, ownership, save schema or migration changes. The new stock is decorative. Earlier saves inside a new fixture use the existing blocked-position recovery.
+- Checked both storefronts and the shop interior in isolated Chromium software WebGL renders with representative lighting. Removed a duplicate New look plank layer and confirmed the runner no longer shows board lines. These exclude the city, player and cashier. Added regression coverage for side aisles, cross passages, table collision and camera clearance, display bounds, mesh count and triangles. All 233 tests passed with `npm test`. After the final rack alignment and flooring tweaks, all 11 focused boutique, civic exterior and wardrobe checks passed. Physical GPU performance, full-city visuals and private Sites parity remain unverified. No merge or publication.
 
 ### 2026-12-29 — Clothing detail, fitting room and retail displays
 

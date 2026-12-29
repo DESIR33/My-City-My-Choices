@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import {rack,mannequin,shopJoinery,shopFloor,homeCloset,fittingRoom} from '../assets/boutique.js';
+import {fitShop,shopFront} from '../assets/shop-gallery.js';
 import {avatarUniforms,makeAvatarMaterial,CHARACTER_TONES} from '../assets/character-looks.js';
 
 test('Displays stay on their plinths, leave the aisle open and share one draw per fixture',()=>{
@@ -51,4 +52,26 @@ test('Only the fitted child body gets cloth displacement before skeletal skinnin
    assert.match(shader.fragmentShader,/fwidth\(grain\)/);
   }else assert.equal(motion,-1);
  }
+});
+
+
+test('Gallery stock stays batched, inside the shop and clear of the doorway',()=>{
+ const gallery=new THREE.Group();
+ fitShop(gallery,[]);
+ let draws=0,triangles=0;
+ gallery.traverse(mesh=>{
+  assert.ok(!mesh.isLight);
+  if(!mesh.isMesh)return;
+  assert.ok(!Array.isArray(mesh.material));
+  draws++;
+  const {attributes,index}=mesh.geometry;
+  for(const attr of Object.values(attributes))assert.ok(attr.array.every(Number.isFinite));
+  triangles+=(index?.count??attributes.position.count)/3;
+ });
+ assert.ok(draws<=12&&triangles<85000,`${draws} draws, ${triangles} triangles`);
+ const bounds=new THREE.Box3().setFromObject(gallery);
+ assert.ok(bounds.min.x>=35&&bounds.max.x<=49&&bounds.min.z>=20&&bounds.max.z<=40);
+ assert.ok(bounds.max.y<4.4);
+ const p=shopFront().geometry.attributes.position;
+ for(let i=0;i<p.count;i++)if(p.getY(i)<2.5)assert.ok(Math.abs(p.getX(i)-42)>1.35);
 });

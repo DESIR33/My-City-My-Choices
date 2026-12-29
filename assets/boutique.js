@@ -9,14 +9,14 @@ const TAU=Math.PI*2;
 
 // Bake the static displays into a single vertex-coloured mesh per fixture.
 // No lights, texture fetches or extra skeletons are needed for shop stock.
-function display(name){
+export function display(name){
  const parts=[];
  function add(geometry,color,x,y,z,rotation=0){
   const g=geometry.index?geometry.toNonIndexed():geometry;
   g.rotateZ(rotation);g.translate(x,y,z);g.deleteAttribute('uv');
-  const rgb=new THREE.Color(color),colors=[];
-  for(let i=0;i<g.attributes.position.count;i++)colors.push(rgb.r,rgb.g,rgb.b);
-  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));parts.push(g);
+  const rgb=new THREE.Color(color),colors=new Float32Array(g.attributes.position.count*3);
+  for(let i=0;i<colors.length;i+=3)rgb.toArray(colors,i);
+  g.setAttribute('color',new THREE.BufferAttribute(colors,3));parts.push(g);
  }
  const box=(color,x,y,z,w,h,d,r=0)=>add(new THREE.BoxGeometry(w,h,d),color,x,y,z,r);
  const rod=(color,x,y,z,r,len,turn=0)=>add(new THREE.CylinderGeometry(r,r,len,10),color,x,y,z,turn);
@@ -25,8 +25,8 @@ function display(name){
   m.name=name;m.castShadow=m.receiveShadow=true;return m;
  }
  // Cross-sections are [height, half width, depth radius, sideways offset].
- function cloth(x,y,z,rows,item,folds=.008){
-  const pos=[],ix=[],colors=[],steps=24;
+ function cloth(x,y,z,rows,item,folds=.008,steps=24){
+  const pos=[],ix=[],colors=[];
   for(let j=0;j<rows.length;j++){
    const [h,w,d,offset=0]=rows[j];
    for(let i=0;i<steps;i++){
@@ -57,15 +57,24 @@ function display(name){
  return {add,box,rod,shirt,cloth,finish};
 }
 
-export function rack(){
+export function rack(offset=0){
  const d=display('Thread & Sole · hanging collection');
- for(let i=0;i<5;i++)d.shirt(0,1.42,(i-2)*.65,tops[i]);
+ // The end pieces face the customer. More tightly spaced garments
+ // between them use a lighter cut with a folded collar and longer drape.
+ for(const side of [-1,1])d.shirt(0,1.42,side*1.51,tops[side>0?offset:4-offset]);
+ for(let i=0;i<14;i++){
+  const z=(i-6.5)*.203,item=tops[(Math.floor(i/3)+offset)%5];
+  const base=i<8?.96:1.33;
+  d.cloth(0,0,z,[[base,.3,.065],[base+.025,.3,.067],[1.63,.234,.061],[1.94,.29,.069],[2.035,.105,.063]],item,.007,14);
+  for(const side of [-1,1])d.cloth(0,0,z,[[base+.16,.081,.059,side*.321],[1.79,.082,.059,side*.289],[1.95,.072,.051,side*.219]],item,.004,10);
+  d.rod(brass,0,2.076,z,.009,.11);
+ }
  return d.finish();
 }
 export function mannequin(itemIndex){
  const d=display('Tailored window display');
  for(const s of [-1,1]){
-  d.cloth(0,.39,0,[[0,.086,.091,s*.126],[.035,.087,.093,s*.126],[.36,.08,.088,s*.119],[.47,.09,.099,s*.111],[.75,.111,.10,s*.106],[.81,.105,.097,s*.1]],{color:itemIndex===3?0x80614b:0x344457},.004);
+  d.cloth(0,.39,0,[[0,.086,.091,s*.126],[.035,.087,.093,s*.126],[.36,.08,.088,s*.119],[.47,.09,.099,s*.111],[.75,.111,.10,s*.106],[.81,.105,.097,s*.1]],{color:[0x493330,0xdbcab4,0x344457,0x80614b,0xb6aa8c][itemIndex]},.004);
   d.add(new RoundedBoxGeometry(.17,.1,.29,2,.044),linen,s*.127,.39,.044);
   d.rod(linen,s*.317,1.35,0,.053,.44,s*.12);
   d.add(new THREE.SphereGeometry(.061,10,8).scale(.8,1.5,.72),linen,s*.344,1.104,0);
@@ -132,7 +141,7 @@ export function shopFloor(){
   seed=(1664525*seed+1013904223)>>>0;
   const grain=x+.55*Math.sin(y*TAU/n*2+x*.4)+.4*Math.sin(y*TAU/n);
   const tone=(x%16===0||end===0?.69:1)*(.91+.065*Math.sin(board*11)+.032*Math.cos(grain*5)+.042*Math.sin(grain*2)+.085*seed/4294967296);
-  pixels.set([187*tone,147*tone,108*tone,255],4*i);
+  pixels.set([161*tone,115*tone,81*tone,255],4*i);
  }
  const map=new THREE.DataTexture(pixels,n,n);
  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(3.5,5);
@@ -145,8 +154,8 @@ export function shopJoinery(){
  const d=display('Thread & Sole · wall bays and cash desk');
  // All the wall displays sit outside the walkable aisle. Leave the fire
  // extinguisher and mirror accessible.
- d.box(ink,45,2.24,20.34,6.95,4.05,.065);
- for(let i=0;i<27;i++)d.box(i%2?oak:walnut,42.01+.23*i,1.09,20.4,.18,1.76,.075);
+ d.box(ink,45.15,2.24,20.34,6.68,4.05,.065);
+ for(let i=0;i<52;i++)d.box(i%2?0x553426:walnut,41.96+.124*i,1.055,20.4,.093,1.69,.075);
  for(const x of [41.68,48.33])d.box(brass,x,2.26,20.42,.034,4,.055);
  for(let i=0;i<42;i++)d.box(i%2?oak:walnut,42.57+i*.118,.75,22.59,.085,.91,.06);
  d.box(brass,45,.285,22.605,5.01,.044,.062);
@@ -160,7 +169,7 @@ export function shopJoinery(){
     const y=.61+.755*k;
     d.box(oak,x+.085*side,y,z,.29,.061,4.26);
     d.box(brass,x+.235*side,y,z,.012,.021,4.26);
-    for(let j=0;j<5;j++)for(let l=0;l<(j+k)%3+2;l++){
+    if(k%2===0)for(let j=0;j<5;j++)for(let l=0;l<(j+k)%3+2;l++){
      d.box(palette[(j+k*2+Math.floor(l/2))%6],x+.12*side,y+.083+l*.106,z+(j-2)*.81,.24,.1,.61-.018*l);
     }
    }
@@ -173,8 +182,12 @@ export function shopJoinery(){
    d.rod(0xfff3dc,x,3.96,z,.077,.025);
   }
  }
- d.box(0x324942,42,.217,32,2.81,.009,13.6);
- for(const x of [40.7,43.3])d.box(brass,x,.223,32,.026,.003,13.47);
- for(const z of [25.31,38.69])d.box(brass,42,.223,z,2.62,.003,.025);
+ d.box(0x233d37,42,.228,32,2.81,.007,13.6);
+ for(const x of [40.7,43.3])d.box(brass,x,.233,32,.026,.003,13.47);
+ for(const z of [25.31,38.69])d.box(brass,42,.233,z,2.62,.003,.025);
+ for(const side of [-1,1]){
+  d.box(0xac8b52,42+side*1.23,.233,32,.01,.003,13.24);
+  for(const z of [25.4,38.6])d.box(0xac8b52,42+side*.62,.233,z,1.23,.003,.012);
+ }
  return d.finish();
 }

@@ -21,6 +21,17 @@ const scene=new THREE.Scene(),obstacles=[],buildings=[],surfaces=[];let clerk;
 const store=createClothingWorld({scene,visualKit:{concrete:new THREE.MeshStandardMaterial()},obstacles,buildings,groundSurfaces:surfaces,characters:{create({x,z}){clerk=new THREE.Group();clerk.position.set(x,.21,z);scene.add(clerk);return clerk;},setAppearance(){}}});
 const blocked=(x,z)=>obstacles.some(o=>x>o.minX-.5&&x<o.maxX+.5&&z>o.minZ-.5&&z<o.maxZ+.5);
 for(let z=45;z>=25;z-=.1)assert.equal(blocked(42,z),false,'The door and central aisle remain clear');for(let x=42;x<=45;x+=.1)assert.equal(blocked(x,25),false);for(let z=25;z>=23.6;z-=.1)assert.equal(blocked(45,z),false,'The cashier can be approached');assert.ok(store.inside({x:45,z:23.6}));assert.equal(surfaces[0].top,.21);
+// Walk the two side aisles and return across the shop between displays.
+for(const x of [38.15,45.78])for(let z=24;z<=37.2;z+=.1)
+ assert.ok(!blocked(x,z),`Side passage blocked at ${x}, ${z}`);
+for(const z of [31.9,37.2])for(let x=38.15;x<45.78;x+=.1)
+ assert.ok(!blocked(x,z),`Cross passage blocked at ${x}, ${z}`);
+const boxes=cameraArchitectureBoxes(scene);
+for(const x of [39.55,44.45])for(const z of [28.7,35.2]){
+ assert.ok(blocked(x,z),'Stocked tables are solid');
+ assert.ok(boxes.some(b=>b.minX<x&&x<b.maxX&&b.minZ<z&&z<b.maxZ&&b.maxY>1.3),'Camera avoids each table');
+}
+assert.ok(!boxes.some(b=>b.minX<42&&b.maxX>42&&b.minZ<32&&b.maxZ>32&&b.minY<2&&b.maxY>.4),'Merged fixtures must not enclose the aisle');
 const html=await readFile(new URL('../index.html',import.meta.url),'utf8'),camera=new THREE.PerspectiveCamera(),player=new THREE.Group();player.position.set(42,.21,38);const cameraContext={...cameraRules,cameraRig:cameraRules.createCameraRig(cameraRules.createCameraWorld(cameraArchitectureBoxes(scene)).resolve),cameraPreferences:cameraRules.restoreCamera(),THREE,player,civicWorld:{interior:()=>null},clothingWorld:store,coastWorld:{interior:()=>null},riding:null,twoWheelWorld:{vehicles:[]},driving:null,camera,carSpeed:0,yaw:0,pitch:.12,camDist:5.3,performance:{now:()=>0}};vm.createContext(cameraContext);vm.runInContext(html.split('\n').filter(l=>l.startsWith('function cameraFollow(')||l.startsWith('function applyCameraView(')).join('\n'),cameraContext);for(let yaw=0;yaw<6.3;yaw+=.1){cameraContext.yaw=yaw;cameraContext.cameraFollow(.04);const r=store.interior(player.position);assert.ok(camera.position.x>=r.minX&&camera.position.x<=r.maxX);assert.ok(camera.position.z>=r.minZ&&camera.position.z<=r.maxZ);assert.ok(camera.position.y<r.ceiling);assert.ok(store.root.visible);}
 
 // Exercise the actual avatar appearance and shader functions, not a second model.
