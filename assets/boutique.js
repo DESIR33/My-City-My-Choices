@@ -55,22 +55,47 @@ export function display(name){
    add(new THREE.TorusGeometry(.047,.006,5,14,4.6),brass,x,y+.703,z);
   }
  }
- return {add,box,rod,shirt,cloth,finish};
+ // Long sleeves, welt pockets and a roll collar over a contrasting layer.
+ function jacket(x,y,z,tone,model=false){
+  const t=model?.161:.089,item={color:tone};
+  const trim=new THREE.Color(tone).multiplyScalar(.69);
+  cloth(x,y,z,[[0,.262,t],[.041,.258,t],[.09,.266,t],[.27,.24,t],[.49,.268,t],[.604,.244,t],[.663,.109,t*.65]],item,.008);
+  box(trim,x,y+.306,z+t,.042,.6,.021);
+  for(const s of [-1,1]){
+   cloth(x,y,z,[[.012,.071,t*.7,s*.344],[.057,.078,t*.76,s*.34],[.13,.091,t*.76,s*.331],[.33,.093,t*.79,s*.305],[.398,.088,t*.79,s*.297],[.568,.078,t*.79,s*.25],[.614,.046,t*.72,s*.206]],item,.006,16);
+   box(tone,x+s*.128,y+.353,z+t*.91,.133,.156,.027);
+   box(trim,x+s*.128,y+.42,z+t*.91+.016,.136,.047,.016);
+   box(0xdca574,x+s*.128,y+.278,z+t*.91+.015,.125,.004,.006);
+   const lapel=new THREE.Shape();
+   lapel.moveTo(0,.534);lapel.lineTo(.074*s,.679);lapel.lineTo(.17*s,.568);lapel.lineTo(.098*s,.473);
+   const g=new THREE.ExtrudeGeometry(lapel,{depth:.014,bevelEnabled:false});
+   add(g,tone,x,y,z+t+.019);
+   box(trim,x+s*.041,y+.607,z+t+.018,.018,.164,.012,-s*.49);
+  }
+  for(let k=0;k<6;k++)add(new THREE.CylinderGeometry(.011,.011,.011,8).rotateX(Math.PI/2),brass,x,y+.061+.092*k,z+t+.018);
+  if(!model){
+   for(const s of [-1,1])box(oak,x+s*.115,y+.65,z,.253,.036,.038,-s*.34);
+   add(new THREE.TorusGeometry(.047,.008,5,14,4.6),brass,x,y+.741,z);
+  }
+ }
+ return {add,box,rod,shirt,cloth,jacket,finish};
 }
 
 export function rack(offset=0){
  const d=display('Thread & Sole · hanging collection');
  // The end pieces face the customer. More tightly spaced garments
  // between them use a lighter cut with a folded collar and longer drape.
- for(const side of [-1,1])d.shirt(0,1.42,side*1.51,tops[side>0?offset:4-offset]);
+ d.shirt(0,1.42,-1.51,tops[4-offset]);
+ d.jacket(0,1.37,1.51,offset===3?0x98482c:0x314968);
  for(let i=0;i<14;i++){
   const z=(i-6.5)*.203,item=tops[(Math.floor(i/3)+offset)%5];
   const base=i<8?.96:1.33;
   d.cloth(0,0,z,[[base,.3,.065],[base+.025,.3,.067],[1.63,.234,.061],[1.94,.29,.069],[2.035,.105,.063]],item,.007,14);
   for(const side of [-1,1])d.cloth(0,0,z,[[base+.16,.081,.059,side*.321],[1.79,.082,.059,side*.289],[1.95,.072,.051,side*.219]],item,.004,10);
-  d.rod(brass,0,2.076,z,.009,.11);
+  for(const s of [-1,1])d.box(oak,s*.125,2.013,z,.26,.031,.036,-s*.28);
+  d.add(new THREE.TorusGeometry(.041,.006,4,10,4.56),brass,0,2.106,z);
  }
- return d.finish();
+ const rail=d.finish();rail.userData.textile=true;return rail;
 }
 export function mannequin(itemIndex){
  const d=display('Tailored window display');
@@ -82,8 +107,9 @@ export function mannequin(itemIndex){
  }
  d.rod(linen,0,1.805,0,.07,.18);
  d.add(new THREE.SphereGeometry(.133,18,12).scale(.88,1.25,.96),linen,0,1.985,0);
- d.shirt(0,1.13,0,tops[itemIndex],true);
- const mesh=d.finish();mesh.rotation.y=-.62;return mesh;
+ if(itemIndex===0||itemIndex===3)d.jacket(0,1.13,0,itemIndex===0?0x9c4929:0x2e4866,true);
+ else d.shirt(0,1.13,0,tops[itemIndex],true);
+ const mesh=d.finish();mesh.userData.textile=true;mesh.rotation.y=-.62;return mesh;
 }
 
 export function homeCloset(){

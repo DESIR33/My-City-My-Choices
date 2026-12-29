@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import {createClothingWorld} from '../assets/clothing-world.js';
 import {rack,mannequin,shopJoinery,shopFloor,homeCloset,fittingRoom} from '../assets/boutique.js';
 import {fitShop,shopFront} from '../assets/shop-gallery.js';
 import {avatarUniforms,makeAvatarMaterial,CHARACTER_TONES} from '../assets/character-looks.js';
@@ -74,4 +75,42 @@ test('Gallery stock stays batched, inside the shop and clear of the doorway',()=
  assert.ok(bounds.max.y<4.4);
  const p=shopFront().geometry.attributes.position;
  for(let i=0;i<p.count;i++)if(p.getY(i)<2.5)assert.ok(Math.abs(p.getX(i)-42)>1.35);
+});
+
+test('The full store builds without a DOM, preserves the fitting approach and tracks daylight',()=>{
+ const atmosphere={sample:{night:0},rain:0},obstacles=[];
+ const store=createClothingWorld({
+  scene:new THREE.Scene(),mobile:true,visualKit:{atmosphere},obstacles,buildings:[],groundSurfaces:[],
+  characters:{create:()=>new THREE.Group(),setAppearance(){}}
+ });
+ const mirror=store.root.getObjectByName('Thread & Sole · fitting mirror');
+ assert.equal(mirror.getRenderTarget().width,512);
+ let triangles=0,meshes=0;
+ store.root.traverse(m=>{
+  if(!m.isMesh)return;
+  meshes++;
+  if(m.material.map)assert.ok(m.material.map.isDataTexture,m.name+' has an external or canvas map');
+  const {index,attributes}=m.geometry;
+  triangles+=(index?.count??attributes.position.count)/3;
+  for(const a of Object.values(attributes))assert.ok(a.array.every(Number.isFinite),m.name);
+ });
+ assert.ok(meshes<=55&&triangles<=165000,`${meshes} meshes, ${triangles} triangles`);
+ const sign=store.root.getObjectByName('Thread & Sole · cast brass lettering');
+ const bounds=new THREE.Box3().setFromObject(sign);
+ assert.ok(bounds.max.z-bounds.min.z>.05&&bounds.min.y>3.4);
+ const blocked=(x,z)=>obstacles.some(o=>x>o.minX-.5&&x<o.maxX+.5&&z>o.minZ-.5&&z<o.maxZ+.5);
+ for(let x=42;x<46.4;x+=.05)assert.equal(blocked(x,31.9),false);
+ assert.ok(blocked(47.32,30.61)&&blocked(47.27,29.44));
+ const curtain=store.root.getObjectByName('Pleated velvet');
+ const shader={...THREE.ShaderLib.physical,uniforms:{}};
+ curtain.material.onBeforeCompile(shader);
+ const sun=shader.uniforms.shopDay;
+ store.update({x:46.29,z:31.9});
+ assert.equal(sun.value,1);
+ atmosphere.rain=1;
+ store.update({x:46.29,z:31.9});
+ assert.ok(sun.value<.1&&sun.value>0);
+ atmosphere.sample.night=1;
+ store.update({x:46.29,z:31.9});
+ assert.equal(sun.value,0);
 });

@@ -443,7 +443,7 @@ for(const [index,officer] of POLICE_ROSTER.entries()){
 }
 function updatePolicePatrols(dt){for(const patrol of policePatrols){if(patrol.actor.userData.responding)continue;advancePolicePatrol(patrol,dt);patrol.actor.position.z=patrol.z;patrol.actor.rotation.y=patrol.direction>0?0:Math.PI}}
 const objectiveMarkers=[];function marker(x,z,color){const g=createObjectiveMarker(scene,x,z,color);objectiveMarkers.push(g);return g}const homeMarker=marker(-83,-27,0x9bd4ad),mayaMarker=marker(10,-11,0xf2c56d),standMarker=marker(14,-16,0x9bd4ad),clothingMarker=marker(42,45,0x83b6d4),restaurantMarker=marker(18,105,0xe3a36b),goodsMarker=marker(-42,45,0x9abbd6),serviceMarker=marker(78,-14,0xa6bb87),homeListingsMarker=marker(143,99,0xe2c579),garageMarker=marker(-90,105,0xec975b);garageMarker.visible=false;const garageHost=person(-92,104,0x315b68,.98,{model:"casual",interactive:true});clothingMarker.visible=false;restaurantMarker.visible=false;goodsMarker.visible=false;serviceMarker.visible=false;homeListingsMarker.visible=false;
-const clothingWorld=createClothingWorld({scene,visualKit,obstacles,buildings,groundSurfaces,characters});
+const clothingWorld=createClothingWorld({scene,visualKit,obstacles,buildings,groundSurfaces,characters,mobile:mobileGraphics});
 const civicWorld=createCivicWorld({scene,visualKit,obstacles,buildings,groundSurfaces,characters});
 globalThis.landmarkHome=createLandmarkHouse({scene,visualKit,obstacles,groundSurfaces,mobile:mobileGraphics});
 // Scanned CC0 materials and baked indirect light arrive after startup; the house

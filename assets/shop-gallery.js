@@ -1,7 +1,8 @@
+import {collectionTable} from './shop-collection.js';
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {display,mannequin} from './boutique.js';
-import {CLOTHES,SHOP_TABLES,CLOTHING_SLOTS} from './wardrobe.js';
+import {CLOTHES,SHOP_TABLES} from './wardrobe.js';
 
 const walnut=0x43291f,bronze=0x91613c,gold=0xedc286,ivory=0xffecd0,ink=0x193632;
 const collection=slot=>CLOTHES.filter(i=>i.slot===slot&&i.price).map(i=>i.color);
@@ -137,7 +138,7 @@ export function fitShop(group,obstacles){
   shade(42+side*6.48,.232,30,2.1,30,.49);
   for(const {x,z,slot} of SHOP_TABLES){
    if(Math.sign(x-42)!==side)continue;
-   base(x,z,1.42,2.56,slot==='backpack'?1.7:1.53);
+   base(x,z,1.42,2.56,slot==='backpack'||slot==='top'?1.7:1.53);
    timber.box(walnut,x,.325,z,1.21,.226,2.36);
    metal.box(gold,x,.439,z,1.24,.033,2.4);
    for(const a of [-1,1])for(const b of [-1,1])metal.box(gold,x+.554*a,.73,z+1.087*b,.038,.57,.038);
@@ -145,10 +146,11 @@ export function fitShop(group,obstacles){
    metal.box(gold,x,.943,z,1.385,.03,2.525);
    for(let j=-1;j<=1;j++)gift(x,.46,z+.72*j,.565,j===0?ink:0xb27e56);
    const front=z>32;
+   if(slot==='top'){collectionTable({stock,metal,timber,shade},x,z);continue;}
    for(let j=0;j<3;j++)for(let k=0;k<2;k++){
     const px=x+(k-.5)*.635,pz=z+.713-.611*j;
     const choice=(j*2+k)%5;
-    if(slot==='top'||slot==='bottom')stack(px,1.065,pz,choice,2+(j+k)%3,slot==='bottom');
+    if(slot==='bottom')stack(px,1.065,pz,choice,2+(j+k)%3,true);
     else{
      const rise=j*.085;
      if(j)timber.box(ink,px,1.065+rise/2,pz,.571,rise,.514);
@@ -158,10 +160,6 @@ export function fitShop(group,obstacles){
    }
    if(front)foliage(x,1.065,z-.987,.72);
    else for(const a of [-1,1])gift(x+a*.302,1.065,z-.99,.475,a===1?ink:0xbd9367);
-   metal.box(gold,x,1.081,z+1.123,.43,.031,.115);
-   metal.box(gold,x,1.235,z+1.123,.018,.28,.018);
-   metal.box(gold,x,1.388,z+1.123,.724,.246,.034);
-   timber.box(ink,x,1.388,z+1.102,.69,.216,.015);
   }
   // Step displays at the two picture windows.
   const wx=42+side*3.81;
@@ -171,7 +169,9 @@ export function fitShop(group,obstacles){
   stone.box(ivory,wx,.481,38.62,2.84,.126,1.23);
   for(let i=0;i<2;i++){
    const figure=mannequin(side===1?[4,1][i]:[0,3][i]);
-   figure.position.set(wx+side*(i-.5)*.894,.205,38.62);
+   const size=i?1.132:1.064;
+   figure.scale.setScalar(size);
+   figure.position.set(wx+side*(i-.5)*1.04,.545-.34*size,38.62);
    shade(figure.position.x,.544,38.62,.79,.62);
    figure.rotation.y=side*(i?.36:-.32);
    group.add(figure);
@@ -195,7 +195,9 @@ export function fitShop(group,obstacles){
     }
    }
   }
-  if(side===1)for(const z of [24.7,35.7])metal.box(gold,48.282,1.963,z,.039,.246,.724);
+  if(side===1)for(const z of [24.7,35.7]){
+   metal.box(gold,48.282,1.963,z,.039,.182,.724);timber.box(ink,48.26,1.963,z,.006,.162,.704);
+  }
   // Tall plants soften the ends of the window bays, outside the aisles.
   const corner=42+side*6.17;
   base(corner,39.1,.69,.69,1.7);
@@ -234,16 +236,22 @@ export function fitShop(group,obstacles){
  const feature=rail.finish();feature.rotation.y=Math.PI/2;feature.position.set(35.82,0,30.2);
  feature.userData.cameraIgnore=true;group.add(feature);
  for(const z of [27,34])shade(36.88,.232,z,2.36,5.95,.63);
- for(const z of [29,35]){
+ {
+  const z=35;
   shade(47.15,.232,z,2.55,3.13,.61);
   shade(47.15,.33,z,.832,.862);
   metal.box(gold,47.15,.301,z,1.52,.019,1.84);
   gift(47.25,.33,z+.595,.481,ink);
-  bag(47.25,.577,z+.595,packs[z===29?4:2],-1);
+  bag(47.25,.577,z+.595,packs[2],-1);
   foliage(47.548,.33,z-.568,.94);
  }
  shade(45,.232,22,7.73,2.63,.61);
  shade(42,.232,20.5,20,2.17,.45);
+ // Contact patches for the dressing suite sit on the raised rug.
+ shade(47.32,.234,30.61,1.13,1.81,.69);
+ shade(47.32,.234,31.375,.43,.63,.59);
+ shade(47.19,.234,31.831,.54,.51,.58);
+ shade(48.075,.217,32.927,.765,.765,.61);
  // Sculptural pendants share the store's two existing point lights.
  for(const z of [26,35]){
   metal.rod(bronze,42,4.206,z,.426,.079);
@@ -298,12 +306,6 @@ export function fitShop(group,obstacles){
   metal.box(gold,x,2.98,20.425,.014,1.55-i*.11,.02);
   metal.box(gold,45,2.98+side*(.775-i*.055),20.425,5.25-i*.11,.014,.02);
  }
- // A full-height brass surround and light strips at the existing mirror.
- for(const s of [-1,1]){
-  metal.rod(gold,48.54,1.69,31.51+s*1.05,.044,2.52);
-  light.rod(0xffdfad,48.536,1.69,31.51+s*.97,.029,2.37);
-  metal.box(gold,48.54,1.69+s*1.245,31.51,.09,.053,2.16);
- }
  // Keep merged spans out of the camera obstacle snapshot. Only the
  // individual solid footprints block the camera and player.
  for(const batch of [stock,metal,stone,timber,light]){
@@ -315,11 +317,11 @@ export function fitShop(group,obstacles){
    mesh.material=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
    mesh.castShadow=false;
   }
+  if(batch===stock)mesh.userData.textile=true;
   if(batch===stone)finishStone(mesh);
   group.add(mesh);
  }
  group.add(shadows.finish());
- if(typeof document!=='undefined')group.add(departmentSigns());
  group.userData.architectureBoxes=footprints;
 }
 
@@ -384,39 +386,54 @@ export function shopFront(){
  for(const y of [3.405,4.428])d.box(gold,42,y,40.172,14.04,.039,.06);
  d.box(ink,42,4.511,40.19,14.29,.127,.225);
  d.box(gold,42,4.59,40.194,14.37,.033,.24);
+ // Recessed upper brick parapet and projecting limestone coping.
+ d.box(0x96785e,42,5.491,40.02,14,1.922,.269);
+ // Running bond with half bricks closing the odd courses.
+ for(let row=0;row<12;row++){
+  for(let i=0;i<44+(row%2);i++){
+   const left=Math.max(i-.5*(row%2),0),right=Math.min(i+1-.5*(row%2),44);
+   const tone=[0xbe906a,0xad7857,0xc09772,0xd2a37e,0xb88461,0xab7e63][Math.floor(3+2.99*Math.sin(i*37.71+row*14.43))];
+   d.box(tone,35+(left+right)*7/44,4.774+row*.134,40.155,(right-left)*14/44-.009,.124,.035+.008*Math.sin(i+row));
+  }
+ }
+ for(const [y,w,h] of [[4.654,14.18,.106],[6.367,14.17,.109],[6.474,14.34,.105]])
+  d.box(0xc9ad89,42,y,40.04,w,h,.411);
+ for(const side of [-1,1]){
+  const x=42+side*4.175;
+  d.box(ink,x,.435,40.126,5.25,.47,.223);
+  for(const y of [.244,.667])d.box(0x365344,x,y,40.226,5.246,.044,.063);
+  for(let i=-2;i<=2;i++)d.box(0x365344,x+i*1.24,.445,40.224,.045,.403,.068);
+ }
  const front=d.finish();
  front.userData.cameraIgnore=true;
  return front;
 }
 
-// All six enamel plaques share a single text atlas and draw. Keep the
-// artwork flat against its brass back, including the two shoe shelves.
-function departmentSigns(){
- const canvas=document.createElement('canvas');
- canvas.width=512;canvas.height=1024;
- const pen=canvas.getContext('2d'),positions=[],uv=[],indices=[];
- pen.fillStyle='#12332d';pen.fillRect(0,0,512,1024);
- pen.textAlign='center';pen.fillStyle='#f8e3b4';
- for(const [j,slot] of Object.keys(CLOTHING_SLOTS).entries()){
-  pen.font='24px Arial';pen.fillText('T   &   S',256,52+j*192);
-  pen.font='68px Georgia';pen.fillText(CLOTHING_SLOTS[slot],256,132+j*192);
- }
- function plate(x,y,z,slot,wall=false){
-  const i=positions.length/3,row=Object.keys(CLOTHING_SLOTS).indexOf(slot);
-  for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-   const w=(u-.5)*.697;
-   positions.push(x+(wall?0:w),y+(v-.5)*.218,z+(wall?w:0));
-   uv.push(u,1-(row*192+8+(1-v)*168)/1024);
+// These doors and planted sills belong to the glazing, so neither exterior
+// switch can close the path through the middle. Cluster petals into one draw.
+export function shopWindows(){
+ const parts=display('Thread & Sole · brass doors and planted windows');
+ let seed=888;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ for(const side of [-1,1]){
+  const jamb=42+side*1.44;
+  for(const z of [39.945,40.96])parts.box(gold,jamb,1.581,z,.072,2.744,.068);
+  for(const y of [.278,2.921])parts.box(gold,jamb,y,40.46,.073,.108,1.082);
+  parts.rod(gold,jamb-side*.086,1.476,40.798,.024,.76);
+  for(const y of [1.15,1.8])parts.box(gold,jamb-side*.046,y,40.798,.105,.03,.03);
+  for(const offset of [2.752,5.505]){
+   const centre=42+side*offset;
+   parts.box(ink,centre,.567,40.22,2.22,.26,.427);
+   parts.box(0x395449,centre,.701,40.22,2.254,.038,.459);
+   for(let i=0;i<57;i++){
+    const x=centre+random()*2.16-.1-1,z=40.19+random()*.259;
+    const fall=i%6===0;
+    const leaf=new THREE.SphereGeometry(1,5,3).scale(.074,.095+.11*random(),.033).rotateZ(random()*2-1).rotateY(random()*3);
+    parts.add(leaf,[0x35531d,0x778433,0x486b2e,0x325632][i%4],x,fall?.599:.78,fall?40.486:z);
+    if(i%4===0)for(let j=0;j<5;j++)parts.add(new THREE.IcosahedronGeometry(.048),j%2?0xfff5d8:0xd6d889,x+Math.sin(j*2.4)*.062,.914+random()*.069,z+Math.cos(j*2.4)*.065);
+   }
   }
-  indices.push(i,i+1,i+2,i,i+2,i+3);
  }
- for(const t of SHOP_TABLES)plate(t.x,1.388,t.z+1.144,t.slot);
- for(const z of [24.7,35.7])plate(48.258,1.963,z,'shoes',true);
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);
- const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
- const m=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map}));
- m.name='Thread & Sole · departments';m.userData.cameraIgnore=true;
- return m;
+ const trim=parts.finish();trim.userData.cameraIgnore=true;
+ return trim;
 }
