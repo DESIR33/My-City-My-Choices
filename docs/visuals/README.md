@@ -111,3 +111,10 @@ spots in the full game: 205 Maple Street by day and at sunset, and Maple Grove L
 shows more homes in a small test scene. Software renders.
 
 ![Homes before and after](new-look-homes.webp)
+
+## New look daylight (2026-12-28)
+
+Both columns are New look: before the light rebalance on the left, after on the right.
+Full game, software renders.
+
+![Daylight before and after](new-look-daylight.webp)

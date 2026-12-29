@@ -6,7 +6,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {createCityMaterials} from './city-materials.js';
 import { createCityAtmosphere } from './city-atmosphere.js';
-import { installCitySky } from './city-sky.js';
+import { installCitySky,SKY_FILL_NEUTRAL } from './city-sky.js';
 import { createLayeredSun } from './layered-sun.js';
 import { skyChanged } from './new-look-light.js';
 
@@ -238,9 +238,11 @@ export function createCityVisuals(renderer, scene, {mobile = false} = {}) {
       reflectedSky=now;reflectionClock=performance.now();const old=reflection;
       if(!groundDisc){groundDisc=new THREE.Mesh(new THREE.CircleGeometry(4000,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({fog:false}));groundDisc.position.y=-3;environmentScene.add(groundDisc);}
       // Without ground, everything below the horizon reflects bright sky.
-      groundDisc.material.color.setHex(0x8f8672).multiplyScalar(.02+.8*Math.min(1,sun.intensity/3.7));
+      groundDisc.material.color.setHex(0x9c8868).multiplyScalar(.02+1.15*Math.min(1,sun.intensity/5.2));
       skyCapture??=new THREE.PMREMGenerator(renderer);const disc=uniforms.showSunDisc.value;uniforms.showSunDisc.value=0;
-      try{reflection=skyCapture.fromScene(environmentScene,.04,.1,10000);}finally{uniforms.showSunDisc.value=disc;}
+      // The sky model is far bluer than real skylight, which turned all shade blue. Only the capture is corrected.
+      uniforms.citySkyFill.value=SKY_FILL_NEUTRAL;
+      try{reflection=skyCapture.fromScene(environmentScene,.04,.1,10000);}finally{uniforms.showSunDisc.value=disc;uniforms.citySkyFill.value=0;}
       old?.dispose();
     }
     scene.environment=atmosphere.indoors?environment.texture:reflection.texture;
