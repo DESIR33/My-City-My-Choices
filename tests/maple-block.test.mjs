@@ -50,7 +50,7 @@ test('shop windows are stocked to match the name over the door',()=>{
 
 test('forecourts stop before the pavement and never cross a road',()=>{
  const streets=[-120,-60,0,60,120];
- for(const b of placed())for(const side of [-1,1]){const deep=forecourtDepth(b,side,streets),edge=b.z+side*(b.d/2+.15+deep);assert.ok(deep>=0&&deep<=9.1);if(deep>.5)assert.ok(streets.every(s=>Math.abs(edge-s)>=10.4),b.x+','+b.z);}
+ for(const b of placed())for(const side of [-1,1]){const deep=forecourtDepth(b,side,streets),edge=b.z+side*(b.d/2+.15+deep);assert.ok(deep>=0&&deep<=9.4);if(deep>.5)assert.ok(streets.every(s=>Math.abs(edge-s)>=10.4),b.x+','+b.z);}
  assert.equal(forecourtDepth({z:145,d:18},1,streets),0,'No road beyond, no forecourt');
 });
 

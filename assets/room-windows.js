@@ -2,12 +2,13 @@ import * as THREE from 'three';
 // Window glass with a room behind it. The room is worked out per pixel from the
 // viewing angle, so hundreds of windows cost one flat pane each and no geometry.
 // What a shop window shows. The number travels to the shader with each pane.
-export const SHOP_KINDS=Object.freeze({goods:1,flowers:2,dining:3,workshop:4,office:5});
+export const SHOP_KINDS=Object.freeze({goods:1,flowers:2,dining:3,workshop:4,office:5,fashion:6});
 export function shopKind(name=''){
  if(/FLOR|FLOWER|FERN/.test(name))return 'flowers';
  if(/DINER|DELI|KETTLE|CRUST|CAFE/.test(name))return 'dining';
  if(/MOTORS|HARDWARE|REPAIR|CYCLE/.test(name))return 'workshop';
  if(/HOMES|OFFICES|HELP|MERIDIAN|ALDER|CEDAR|TRAVEL|STUDIO/.test(name))return 'office';
+ if(/THREAD|NEEDLE|TAILOR/.test(name))return 'fashion';
  return 'goods';
 }
 export function roomPane({centre,normal,width,height,sill=.8,roomHeight=2.8,depth=4,seed=0,shop=false}){
@@ -97,6 +98,17 @@ vec3 roomColour(){
     if(row>=0.0&&row<3.0){if(inside<.05)col=vec3(.17,.20,.24);
      else if(r>.2&&x>.06&&x<.94&&inside<.24+.34*r){col=(r<.45?vec3(.55,.12,.08):r<.7?vec3(.62,.46,.10):vec3(.26,.30,.33))*(.8+.2*step(.12,fract(inside*7.0)));}}
     if(abs(x-.03)<.03)col=vec3(.15,.18,.22);}
+  }else if(kind>5.5){
+   // Dress forms in front of a clothes rail.
+   float s=1.5/d.z;vec3 g=p+d*s;
+   if(s<t&&abs(g.x)<halfW-.15){float cell=floor(g.x/.13),x=(fract(g.x/.13)-.5),r=roomHash2(vec2(cell,seed*11.0));
+    if(abs(g.y-1.72)<.018)col=vec3(.10);else if(g.y<1.70&&g.y>.62+.4*roomHash2(vec2(floor(cell/3.0),seed))&&abs(x)<.44)col=mix(mix(vec3(.55,.30,.28),vec3(.24,.34,.44),step(.35,r)),vec3(.72,.66,.54),step(.7,r))*(.7+.5*(.5-abs(x)));}
+   s=.75/d.z;g=p+d*s;
+   if(s<t&&abs(g.x)<halfW-.2){float wide=1.15,cell=floor(g.x/wide),x=(fract(g.x/wide)-.5)*wide,r=roomHash2(vec2(cell+3.0,seed*5.0)),y=g.y-.35;
+    float torso=.15+.05*smoothstep(.85,1.15,y)-.045*(1.0-abs(clamp((y-.8)/.12,-1.0,1.0))),skirt=.10+.17*smoothstep(.85,.25,y);
+    if(y>1.24&&y<1.32&&abs(x)<.045)col=vec3(.70,.60,.46);else if(y>.8&&y<1.24&&abs(x)<torso*(1.0-.55*smoothstep(1.14,1.24,y)))col=(r<.34?vec3(.52,.20,.22):r<.67?vec3(.20,.36,.40):vec3(.74,.62,.36))*(1.0-abs(x)*1.8);
+    else if(y>.25&&y<=.8&&abs(x)<skirt)col=(r<.34?vec3(.24,.25,.30):r<.67?vec3(.66,.58,.46):vec3(.28,.33,.26))*(.72+.28*step(.4,fract(x*16.0)));
+    else if(y>0.0&&abs(x)<.018||y>-.02&&y<.03&&abs(x)<.17)col=vec3(.10);}
   }else{
    // Desks with screens and a framed picture.
    float s=2.0/d.z;vec3 g=p+d*s;
