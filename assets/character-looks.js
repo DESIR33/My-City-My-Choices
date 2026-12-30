@@ -1,4 +1,6 @@
+import {gownSleeves} from './gown-fabric.js';
 import * as THREE from 'three';
+import {tailorShader} from './tailoring.js';
 // How people are coloured and lit. Each recolourable model has its own map of skin, hair and
 // clothes (tools/make-character-masks.py), because every Rocketbox texture is laid out differently.
 //  skin/hair/... mean linear brightness of that region, so a chosen colour comes out as chosen.
@@ -19,7 +21,7 @@ export function hairstyle(tone,style){return tone?.styles.includes(style)?style:
 
 export function avatarUniforms(tone){
  const color=hex=>({value:new THREE.Color(hex)});
- return {avatarPants:color(0x9daab1),avatarPantsEnabled:{value:0},avatarTopPattern:{value:0},avatarSkinRatio:{value:new THREE.Color(1,1,1)},avatarShirt:color(0x496d84),avatarHair:color(0x483c35),avatarShoes:color(0x303f52),
+ return {gownSleeve:{value:0},gownSkin:color(0xc99472),dressTrim:color(0xffffff),dressStyle:{value:0},clothMotion:tone===CHARACTER_TONES.child?{value:new THREE.Vector2()}:null,avatarPants:color(0x9daab1),avatarPantsEnabled:{value:0},avatarTopPattern:{value:0},avatarSkinRatio:{value:new THREE.Color(1,1,1)},avatarShirt:color(0x496d84),avatarHair:color(0x483c35),avatarShoes:color(0x303f52),
   avatarTail:{value:1},avatarEyes:color(0x4a2c18),avatarEyesEnabled:{value:0},avatarHairMean:{value:tone.hair},avatarStrandMean:{value:tone.strands??tone.hair},avatarCloth:{value:1.1},avatarClothMean:{value:new THREE.Vector3(tone.shirt,tone.trousers,tone.shoes)}};
 }
 // Metres of cloth across one unit of the texture, so thread is the same size on every model.
@@ -33,21 +35,45 @@ uniform sampler2D avatarMask;uniform vec3 avatarSkinRatio,avatarShirt,avatarPant
 uniform float avatarCloth,avatarPantsEnabled,avatarTopPattern,avatarTail,avatarEyesEnabled,avatarHairMean,avatarStrandMean;
 `;
 const LUMA='dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))';
+// The hidden ponytail and hair cards must also disappear in the
+// light's depth pass when the wearer switches to a sculpted hairstyle.
+const tailCut='vMapUv.y>.6&&vMapUv.x>.5&&region.r<.5';
+const cardCut='!(vMapUv.x>.74&&vMapUv.y>.86)';
+export function avatarDepth(part,uniforms,mask){
+ const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+ depth.onBeforeCompile=shader=>{
+  shader.uniforms.avatarTail=uniforms.avatarTail;
+  if(part==='head')shader.uniforms.avatarMask={value:mask};
+  shader.fragmentShader='uniform float avatarTail; uniform sampler2D avatarMask;\n'+
+   shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    #ifdef USE_MAP
+     if(avatarTail<.5){
+      ${part==='head'?'vec3 region=texture2D(avatarMask,vMapUv).rgb;':''}
+      if(${part==='head'?tailCut:cardCut})discard;
+     }
+    #endif`);
+ };
+ depth.customProgramCacheKey=()=>'avatar-depth-'+part;
+ return depth;
+}
 const TINT={
  head:`
   vec3 region=texture2D(avatarMask,vMapUv).rgb;
-  bool besideNeck=vMapUv.y>.6&&vMapUv.x>.5;
-  if(avatarTail<.5){if(besideNeck&&region.r<.5)discard;if(vMapUv.y<.3&&region.r+region.g<.5)region.g=1.0;}
+  if(avatarTail<.5){if(${tailCut})discard;if(vMapUv.y<.3&&region.r+region.g<.5)region.g=1.0;}
   float shade=pow(clamp(${LUMA}/avatarHairMean,.08,2.6),.75);
   float iris=(1.0-smoothstep(.015,.0205,distance(vMapUv,vec2(.2625,.9325))))*avatarEyesEnabled;
   diffuseColor.rgb=mix(diffuseColor.rgb,avatarEyes*clamp(${LUMA}/.09,.1,2.4),iris);
   diffuseColor.rgb*=mix(vec3(1.0),mix(avatarSkinRatio,sqrt(avatarSkinRatio),region.b),region.r);
   diffuseColor.rgb=mix(diffuseColor.rgb,avatarHair*shade,region.g);
   personSkin=region.r;personHair=region.g;
+  if(gownSleeve>0){
+   float blend=(1.-smoothstep(.68,.726,neckHeight))*personSkin;
+   diffuseColor.rgb=mix(diffuseColor.rgb,gownSkin*.9,blend*.86);
+  }
  `,
  strands:`
   float shade=pow(clamp(${LUMA}/avatarStrandMean,.08,2.6),.75);
-  if(avatarTail<.5&&!(vMapUv.x>.74&&vMapUv.y>.86))discard; // keep the eyelashes
+  if(avatarTail<.5&&${cardCut})discard; // keep the eyelashes
   diffuseColor.rgb=avatarHair*shade;personHair=1.0;
  `,
  body:`
@@ -89,6 +115,30 @@ const LESS_SKY=`
  // Loose fibres catch light where cloth turns away.
  float fuzz=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),2.6);material.diffuseColor*=1.0+(personKnit*.55+personDenim*.25)*fuzz;}
 `;
+// Eye UVs in this family of scans are shared by both eyes. Give the
+// iris a recessed rim, radial fibres and a moist corneal reflection.
+const IRIS=`
+ if(personReal>.5&&personEye>0.){
+  vec2 eyeUV=(vMapUv-vec2(.2625,.9325))/.0175;
+  float r=length(eyeUV);
+  float ray=atan(eyeUV.y,eyeUV.x+.00001);
+  float fibre=sin(43.*ray+3.*r)*cos(27.*ray-2.*r);
+  float detail=1.-smoothstep(.12,.41,fwidth(r));
+  float iris=1.-smoothstep(.89,1.14,r);
+  float pupil=1.-smoothstep(.34,.49,r);
+  float rim=smoothstep(.72,.96,r)*iris;
+  diffuseColor.rgb*=1.+iris*(.24+.18*detail*fibre)-.59*pupil-.55*rim;
+  diffuseColor.rgb*=1.+.30*smoothstep(1.,1.32,r);
+  #if NUM_DIR_LIGHTS > 0
+   // A small catchlight from the luminous opening in front of the face.
+   for(int i=0;i<NUM_DIR_LIGHTS;i++){
+    vec3 L=directionalLights[i].direction;
+    float glint=length(eyeUV-vec2(.48,-.48)*L.xy);
+    float source=1.-smoothstep(.06,.20+.16*fwidth(r),glint);
+    diffuseColor.rgb+=source*detail*directionalLights[i].color*max(0.,L.z)*.53;
+   }
+  #endif
+ }`;
 // Woven and knitted cloth. Thread shows close up and fades before it gets smaller than a pixel; the mottling and
 // slubs under it are larger and carry on to a few metres, which is where people are usually seen.
 const CLOTH_PARS=`
@@ -119,8 +169,16 @@ export function lightPeople(chunk){
 		irradiance=mix(irradiance,soft*soft*(1.35-.35*soft)*directLight.color,personSkin);
 	}`);
  edit('reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation;',`reflectedLight.directSpecular += personSpecular * specularBRDF * material.multiScatteringCompensation * (1.0-personReal*personHair*.7);
-	if(personReal>.5&&personHair>.01){
+	if(personReal>.5&&personEye>.01){
+        vec3 H=normalize(directLight.direction+geometryViewDir);
+        float reflection=pow(clamp(dot(geometryNormal,H),0.,1.),110.);
+        reflectedLight.directSpecular+=directLight.color*personEye*reflection*.44;
+    }
+    if(personReal>.5&&personHair>.01){
 		vec3 down=normalize((viewMatrix*vec4(0.0,-1.0,0.0,0.0)).xyz);
+		#ifdef SCALP_HAIR
+         if(dot(fiber,fiber)>.01)down=normalize(fiber);
+        #endif
 		vec3 strand=dot(personFlow,personFlow)>.1?normalize(personFlow):normalize(down-geometryNormal*dot(down,geometryNormal)+vec3(1e-4));
 		vec3 halfway=normalize(directLight.direction+geometryViewDir);
 		float a=dot(normalize(strand+geometryNormal*(.10+personStrand)),halfway),b=dot(normalize(strand-geometryNormal*(.12-personStrand)),halfway);
@@ -136,14 +194,25 @@ export function addPersonShading(shader,part,real,tint=''){
  f='uniform float personReal;\nfloat personSkin=0.0,personHair=0.0,personEye=0.0,personStrand=0.0,personKnit=0.0,personDenim=0.0,personThread=0.0,personClothSize=1.1;vec3 personFlow=vec3(0.0);\n'+f;
  const eyes=part==='head'&&real?EYES:'',cloth=part==='body'&&!!real;
  if(cloth)f=f.replace('#include <normal_pars_fragment>','#include <normal_pars_fragment>\n'+CLOTH_PARS).replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale*(1.0+personReal*.6*(personKnit+personDenim));')+'\n#include <normal_fragment_maps>');
- f=f.replace('#include <map_fragment>','#include <map_fragment>\n'+tint+(real?(tint?'':GUESS[part]||'')+eyes+`personStrand=clamp(${LUMA}*1.6,0.0,.3)-.1;`+(eyes?EYE_SHADE:'')+(cloth?CLOTH:''):''));
+ f=f.replace('#include <map_fragment>','#include <map_fragment>\n'+tint+(real?(tint?'':GUESS[part]||'')+eyes+`personStrand=clamp(${LUMA}*1.6,0.0,.3)-.1;`+(eyes?EYE_SHADE+IRIS:'')+(cloth?CLOTH:''):''));
  if(real)f=f.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+ROUGHNESS).replace('#include <normal_fragment_maps>',(cloth?'':'#include <normal_fragment_maps>\n')+(eyes?EYE_NORMAL:'')+(cloth?CLOTH_NORMAL:'')).replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n'+LESS_SKY).replace('#include <lights_physical_pars_fragment>',litChunk??=lightPeople(THREE.ShaderChunk.lights_physical_pars_fragment));
  shader.fragmentShader=f;
 }
 export function makeAvatarMaterial(original,part,uniforms,mask,real=null){
+ const tailored=part==='body'&&uniforms.clothMotion;
  const material=original.clone();material.roughness=original.roughnessMap?1:part==='head'?.7:.9;material.metalness=0;
- material.onBeforeCompile=shader=>{Object.assign(shader.uniforms,uniforms,{avatarMask:{value:mask}});addPersonShading(shader,part,real,TINT[part]);shader.fragmentShader=PARS+shader.fragmentShader;};
- material.customProgramCacheKey=()=>'maple-avatar-'+part+(real?'-real':'');return material;
+ material.onBeforeCompile=shader=>{Object.assign(shader.uniforms,uniforms,{avatarMask:{value:mask}});
+  // Attach the sleeve override before New look expands the normal-map chunk.
+  if(part==='body')gownSleeves(shader);
+  addPersonShading(shader,part,real,TINT[part]);
+  shader.fragmentShader=PARS+shader.fragmentShader;
+  if(tailored)tailorShader(shader,tailored);
+  if(part==='head'){
+   shader.vertexShader='varying float neckHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nneckHeight=position.z;');
+   shader.fragmentShader='uniform int gownSleeve; uniform vec3 gownSkin; varying float neckHeight;\n'+shader.fragmentShader;
+  }
+ };
+ material.customProgramCacheKey=()=>'maple-avatar-'+part+(real?'-real':'')+(tailored?'-tailored':'');return material;
 }
 export function makeCrowdMaterial(original,part,real=null){
  const material=original.clone();material.metalness=0;material.roughness=original.roughnessMap?1:.85;
@@ -151,11 +220,35 @@ export function makeCrowdMaterial(original,part,real=null){
  return material;
 }
 // Hair built from geometry (curls, bun) shares the strand shine.
-// `ribbons` are flat strands: never flip their fanned normals, and shine along their own direction.
 export function makeHairMaterial(real=null,ribbons=false){
- const material=new THREE.MeshStandardMaterial({color:0x483c35,roughness:.72,metalness:0,vertexColors:true,side:ribbons?THREE.DoubleSide:THREE.FrontSide});
- const flat=shader=>{if(!ribbons)return;shader.vertexShader='attribute vec3 flow;varying vec3 vFlow;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFlow=normalMatrix*flow;');shader.fragmentShader='varying vec3 vFlow;\n'+shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);');};
- if(!real&&ribbons){material.onBeforeCompile=flat;material.customProgramCacheKey=()=>'maple-hair-flat';}
- if(real){material.onBeforeCompile=shader=>{shader.uniforms.personReal=real;flat(shader);let f='uniform float personReal;\nfloat personSkin=0.0,personHair=1.0,personStrand=0.0,personKnit=0.0,personDenim=0.0;vec3 personFlow=vec3(0.0);\n'+shader.fragmentShader;if(ribbons)f=f.replace('#include <map_fragment>','#include <map_fragment>\n personFlow=vFlow;');shader.fragmentShader=f.replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n'+LESS_SKY).replace('#include <lights_physical_pars_fragment>',litChunk??=lightPeople(THREE.ShaderChunk.lights_physical_pars_fragment));};material.customProgramCacheKey=()=>'maple-hair-real'+(ribbons?'-flat':'');}
+ if(ribbons)return ribbonMaterial(real);
+ const material=new THREE.MeshStandardMaterial({color:0x483c35,roughness:.72,metalness:0,vertexColors:true});
+ material.userData.sway={value:new THREE.Vector3()};
+ if(real){
+  material.defines={...material.defines,SCALP_HAIR:1};
+  material.onBeforeCompile=shader=>{
+   shader.uniforms.personReal=real;
+   shader.uniforms.sway=material.userData.sway;
+   shader.vertexShader='attribute vec4 hairFlow; attribute vec2 hairGrain; varying vec2 strandUV; varying vec3 fiber; uniform vec3 sway;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    strandUV=hairGrain;fiber=mat3(modelViewMatrix)*hairFlow.xyz;
+    transformed+=sway*hairFlow.w*(.91+.09*sin(position.x*88.));`);
+   const f='varying vec2 strandUV; varying vec3 fiber; uniform float personReal; float personSkin=0., personHair=1., personStrand=0., personEye=0., personKnit=0., personDenim=0.; vec3 personFlow=vec3(0.);\n'+shader.fragmentShader;
+   shader.fragmentShader=f.replace('#include <color_fragment>',`#include <color_fragment>
+    float strandAngle=atan(strandUV.y,strandUV.x+.00001);
+    float textureWeight=1.-smoothstep(.25,1.3,fwidth(strandAngle));
+    diffuseColor.rgb*=.88+textureWeight*(.18*sin(13.*strandAngle)+.09*sin(26.*strandAngle));`)
+    .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n'+LESS_SKY)
+    .replace('#include <lights_physical_pars_fragment>',litChunk??=lightPeople(THREE.ShaderChunk.lights_physical_pars_fragment));
+  };
+  material.customProgramCacheKey=()=>'maple-hair-real';
+ }
+ return material;
+}
+// `ribbons` are flat strands: never flip their fanned normals, and shine along their own direction.
+function ribbonMaterial(real){
+ const material=new THREE.MeshStandardMaterial({color:0x483c35,roughness:.72,metalness:0,vertexColors:true,side:THREE.DoubleSide});
+ const flat=shader=>{shader.vertexShader='attribute vec3 flow;varying vec3 vFlow;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFlow=normalMatrix*flow;');shader.fragmentShader='varying vec3 vFlow;\n'+shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);');};
+ if(!real){material.onBeforeCompile=flat;material.customProgramCacheKey=()=>'maple-hair-flat';}
+ if(real){material.onBeforeCompile=shader=>{shader.uniforms.personReal=real;flat(shader);let f='uniform float personReal;\nfloat personSkin=0.0,personHair=1.0,personEye=0.0,personStrand=0.0,personKnit=0.0,personDenim=0.0;vec3 personFlow=vec3(0.0);\n'+shader.fragmentShader;f=f.replace('#include <map_fragment>','#include <map_fragment>\n personFlow=vFlow;');shader.fragmentShader=f.replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n'+LESS_SKY).replace('#include <lights_physical_pars_fragment>',litChunk??=lightPeople(THREE.ShaderChunk.lights_physical_pars_fragment));};material.customProgramCacheKey=()=>'maple-hair-real-flat';}
  return material;
 }

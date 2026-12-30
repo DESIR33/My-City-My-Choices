@@ -78,7 +78,7 @@ test('frame statistics report average, slowest frame and the worst full second',
 
 test('settings expose the switch on computers only and the frame loop counts every pass',()=>{
  assert.match(html,/chooseNewLook\(/);assert.match(html,/togglePerformance\(/);
- assert.match(html,/renderer\.info\.autoReset=false/);assert.match(html,/renderer\.info\.reset\(\);renderer\.shadowMap\.needsUpdate=visualKit\.shadowsDue\(\);if\(!renderWardrobePreview\(\)\)cinema\.render/);
+ assert.match(html,/renderer\.info\.autoReset=false/);assert.match(html,/renderer\.info\.reset\(\);renderer\.shadowMap\.needsUpdate=visualKit\.shadowsDue\(\);if\(!renderWardrobePreview\(frameTime\)\)cinema\.render/);
 });
 
 test('the frame-rate display reports real numbers, never blocks clicks and removes itself',()=>{

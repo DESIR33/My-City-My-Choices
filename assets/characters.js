@@ -1,12 +1,16 @@
+import {dropEarrings} from './formal-jewels.js';
+import {gownFitter} from './gowns.js';
+import {makeDressLayers} from './dressmaking.js';
 import * as THREE from 'three';
+import {tailoredBody,refinedHead,fittingGesture} from './tailoring.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import {footContactLift,advanceJumpPose} from './character-grounding.js';
 import { characterFacingYaw } from './character-controls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MODELS, crowdModel } from './character-roster.js';
-import { CHARACTER_TONES, avatarUniforms, clothScale, eyeColor, hairstyle, makeAvatarMaterial, makeCrowdMaterial, makeHairMaterial, maskFile, materialPart } from './character-looks.js';
-import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, ribbonGeometry, lockPaths, curlPaths, bunPaths } from './character-hair.js';
+import { CHARACTER_TONES, avatarUniforms, clothScale, eyeColor, hairstyle, avatarDepth, makeAvatarMaterial, makeCrowdMaterial, makeHairMaterial, maskFile, materialPart } from './character-looks.js';
+import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, ribbonGeometry, lockPaths, curlMotion, ringlets, curlPaths, sweptHair, bunPaths } from './character-hair.js';
 import { createCharacterShadows, lampShadows, SHADOW_RANGE } from './character-shadows.js';
 import { createFace, FACE_RANGE } from './character-face.js';
 import { AMBIENT_MOTIONS, PHONE_MOTIONS, ambientMotion, SEATED_MOTIONS, seatedMotion } from './crowd-life.js';
@@ -22,19 +26,38 @@ function clothMaterial(color) {
 
 // Curls and the bun are modelled on the head they belong to, once that head has loaded.
 function growHair(hair,styles,{mesh,actor,origin,isHair,detail}) {
+  if(detail)hair.sway=curlMotion(hair.material.userData.sway.value);
   const cap=tailCap(mesh,actor,origin),join=new THREE.Vector3(0,.08,-.08);
   const add=(group,paths,sides,name)=>{const m=new THREE.Mesh(strandGeometry(paths,sides),hair.material);m.name=name;m.castShadow=m.receiveShadow=true;group.add(m);};
   const rooted=count=>{const roots=scalpRoots(mesh,actor,origin,isHair,count);if(cap)roots.push(...capRoots(cap,Math.round(count*.07)));return roots;};
-  const layer=(group,roots,options)=>{
-    // Computers wear locks of fine flat strands; phones keep a few thick tubes.
-    if(detail){const paths=lockPaths(roots,options);for(const [name,own] of [['Lower hair',p=>p.crown<hair.hatLine],['Crown hair',p=>p.crown>=hair.hatLine]]){const m=new THREE.Mesh(ribbonGeometry(paths.filter(own)),hair.strands);m.name=name;m.castShadow=m.receiveShadow=true;group.add(m);}return;}
-    const paths=curlPaths(roots,options);add(group,paths.filter(p=>p.crown<hair.hatLine),3,'Lower hair');add(group,paths.filter(p=>p.crown>=hair.hatLine),3,'Crown hair');};
+  const layer=(group,paths,sides=3)=>{
+    add(group,paths.filter(p=>p.crown<hair.hatLine),sides,'Lower hair');
+    add(group,paths.filter(p=>p.crown>=hair.hatLine),sides,'Crown hair');
+  };
   if(cap){const m=new THREE.Mesh(cap,hair.material);m.name='Hair cap';hair.cap.add(m);cap.computeBoundingBox();cap.boundingBox.getCenter(join);}
   // Roots are measured now, in the resting pose; each style is modelled the first time it is worn.
   const make={};
-  if(styles.includes('curls')){const roots=rooted(detail?640:190);make.curls=()=>layer(hair.curls,roots,detail?{strands:6}:{segments:11,radius:.0066,coil:.0095});}
-  if(styles.includes('short')){const roots=rooted(detail?1900:260);make.short=()=>layer(hair.short,roots,detail?{strands:3,length:.032,segments:7,coil:.0036,width:.0013,turns:.6}:{length:.036,segments:5,coil:.004,radius:.0075,turns:.4});}
-  if(styles.includes('bun'))make.bun=()=>add(hair.bun,bunPaths(join.add(new THREE.Vector3(0,.018,-.016)),detail?{strands:70,rope:.075,loose:1}:{strands:16,segments:12}),detail?4:3,'Bun');
+  if(styles.includes('curls')){const roots=rooted(detail?376:168);make.curls=()=>layer(hair.curls,ringlets(roots,detail),3);}
+  if(styles.includes('short')){
+    const roots=rooted(detail?1900:260);
+    make.short=()=>{
+      if(!detail)return layer(hair.short,curlPaths(roots,{length:.036,segments:5,coil:.004,radius:.0075,turns:.4}));
+      const paths=lockPaths(roots,{strands:3,length:.032,segments:7,coil:.0036,width:.0013,turns:.6});
+      for(const [name,own] of [['Lower hair',p=>p.crown<hair.hatLine],['Crown hair',p=>p.crown>=hair.hatLine]]){
+        const m=new THREE.Mesh(ribbonGeometry(paths.filter(own)),hair.strands);
+        m.name=name;m.castShadow=m.receiveShadow=true;hair.short.add(m);
+      }
+    };
+  }
+  if(styles.includes('bun')){
+    const scalp=scalpRoots(mesh,actor,origin,isHair,detail?760:300);
+    make.bun=()=>{
+      const knot=join.clone().add(new THREE.Vector3(0,.043,-.011));
+      const swept=sweptHair(scalp,knot,hair.hatLine+.072,detail);
+      if(swept.length)add(hair.bun,swept,detail?5:3,'Crown hair');
+      add(hair.bun,bunPaths(knot,detail?{size:.05,strands:48,segments:33}:{size:.048,strands:22,segments:15}),detail?5:3,'Bun');
+    };
+  }
   hair.grow=style=>{const build=make[style];if(build){delete make[style];build();}};
 }
 
@@ -45,12 +68,26 @@ function makeAccessories(real) {
   const profile = [new THREE.Vector2(.126,0),new THREE.Vector2(.123,.025),new THREE.Vector2(.108,.1),new THREE.Vector2(.09,.125),new THREE.Vector2(0,.13)];
   const crown = new THREE.Mesh(new THREE.LatheGeometry(profile,32), straw); crown.position.y = .205; hat.add(crown);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(.125,.128,.027,32,1,true), ribbon); band.position.y = .229; hat.add(band);
+  const piping=clothMaterial(0x302b26),brass=new THREE.MeshStandardMaterial({color:0xd6a962,roughness:.35,metalness:.62});
   const pack = new THREE.Mesh(new RoundedBoxGeometry(.25,.32,.105,4,.025), fabric); pack.position.set(0,-.035,-.15); backpack.add(pack);
-  const pocket = new THREE.Mesh(new RoundedBoxGeometry(.2,.13,.045,3,.014), clothMaterial(0x536c80)); pocket.position.set(0,-.1,-.21); backpack.add(pocket);
+  const pocket = new THREE.Mesh(new RoundedBoxGeometry(.2,.13,.045,3,.014), fabric); pocket.position.set(0,-.1,-.21); backpack.add(pocket);
   for (const side of [-1,1]) {
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(side*.09,.09,-.15),new THREE.Vector3(side*.12,.14,-.01),new THREE.Vector3(side*.105,.01,.1),new THREE.Vector3(side*.1,-.14,.05),new THREE.Vector3(side*.09,-.16,-.12)]);
-    backpack.add(new THREE.Mesh(new THREE.TubeGeometry(curve,14,.012,5,false),clothMaterial(0x41586b)));
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(side*.09,.09,-.15),new THREE.Vector3(side*.108,.116,-.023),new THREE.Vector3(side*.098,.01,.082),new THREE.Vector3(side*.1,-.14,.05),new THREE.Vector3(side*.09,-.16,-.12)]);
+    backpack.add(new THREE.Mesh(new THREE.TubeGeometry(curve,14,.012,5,false),piping));
   }
+  // Piping, brass pull, webbing and a leather patch follow the torso anchor.
+  function trim(parent,geometry,material,x,y,z){
+    const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
+  }
+  trim(backpack,new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+    [-.046,.102,-.14],[-.035,.149,-.14],[.035,.149,-.14],[.046,.102,-.14]
+  ].map(v=>new THREE.Vector3(...v))),12,.009,6),piping,0,0,0);
+  trim(backpack,new THREE.BoxGeometry(.182,.006,.006),piping,0,-.061,-.233);
+  trim(backpack,new THREE.BoxGeometry(.011,.032,.005),brass,.071,-.075,-.237).rotation.z=.25;
+  trim(backpack,new RoundedBoxGeometry(.057,.032,.006,2,.003),clothMaterial(0x925738),0,.043,-.204);
+  trim(backpack,new THREE.BoxGeometry(.037,.004,.002),brass,0,.043,-.208);
+  trim(hat,new THREE.TorusGeometry(.188,.003,5,48),ribbon,0,.2,0).rotation.x=Math.PI/2;
+  trim(hat,new THREE.BoxGeometry(.032,.021,.006),brass,.065,.229,.11).rotation.y=.54;
   hat.traverse(o=>{if(o.isMesh)o.castShadow=true}); backpack.traverse(o=>{if(o.isMesh)o.castShadow=true});
   const hair = {curls:new THREE.Group(),short:new THREE.Group(),bun:new THREE.Group(),cap:new THREE.Group(),material:makeHairMaterial(real),strands:makeHairMaterial(real,true),hatLine:.165}; head.add(hair.curls,hair.short,hair.bun,hair.cap,hat); torso.add(backpack);
   const uniform = clothMaterial(0x172b45), uniformTrim = new THREE.MeshStandardMaterial({color:0xb6a56d,roughness:.42,metalness:.48});
@@ -156,6 +193,32 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     const rest = rootInverse.clone().multiply(bone.getWorldQuaternion(new THREE.Quaternion())).invert();
     return { bone, anchor, rest };
   }
+  // Lead the fitting-room pivot with the eyes and head. Save the sampled
+  // clip before posing so stopping, changing clothes and pausing cannot
+  // accumulate a rotation on rigs with an unkeyed head.
+  function turnLead(frame){
+    const up=new THREE.Vector3(0,1,0).applyQuaternion(frame.rest);
+    const saved=new THREE.Quaternion();
+    let applied=false,yaw=0;
+    return {
+      release(){
+        if(applied)frame.bone.quaternion.copy(saved);
+        applied=false;
+      },
+      pose(walk,dt){
+        if(!walk){yaw=0;return 0;}
+        const {smoothstep,damp}=THREE.MathUtils;
+        const t=walk.time;
+        const look=walk.playing?smoothstep(t,.71,1.24)*(1-smoothstep(t,3.52,4.23)):0;
+        yaw=damp(yaw,look*.21,9,dt);
+        saved.copy(frame.bone.quaternion);
+        frame.bone.rotateOnAxis(up,yaw);
+        frame.bone.updateWorldMatrix(false,true);
+        applied=true;
+        return look*.24-yaw*.72;
+      }
+    };
+  }
   function updateAnchor(actor,frame) {
     actor.worldToLocal(frame.bone.getWorldPosition(tempPosition)); frame.anchor.position.copy(tempPosition);
     rootInverse.copy(actor.getWorldQuaternion(tempQuaternion)).invert();
@@ -167,6 +230,20 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     for(const i of [2,4])data.fallback.children[i].material.color.setHex(data.appearance.pants??0x394852);
     if (!data.uniforms) return;
     const a=data.appearance;
+    if(data.formal){
+      const style=a.garment?.gown;
+      data.uniforms.gownSkin.value.setHex(a.skin??0xc99472);
+      data.uniforms.gownSleeve.value=!style?0:style==='black'?2:style==='ice'?3:1;
+    }
+    if(data.dressLayers){
+      const dress=a.garment?.slot==='dress'&&!a.garment.gown?a.garment:null;
+      data.uniforms.dressTrim.value.setHex(dress?.trim??0xffffff);
+      data.uniforms.dressStyle.value=dress?({flower:1,star:2,satin:3,tier:4})[dress.cut]:0;
+      data.dressLayers.dress(a);
+    }
+    data.formal?.select(a.garment);
+    if(a.garment?.gown&&data.anchors)data.earrings??=dropEarrings(data.accessories.head,data.model,data.height/MODELS[data.model].height);
+    data.earrings?.wear(data.riding?null:a.garment?.gown);
     const skin=data.uniforms.avatarSkinRatio.value.setHex(a.skin??0xc99472),[r,g,b]=data.tone?.skin||[.558,.261,.148];skin.setRGB(skin.r/r,skin.g/g,skin.b/b);
     if(data.uniforms.avatarEyes){const eyes=eyeColor(a.skin??0xc99472);data.uniforms.avatarEyesEnabled.value=eyes===null?0:1;if(eyes!==null)data.uniforms.avatarEyes.value.setHex(eyes);}
     data.uniforms.avatarShirt.value.setHex(a.shirt??0x496d84); data.uniforms.avatarHair.value.setHex(a.hair??0x483c35);
@@ -177,7 +254,7 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     data.accessories.hair.curls.visible=style==='curls'; data.accessories.hair.bun.visible=style==='bun';if(data.accessories.hair.cap){data.accessories.hair.cap.visible=!!style;data.accessories.hair.short.visible=style==='short';}
     data.accessories.hair.material.color.setHex(a.hair??0x483c35);data.accessories.hair.strands?.color.setHex(a.hair??0x483c35);
     if(data.accessories.rideHelmet){data.accessories.rideHelmet.visible=!!data.riding;data.accessories.cycleHelmet.visible=data.riding?.kind==='bicycle';data.accessories.motorHelmet.visible=data.riding?.kind==='motorcycle';if(data.riding)for(const name of ['curls','short','bun'])if(data.accessories.hair[name])data.accessories.hair[name].visible=false;}
-    data.accessories.hat.visible=!!a.wardrobe?.hat&&!data.riding;for(const strands of [data.accessories.hair.curls,data.accessories.hair.short])for(const part of strands?.children||[])part.visible=part.name!=='Crown hair'||!(data.accessories.hat.visible||data.police||data.firefighter);data.accessories.backpack.visible=!!a.wardrobe?.backpack;
+    data.accessories.hat.visible=!!a.wardrobe?.hat&&!data.riding;for(const strands of [data.accessories.hair.curls,data.accessories.hair.short,data.accessories.hair.bun])for(const part of strands?.children||[])part.visible=part.name!=='Crown hair'||!(data.accessories.hat.visible||data.police||data.firefighter);data.accessories.backpack.visible=!!a.wardrobe?.backpack;
   }
   function create({ x,z,model='neighbor',scale=1,shirt=0x6b8077,customizable=false,interactive=false,police=false,firefighter=false,seed,ambient,turn=0,ambientSeed }) {
     // Background townspeople ask for 'crowd' (or 'crowd-child'); outfit masks only fit the original six.
@@ -216,6 +293,10 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         data.accessories=makeAccessories(real);data.detailRoot.add(data.accessories.head,data.accessories.torso);
       }
       source.traverse(mesh=>{if(!mesh.isMesh)return;mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;
+        if(realistic&&data.customizable&&materialPart(mesh.material.name)==='head')mesh.geometry=refinedHead(mesh.geometry);
+        if(model==='child'&&data.customizable&&materialPart(mesh.material.name)==='body')mesh.geometry=tailoredBody(mesh.geometry);
+        const surface=materialPart(mesh.material.name);
+        if(data.customizable&&surface!=='body')mesh.customDepthMaterial=avatarDepth(surface,data.uniforms,maps.head);
         const prepare=m=>{const part=materialPart(m.name),mat=data.customizable?makeAvatarMaterial(m,part,data.uniforms,maps[part],real):makeCrowdMaterial(m,part,real);if(part==='strands'){mat.userData.strands=true;mat.alphaToCoverage=smoothHair;}return mat;};
         mesh.material=Array.isArray(mesh.material)?mesh.material.map(prepare):prepare(mesh.material);
       });
@@ -235,6 +316,12 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
           if(data.tone.styles.length&&!maps.head.isDataTexture)growHair(fit.hair,data.tone.styles,{mesh:headMesh,actor,origin,isHair:hairReader(maps.head),detail:realistic});
         }
         data.anchors=[rememberAnchor(actor,head,data.accessories.head),rememberAnchor(actor,spine,data.accessories.torso)];
+        data.turnLead=turnLead(data.anchors[0]);
+        let body;source.traverse(m=>{if(m.isMesh&&materialPart(m.material.name)==='body')body=m;});
+        if(model==='child'){
+          data.dressLayers=makeDressLayers(actor,data,body,rememberAnchor);
+        }
+        data.formal=gownFitter(actor,data,bones,body);
         setAppearance(actor,data.appearance);
         data.accessories.policeCap.visible=data.police;
         data.accessories.policeBadge.visible=data.police;
@@ -254,7 +341,11 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
     if(data.active===name)return;
     const previous=data.actions[data.active],next=data.actions[name];
     if(previous)previous.fadeOut(.2);
-    next.reset().fadeIn(.2).play();data.active=name;
+    // A fresh rig has no previous pose. A fade from zero would leave the
+    // bind pose on screen indefinitely when the first frame is paused.
+    next.reset();
+    if(previous)next.fadeIn(.2);
+    next.play();data.active=name;
   }
   function setResting(actor,rest=null){const d=actor.userData.character;d.resting=rest;d.seated=null;if(d.visual){d.visual.rotation.x=0;d.visual.position.y=0;}}
   function restingPose(actor,data){if(!data.visual)return;data.visual.rotation.x=-Math.PI/2;data.visual.position.y=0;actor.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(data.visual,true);data.visual.position.y+=actor.position.y+data.resting.height-bounds.min.y;actor.updateMatrixWorld(true);}
@@ -310,7 +401,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
     residencyDirty=false;lastResidency=player.position.clone();const all=new Set(),active=new Set();
     for(const actor of actors){const keep=actor===player||actor.position.distanceTo(player.position)<=residencyRadius;
       const add=r=>{if(!r?.dispose)return;all.add(r);if(keep)active.add(r);};
-      actor.userData.character.renderRoot.traverse(o=>{if(!o.isMesh)return;add(o.geometry);add(o.skeleton?.boneTexture);for(const material of Array.isArray(o.material)?o.material:[o.material]){add(material);for(const value of Object.values(material))if(value?.isTexture)add(value);}});
+      actor.userData.character.renderRoot.traverse(o=>{if(!o.isMesh)return;add(o.geometry);add(o.customDepthMaterial);add(o.skeleton?.boneTexture);for(const material of Array.isArray(o.material)?o.material:[o.material]){add(material);for(const value of Object.values(material))if(value?.isTexture)add(value);}});
     }
     for(const resource of active)releasedResources.delete(resource);
     for(const resource of all)if(!active.has(resource)&&!releasedResources.has(resource)){resource.dispose();releasedResources.add(resource);}
@@ -334,9 +425,14 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
     }
     shadows.end();
   }
-  function update(dt,player,lights=[]) {
+  function update(dt,player,previewTime=0,gesture=null,lights=[]) {
     updateResidency(player);
-    const detailed=new Set(actors.filter(actor=>actor.visible&&actor.userData.character.ready&&(!player||actor.position.distanceTo(player.position)<=detailDrawRadius)).sort((a,b)=>a===player?-1:b===player?1:!player?0:a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position)).slice(0,detailDrawLimit));
+    // The wardrobe pauses gameplay. Give the player the next free loading slot
+    // even there, without starting nearby characters or advancing the clock.
+    if(player&&(previewTime>0||(dt>0&&player.visible))&&detailActive<detailConcurrency){
+      player.userData?.character?.loadDetail?.();
+    }
+    const detailed=new Set(actors.filter(actor=>(actor.visible||(actor===player&&previewTime>0))&&actor.userData.character.ready&&(!player||actor.position.distanceTo(player.position)<=detailDrawRadius)).sort((a,b)=>a===player?-1:b===player?1:!player?0:a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position)).slice(0,detailDrawLimit));
     for(const actor of actors){
       const data=actor.userData.character,x=actor.position.x,z=actor.position.z;
       const dx=x-data.last.x,dz=z-data.last.y,displacement=Math.hypot(dx,dz);data.last.set(x,z);
@@ -345,7 +441,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(data.renderRoot.visible&&data.renderRoot.parent!==actor)actor.add(data.renderRoot);
       else if(!data.renderRoot.visible&&data.ready)data.renderRoot.removeFromParent();
       data.detailRoot.visible=rich;data.fallback.visible=!rich;
-      if(!actor.visible||!data.renderRoot.visible)continue;
+      if((!actor.visible&&!(actor===player&&previewTime>0))||!data.renderRoot.visible)continue;
       actor.position.y=actor===player&&actor.userData.vertical?.managed?actor.userData.vertical.y:groundHeight(x,z,actor.position.y);
       const jumping=advanceJumpPose(data.jumpPose||(data.jumpPose={}),data.riding||data.seated||data.resting?null:actor.userData.vertical,dt);
       // The lightweight mobile fallback must lie on the mattress too, including
@@ -362,18 +458,54 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(!data.riding&&!data.seated&&!data.resting&&displacement>.025&&displacement<1){const heading=characterFacingYaw(dx,dz);if(heading!==null)actor.rotation.y=heading;}
       // Ignore teleports between businesses when selecting a movement animation.
       const speed=dt>0&&displacement<1?displacement/dt:0;data.speed=THREE.MathUtils.damp(data.speed,speed,12,dt);
-      data.life+=dt;let state=actor.userData.vertical?.grounded===false||data.seated||data.resting||data.riding?'idle':data.speed>.15?(data.speed>3.2?'run':'walk'):'idle';
+      const fitting=actor===player&&previewTime>0;
+      const poseDt=fitting?Math.min(.05,previewTime):dt;
+      // This clock belongs to the open fitting room, never to a save or
+      // the world. A full turn includes two straight strides and a pause.
+      const walk=fitting&&gesture?.slot==='walk'&&!data.seated&&!data.resting&&!data.riding;
+      if(walk){
+        if(gesture.playing)gesture.time=(gesture.time+poseDt)%5.4;
+        const t=gesture.time;
+        gesture.turn=2*Math.PI*THREE.MathUtils.smoothstep(t,1.05,4.17);
+        gesture.speed=gesture.playing?1.32*THREE.MathUtils.smoothstep(t,0,.32)*(1-THREE.MathUtils.smoothstep(t,4.24,4.62)):0;
+      }
+      const strideSpeed=fitting?(walk?gesture.speed:0):data.speed;
+      data.life+=dt;let state=fitting?(strideSpeed>.15?'walk':'idle'):actor.userData.vertical?.grounded===false||data.seated||data.resting||data.riding?'idle':data.speed>.15?(data.speed>3.2?'run':'walk'):'idle';
       if(data.seated&&data.seatedReady&&!data.resting&&!data.riding){const pick=seatedMotion(data.life,{seed:data.seed});if(data.actions[pick])state=pick;}
       else if(state==='idle'&&data.ambientReady&&!data.seated&&!data.resting&&!data.riding&&!(data.activity&&data.activity.type!=='idle')){const pick=ambientMotion(data.ambient,data.life,{seed:data.seed,turn:data.turn});if(data.actions[pick])state=pick;}
       setMotion(data,state);if(data.phone)data.phone.visible=PHONE_MOTIONS.includes(state);
-      data.actions[state].setEffectiveTimeScale(state==='walk'||state==='run'?THREE.MathUtils.clamp(data.speed/(state==='run'?3.8:1.35),.65,1.9):1);
+      data.actions[state].setEffectiveTimeScale(state==='walk'||state==='run'?THREE.MathUtils.clamp(strideSpeed/(state==='run'?3.8:1.35),.65,1.9):1);
       if(data.interactive&&player&&actor!==player&&data.speed<.15&&actor.position.distanceTo(player.position)<5){const angle=Math.atan2(player.position.x-x,player.position.z-z),delta=Math.atan2(Math.sin(angle-actor.rotation.y),Math.cos(angle-actor.rotation.y));actor.rotation.y+=delta*Math.min(1,dt*3);}
-      data.phase+=dt;data.mixer.update(dt);if(data.resting)restingPose(actor,data);else if(data.seated)seatedPose(actor,data);else if(data.visual)data.visual.position.y=0;actor.updateMatrixWorld(true);
+      if(data.uniforms?.clothMotion){
+        const motion=data.uniforms.clothMotion.value;
+        const pace=data.seated||data.resting||data.riding?0:Math.min(strideSpeed/3.8,1);
+        motion.y=THREE.MathUtils.damp(motion.y,pace,8,poseDt);
+        motion.x=(motion.x+poseDt*(1.9+motion.y*13))%(4*Math.PI);
+        const pack=data.accessories.backpack;
+        // The top follows the straps. Let the lower pouch trail the stride.
+        pack.rotation.z=.046*motion.y*Math.sin(motion.x*.5);
+        pack.position.y=.006*motion.y*Math.sin(motion.x-.7);
+      }
+      data.turnLead?.release();
+      data.formal?.release();
+      data.phase+=poseDt;data.mixer.update(poseDt);if(data.resting)restingPose(actor,data);else if(data.seated)seatedPose(actor,data);else if(data.visual)data.visual.position.y=0;actor.updateMatrixWorld(true);
+      if(fitting&&gesture&&!walk&&gesture.slot!=='walk'){
+        fittingGesture(actor,data,gesture.slot,gesture.time);
+        gesture.time+=poseDt;
+        actor.updateMatrixWorld(true);
+      }
       if(data.riding)ridingPose(actor,data);else if(!data.resting)activityPose(actor,data);
       if(!data.riding&&!data.seated&&!data.resting){for(const bone of data.jumpBones||[])bone.rotation.x+=/Calf$/.test(bone.name)?jumping.calf:/Thigh$/.test(bone.name)?jumping.thigh:jumping.arm;if(data.visual)data.visual.position.y-=jumping.crouch;actor.updateMatrixWorld(true);}
       if(!data.riding&&!data.seated&&!data.resting&&actor.userData.vertical?.grounded!==false&&data.contacts?.length){actor.updateMatrixWorld(true);const points=data.contacts.map(({bone,soleDepth})=>({...bone.getWorldPosition(new THREE.Vector3()),soleDepth}));data.visual.position.y+=footContactLift(points,(x,z)=>groundHeight(x,z,actor.position.y));actor.updateMatrixWorld(true);}
+      const lead=data.turnLead?.pose(walk?gesture:null,poseDt);
       if(data.anchors)for(const frame of data.anchors)updateAnchor(actor,frame);
-      if(data.face){if(real.value&&range<FACE_RANGE)data.face.update(dt,data.life,{seed:data.seed,talking:/^talk/.test(data.active),asleep:!!data.resting,target:player&&actor!==player&&range<5?eyeLevel.set(player.position.x,player.position.y+(player.userData.character?.height||1.4)*.92,player.position.z):null});else data.face.reset();}
+      data.earrings?.update(poseDt,actor.rotation.y+(walk?gesture.turn:0),data.resting||displacement>=1);
+      const hair=data.accessories?.hair;
+      if(hair?.sway)hair.sway(poseDt,actor.rotation.y+(walk?gesture.turn:0),data.accessories.head.position.y,strideSpeed,
+        hair.curls.visible&&!data.resting&&!data.riding&&displacement<1);
+      data.formal?.update(poseDt,fitting?gesture:null);
+      data.dressLayers?.update();
+      if(data.face){if(real.value&&range<FACE_RANGE)data.face.update(poseDt,fitting?data.phase:data.life,{lead,seed:data.seed,talking:/^talk/.test(data.active),asleep:!!data.resting,target:player&&actor!==player&&range<5?eyeLevel.set(player.position.x,player.position.y+(player.userData.character?.height||1.4)*.92,player.position.z):null});else data.face.reset();}
     }
     groundPeople(player,lights);
   }

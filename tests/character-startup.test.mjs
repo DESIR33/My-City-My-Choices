@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {readFile} from 'node:fs/promises';
 import {createCharacterSystem,MODELS} from '../assets/characters.js';
 
-test('Mobile characters hydrate only nearby, during active play, one actor at a time',async()=>{
+test('Mobile character loading prioritizes the player, including in a paused fitting room',async()=>{
  const oldDocument=globalThis.document,oldFetch=globalThis.fetch,oldBitmap=globalThis.createImageBitmap,oldSelf=globalThis.self,oldProgress=globalThis.ProgressEvent;
  globalThis.self=globalThis;globalThis.ProgressEvent=class {constructor(type,data){Object.assign(this,{type},data)}};
  globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
@@ -17,12 +17,18 @@ test('Mobile characters hydrate only nearby, during active play, one actor at a 
  };
  try{
   const scene=new THREE.Scene(),errors=[],characters=createCharacterSystem(scene,{groundHeight:()=>0,baseURL:'https://models.invalid/',detailRadius:40,detailConcurrency:1,drawRadius:160,detailDrawRadius:70,detailDrawLimit:8,residencyRadius:220,onError:(m,e)=>errors.push(e)});
-  const player=characters.create({x:0,z:0,model:'neighbor'}),near=characters.create({x:3,z:0,model:'neighbor'}),far=characters.create({x:500,z:500,model:'casual'});
+  const near=characters.create({x:3,z:0,model:'neighbor'}),player=characters.create({x:0,z:0,model:'neighbor'}),far=characters.create({x:500,z:500,model:'casual'});
   assert.equal(requests.length,0,'Constructing all city actors starts no detailed downloads');
   characters.update(0,player);assert.equal(requests.length,0,'Paused first-frame/setup cannot start model loading');
-  characters.update(1/60,player);assert.ok(player.userData.character.loading);assert.equal(near.userData.character.loading,undefined,'One actor hydration at once');assert.equal(far.userData.character.loading,undefined);
+  characters.update(0,player,1/60);
+  assert.ok(player.userData.character.loading,'The fitting room can load a player even when the shopkeeper was created first');
+  characters.update(1/60,player);assert.equal(near.userData.character.loading,undefined,'One actor hydration at once');assert.equal(far.userData.character.loading,undefined);
   assert.ok(!requests.some(u=>u.endsWith(MODELS.casual.file)),'Far-away model stays unloaded');
   releases.shift()();await characters.ready();assert.deepEqual(errors,[]);assert.equal(player.userData.character.ready,true);
+  characters.update(0,player,1/60);
+  assert.equal(near.userData.character.loading,undefined,'The preview leaves other characters paused');
+  assert.equal(player.userData.character.detailRoot.visible,true);
+  assert.equal(player.userData.character.actions.idle.getEffectiveWeight(),1,'A paused model displays the idle pose immediately');
   characters.update(1/60,player);await characters.ready();assert.equal(near.userData.character.ready,true,'A nearby second actor uses the shared template');
   assert.equal(requests.filter(u=>u.endsWith(MODELS.neighbor.file)).length,1);assert.equal(far.userData.character.loading,undefined);
   player.position.set(500,0,500);characters.update(1/60,player);assert.ok(far.userData.character.loading);releases.shift()();await characters.ready();assert.equal(far.userData.character.ready,true);

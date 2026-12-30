@@ -1,3 +1,4 @@
+import {canopyLamps,fasciaLetters} from './shop-type.js';
 import * as THREE from 'three';
 import {createFacadeKit,solidSpans} from './facade-kit.js';
 import {ROOM_LAMPS} from './room-lamps.js';
@@ -10,14 +11,20 @@ import {POLICE_STATION} from './police-force.js';
 const SHOPS=[
  {id:'cafe',x:CAFE.x,front:-27,w:22,d:14,glass:[1.4,10.8],glassTop:3.91,ceiling:4.1,top:5.3,wall:['brick',0x96604a],trim:0xc4b79f,paint:0x22392f,awning:[0x2f5a48,0xe0d8c4],stock:'dining',sign:0,letters:1.05,plaster:0xd9cdb6,panel:0x5d4632,floor:0x8f6a47,pendants:ROOM_LAMPS.cafe.pendants,tracks:ROOM_LAMPS.cafe.tracks},
  {id:'bakery',x:BAKERY.x,front:-80,w:14,d:20,glass:[1.4,6.9],glassTop:3.71,ceiling:3.98,top:9.1,storey:4.25,wall:['stucco',0xc8b797],trim:0xd9cfba,paint:0x24454c,awning:[0x8c3f3a,0xe6dcc8],stock:'dining',sign:1,letters:.92,plaster:0xe2d6bf,panel:0x4d6a69,floor:0xa07d56,pendants:ROOM_LAMPS.bakery.pendants,tracks:ROOM_LAMPS.bakery.tracks},
- {id:'clothing',x:CLOTHING_STORE.x,front:40,w:14,d:20,glass:[1.42,6.87],glassTop:3.61,ceiling:4.28,top:5.9,wall:['brick',0xb8a88e],trim:0xcfc5b0,paint:0x2b2c31,awning:[0x4a4f58,0xddd7ca],stock:'fashion',sign:2,letters:.86,plaster:0xe0d8ca,panel:0xcfc3b0,floor:0x9b8264,pendants:ROOM_LAMPS.clothing.pendants,backShop:true},
+ {id:'clothing',x:CLOTHING_STORE.x,front:40,w:14,d:20,glass:[1.42,6.87],glassTop:3.61,ceiling:4.28,top:5.9,wall:['brick',0xd5a076],trim:0xcfc5b0,paint:0x193632,awning:[0x193632,0xf1e4cc],stock:'fashion',plaster:0xe0d8ca,panel:0xcfc3b0,floor:0x9b8264,pendants:ROOM_LAMPS.clothing.pendants,backShop:true},
 ];
 export const CIVIC_SHOPS=Object.freeze(SHOPS.map(s=>Object.freeze(s)));
 export function buildCivicExteriors({visualKit,document=globalThis.document}){
- const kit=createFacadeKit({visualKit,name:'New look civic'}),letters=kit.lettering(document,[{text:'MAPLE CAFE',colour:'#f0dfb6'},{text:'MAPLE BAKERY',colour:'#f0dfb6'},{text:'THREAD & SOLE CLOTHES',colour:'#efe6d2'},{text:'MAPLE STREET POLICE',colour:'#1f2c3a'},{text:'MAPLE FIRE & RESCUE',colour:'#6d1d16'},{text:'EMERGENCY? CALL 911',colour:'#f3efe4'}]);
+ const kit=createFacadeKit({visualKit,name:'New look civic'}),letters=kit.lettering(document,[{text:'MAPLE CAFE',colour:'#f0dfb6'},{text:'MAPLE BAKERY',colour:'#f0dfb6'},{text:'MAPLE STREET POLICE',colour:'#1f2c3a'},{text:'MAPLE FIRE & RESCUE',colour:'#6d1d16'},{text:'EMERGENCY? CALL 911',colour:'#f3efe4'}]);
  for(const s of SHOPS)shop(s);
  police();fire();
- return kit.finish();
+ const result=kit.finish();
+ const front=fasciaLetters(),rear=front.clone();
+ front.position.set(CLOTHING_STORE.x,3.49,40.268);
+ rear.position.set(CLOTHING_STORE.x,3.82,19.871);rear.rotation.y=Math.PI;
+ const lamps=canopyLamps();lamps.position.set(CLOTHING_STORE.x,4.53,40.178);
+ result.group.add(front,rear,lamps);
+ return result;
 
  function shop(s){
   kit.start(s.id);const half=s.w/2,back=s.front-s.d,mid=s.front-s.d/2,F=.21,[wall,tone]=s.wall,[g0,g1]=s.glass,glassW=g1-g0,middle=(g0+g1)/2;
@@ -32,16 +39,16 @@ export function buildCivicExteriors({visualKit,document=globalThis.document}){
    front.lantern(e*(g0+.05),2.35);
    // Awnings hang clear of heads and stop short of the doorway.
    front.awning(...(e<0?[-g1+.1,-g0-.25]:[g0+.25,g1-.1]),fascia+.02,2.68,1.35,s.awning);
-   for(let k=0;k<Math.round(glassW/2.4);k++){const n=Math.round(glassW/2.4);front.planter(e*(g0+(k+.5)*glassW/n),F+.3,glassW/n-.5);}
+   if(s.id!=='clothing')for(let k=0;k<Math.round(glassW/2.4);k++){const n=Math.round(glassW/2.4);front.planter(e*(g0+(k+.5)*glassW/n),F+.3,glassW/n-.5);}
   }
   front.box('paint',s.paint,0,fascia,-.04,s.w-.1,.86,.34,.92,1);front.box('stone',s.trim,0,fascia+.86,0,s.w+.06,.2,.36,.86,1);
   front.box('paint',s.paint,0,2.95,-.07,g0*2,fascia-2.95,.2);
-  letters(front,s.sign,0,fascia+.43,.15,s.letters);
-  for(let k=0;k<Math.round(s.w/3.4);k++)front.gooseneck((k+.5-Math.round(s.w/3.4)/2)*3.2,fascia+1.12);
+  if(s.id!=='clothing')letters(front,s.sign,0,fascia+.43,.15,s.letters);
+  if(s.id!=='clothing')for(let k=0;k<Math.round(s.w/3.4);k++)front.gooseneck((k+.5-Math.round(s.w/3.4)/2)*3.2,fascia+1.12);
   // Masonry above the shopfront, then sides and back.
   const line=fascia+1.06,uppers=s.storey?[-4.5,0,4.5].map(u=>({u,y:5.35,w:1.7,h:2.2})):[];
   front.wall(wall,tone,-half,half,line,s.top,uppers);for(const o of uppers){front.window(o,{trim:s.trim,frame:0xe9e2d2,roomHeight:3,depth:3.5});front.planter(o.u,o.y-.02,1.6);}
-  if(!s.storey)front.box('stone',s.trim,0,s.top-.62,.02,s.w*.42,.36,.1,.9,1);
+  if(!s.storey&&s.id!=='clothing')front.box('stone',s.trim,0,s.top-.62,.02,s.w*.42,.36,.1,.9,1);
   for(const f of [west,east]){
    const n=s.d>15?4:3,bay=s.d/n,low=[...Array(n)].map((_,k)=>({u:(k-(n-1)/2)*bay,y:1.15,w:1.9,h:1.75})),high=s.storey?low.map(o=>({...o,y:5.35,w:1.5,h:2.2})):[];
    f.wall(wall,tone,-s.d/2+.01,s.d/2-.01,F-.12,s.top,[...low,...high],{out:-.08,thick:.16,foot:.62});
@@ -53,7 +60,7 @@ export function buildCivicExteriors({visualKit,document=globalThis.document}){
   const rearOpen=s.backShop?[-1,1].map(e=>({u:e*3.7,y:.75,w:4.6,h:2.25})):[-1,1].map(e=>({u:e*(half-3),y:1.7,w:1.7,h:1.15}));
   rear.wall(wall,tone,-half,half,F-.12,s.top,rearOpen,{out:-.08,thick:.16,foot:.62});rear.box('stone',s.trim,0,F-.12,.05,s.w,.5,.16,.68,.95);
   for(const o of rearOpen)rear.window(o,{trim:s.trim,frame:s.paint,deep:.08,rail:false,bars:s.backShop?3:2,sill:s.backShop?.6:1.5,roomHeight:3.4,depth:s.backShop?4:3,shop:s.backShop?s.stock:undefined});
-  if(s.backShop){rear.box('paint',s.paint,0,3.42,.04,s.w-.6,.8,.16,.92,1);letters(rear,s.sign,0,3.95-.12,.13,.8);for(const e of [-1,1])rear.awning(...(e<0?[-6,-1.4]:[1.4,6]),3.4,2.68,1.1,s.awning);for(const e of [-1,0,1])rear.gooseneck(e*3.6,4.42);}
+  if(s.backShop){rear.box('paint',s.paint,0,3.42,.04,s.w-.6,.8,.16,.92,1);for(const e of [-1,1])rear.awning(...(e<0?[-6,-1.4]:[1.4,6]),3.4,2.68,1.1,s.awning);for(const e of [-1,0,1])rear.gooseneck(e*3.6,4.42);}
   else{rear.box('metal',0x4c5a55,0,F-.1,.02,1.15,2.2,.08,.8,1);rear.box('metal',0xb8bbb4,.42,1.15,.08,.05,.16,.06,1,1,false);rear.lantern(0,2.6);}
   if(s.backShop)for(const f of [front,rear])f.box('concrete',0xa39c8f,0,.065,4.6,s.w+1.6,.05,9.3,1,1,false);
   if(s.id==='cafe')front.box('concrete',0xa39c8f,0,.055,.95,s.w,.05,2.1,1,1,false); // joins the terrace to the step
@@ -66,9 +73,12 @@ export function buildCivicExteriors({visualKit,document=globalThis.document}){
   const top=s.ceiling,wide=s.w-.6;kit.box('inside',0xe9e2d4,s.x,top,mid,s.w-.32,.1,s.d-.2,1,1,true);
   for(const e of [-1,1]){const x=s.x+e*(half-.23);kit.box('inside',s.plaster,x,1.3,mid,.14,top-1.3,s.d-.16,.96,1);kit.box('inside',s.panel,x,F,mid,.14,1.09,s.d-.16,.8,1);}
   const inner=back+.23;kit.box('inside',s.plaster,s.x,1.3,inner,wide+.2,top-1.3,.14,.96,1);kit.box('inside',s.panel,s.x,F,inner,wide+.2,1.09,.14,.8,1);
-  // Boards butt together: a real gap is thinner than a pixel and only shimmers. Tone and staggered ends show the planks.
-  const boards=Math.round(wide/.17),bw=wide/boards,z0=mid+.05-(s.d-.5)/2,z1=z0+s.d-.5;
-  for(let k=0;k<boards;k++)for(let z=z0,n=0;z<z1;n++){const len=n?1.7+((k*13+n*7)%5)*.22:.5+((k*29)%11)*.16,e=Math.min(z1,z+len),c=new THREE.Color(s.floor).multiplyScalar(.84+((k*37+n*53)%17)/17*.3);kit.box('floor',c.getHex(),s.x-wide/2+(k+.5)*bw,F,(z+e)/2,bw,.014,e-z,1,1,false);z=e;}
+  // Thread & Sole already has its own textured oak flooring under the runner.
+  if(s.id!=='clothing'){
+   // Boards butt together: a real gap is thinner than a pixel and only shimmers. Tone and staggered ends show the planks.
+   const boards=Math.round(wide/.17),bw=wide/boards,z0=mid+.05-(s.d-.5)/2,z1=z0+s.d-.5;
+   for(let k=0;k<boards;k++)for(let z=z0,n=0;z<z1;n++){const len=n?1.7+((k*13+n*7)%5)*.22:.5+((k*29)%11)*.16,e=Math.min(z1,z+len),c=new THREE.Color(s.floor).multiplyScalar(.84+((k*37+n*53)%17)/17*.3);kit.box('floor',c.getHex(),s.x-wide/2+(k+.5)*bw,F,(z+e)/2,bw,.014,e-z,1,1,false);z=e;}
+  }
   for(const [x,z] of s.pendants){kit.box('metal',0x20272a,x,2.78,z,.02,top-2.78,.02,1,1,false);const g=new THREE.CylinderGeometry(.055,.31,.26,24,1,true);g.translate(x,2.64,z);kit.shape('cloth',0x2f4a40,g,.9,false);const rim=new THREE.TorusGeometry(.31,.008,5,28);rim.rotateX(Math.PI/2);rim.translate(x,2.51,z);kit.shape('steel',0xb08d57,rim,1,false);const bulb=new THREE.SphereGeometry(.085,12,9);bulb.translate(x,2.55,z);kit.shape('bulb',0xffffff,bulb,1,false);}
   // A short ceiling track over the counter, its heads turned the way its light points.
   for(const [[x,y,z],[,ty,tz]] of s.tracks||[]){kit.box('metal',0x20272a,x,y+.2,z,2.6,.04,.05,1,1,false);for(const e of [-1,0,1]){const g=new THREE.CylinderGeometry(.05,.075,.2,14),b=new THREE.CylinderGeometry(.06,.06,.02,14),t=Math.atan2(z-tz,y-ty);b.translate(0,-.105,0);for(const [m,q,c] of [['metal',g,0x20272a],['bulb',b,0xffffff]]){q.rotateX(t);q.translate(x+e*1.1,y+.1,z);kit.shape(m,c,q,1,false);}}}
@@ -102,7 +112,7 @@ export function buildCivicExteriors({visualKit,document=globalThis.document}){
   f.pane(0,.3,-.24,2.2,2.2,{sill:.1,roomHeight:3,depth:5,shop:'office'});f.pane(0,2.6,-.24,2.2,.5,{sill:2.4,roomHeight:3,depth:5});for(const u of [-1.1,0,1.1])f.box('paint',0x22303c,u,.2,-.18,.12,2.95,.12,1,1,false);for(const y of [.2,1.15,2.48,3.05])f.box('paint',0x22303c,0,y,-.18,2.3,.1,.12,1,1,false);for(const e of [-1,1])f.box('metal',0xc9a95a,e*.14,1.0,-.1,.04,.6,.05,1,1,false);
   for(const e of [-1,1]){f.box('stone',trim,e*1.38,.1,.14,.42,3.2,.3,.75,1);f.box('metal',0x25302f,e*1.38,2.62,.4,.08,.06,.34,1,1,false);const [x,z]=f.at(e*1.38,.56),g=new THREE.SphereGeometry(.17,16,12);g.translate(x,2.86,z);kit.shape('blue',0xffffff,g,1,false);f.box('metal',0x25302f,e*1.38,2.64,.56,.18,.06,.18,1,1,false);}
   f.box('stone',trim,0,3.28,.55,4.2,.26,1.1,.9,1);f.box('metal',0x22303c,0,3.54,.55,4.3,.08,1.2);f.box('concrete',0xb3aea2,0,.02,.5,4.4,.13,1,1,1,false);
-  letters(f,3,0,4.12,.2,1.3);
+  letters(f,2,0,4.12,.2,1.3);
   const [px,pz]=f.at(0,-1.4),pole=new THREE.CylinderGeometry(.05,.07,6,10);pole.translate(px,10.9,pz);kit.shape('metal',0xd6d8d4,pole);const ball=new THREE.SphereGeometry(.11,10,8);ball.translate(px,13.95,pz);kit.shape('metal',0xd9b65a,ball);flag(px,12.55,pz+.08);
  }
  // A flag drawn as stripes, with a gentle fixed ripple so it does not read as a board.
@@ -112,10 +122,10 @@ export function buildCivicExteriors({visualKit,document=globalThis.document}){
   kit.start('fire');const trim=0xcfc4ad,bays=[-1,1].map(e=>({u:e*6,y:.2,w:7.4,h:4.4}));
   const f=station(FIRE_STATION,{h:7,wall:'brick',tone:0xa5503d,trim,front:bays});
   for(const o of bays){bayDoor(f,o,{colour:0xb3261e,rows:7,glazed:[3,4],line:0xe6d9c2});for(const e of [-1,1]){f.box('stone',trim,o.u+e*(o.w/2+.2),.1,.04,.4,4.5,.18,.72,1);f.lantern(o.u+e*(o.w/2+.2),3.3);}f.box('stone',trim,o.u,4.6,.05,o.w+1,.36,.26,.9,1);for(let k=0;k<3;k++)f.box('stone',trim,o.u+(k-1)*o.w*.34,4.58,.1,.34,.46,.24,.95,1,false);}
-  f.box('stone',trim,0,5.24,.05,24.6,1.18,.14,.92,1);letters(f,4,0,5.82,.135,1.5);
+  f.box('stone',trim,0,5.24,.05,24.6,1.18,.14,.92,1);letters(f,3,0,5.82,.135,1.5);
   // Bell and notice on the pier; the wall below stays clear for the extinguisher.
   f.box('metal',0x3a3f3d,0,3.72,.22,.1,.08,.44);{const [x,z]=f.at(0,.34),g=new THREE.CylinderGeometry(.1,.24,.36,18);g.translate(x,3.5,z);kit.shape('metal',0xc79a45,g,.7);const rim=new THREE.CylinderGeometry(.27,.27,.05,18);rim.translate(x,3.31,z);kit.shape('metal',0xd8ad55,rim);}
-  f.box('paint',0x8f1f18,0,2.62,.03,2.6,.4,.05);letters(f,5,0,2.82,.062,.24);
+  f.box('paint',0x8f1f18,0,2.62,.03,2.6,.4,.05);letters(f,4,0,2.82,.062,.24);
   // Hose tower: the landmark that tells children which building this is.
   const cx=FIRE_STATION.x-5.4,cz=FIRE_STATION.z+8.4,s=3.6,y0=7.1,h=5;for(const n of [[-1,0],[1,0],[0,-1],[0,1]]){const g=kit.face(cx+n[0]*s/2,cz+n[1]*s/2,n);g.wall('brick',0xa5503d,-s/2,s/2,y0,y0+h,[{u:0,y:y0+2.9,w:1.5,h:1.5}]);for(let k=0;k<7;k++)g.box('paint',0x6d6a60,0,y0+2.94+k*.21,-.14,1.5,.13,.12,.7,1,false);g.box('stone',trim,0,y0+2.74,.03,1.9,.16,.22);g.box('stone',trim,0,y0+4.4,.02,1.8,.2,.18);for(const e of [-1,1])g.box('brick',0xa5503d,e*(s/2-.22),y0,.04,.44,h,.12);g.cornice(-s/2,s/2,y0+h-.05,trim,.45);}
   const roof=new THREE.ConeGeometry(s*.78,1.5,4);roof.rotateY(Math.PI/4);roof.translate(cx,y0+h+1.15,cz);kit.shape('metal',0x4f5a57,roof,.85);const tip=new THREE.SphereGeometry(.13,10,8);tip.translate(cx,y0+h+1.98,cz);kit.shape('metal',0xd8ad55,tip);

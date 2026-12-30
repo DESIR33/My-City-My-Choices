@@ -3,7 +3,7 @@ import test from 'node:test';
 import {readFileSync,existsSync} from 'node:fs';
 import * as THREE from 'three';
 import {CHARACTER_TONES,maskFile,materialPart,eyeColor,hairstyle,avatarUniforms,makeAvatarMaterial,makeCrowdMaterial,lightPeople} from '../assets/character-looks.js';
-import {scalpRoots,strandGeometry,curlPaths,bunPaths} from '../assets/character-hair.js';
+import {scalpRoots,strandGeometry,curlPaths,bunPaths,sweptHair,ringlets,curlMotion} from '../assets/character-hair.js';
 import {blinkAmount,speech,createFace,FACE} from '../assets/character-face.js';
 import {MODELS} from '../assets/character-roster.js';
 const compile=(material)=>{const shader={uniforms:{},fragmentShader:THREE.ShaderLib.standard.fragmentShader,vertexShader:''};material.onBeforeCompile(shader);return shader;};
@@ -52,4 +52,76 @@ test('people blink briefly and now and then, lids close downward and faces retur
  head.updateMatrixWorld(true);for(let i=0;i<40;i++)face.update(.05,1,{target:new THREE.Vector3(.1,1,.3)});assert.ok(new THREE.Vector3(0,1,0).applyQuaternion(face.parts.LEye.quaternion).z>.15,'eyes turn toward the target');
  face.reset();assert.equal(lid.position.x,open);assert.ok(jaw.quaternion.equals(new THREE.Quaternion()));
  assert.equal(createFace(new THREE.Group()),null);
+});
+
+test('Layered curls have anchored roots, tapered tips and bounded turn lag',()=>{
+ const roots=Array.from({length:50},(_,i)=>{
+  const a=i*Math.PI/25,normal=new THREE.Vector3(Math.sin(a),.3,Math.cos(a)).normalize();
+  return {position:normal.clone().multiplyScalar(.1),normal};
+ });
+ const locks=ringlets(roots,true),compact=ringlets(roots,false);
+ assert.ok(locks.length>compact.length);
+ assert.deepEqual(locks[4],ringlets(roots,true)[4]);
+ for(const paths of [locks,compact]){
+  const g=strandGeometry(paths,3);
+  assert.ok(g.attributes.position.array.every(Number.isFinite));
+  assert.ok(g.attributes.hairGrain.array.every(Number.isFinite));
+  const flow=g.attributes.hairFlow;
+  let i=0;
+  for(const path of paths){
+   assert.equal(flow.getW(i),0);
+   i+=path.points.length*3;
+   assert.equal(flow.getW(i-1),1);
+  }
+  assert.equal(i,g.attributes.position.count);
+ }
+ const offset=new THREE.Vector3(),update=curlMotion(offset);
+ update(.016,Math.PI-.01,1,0,true);
+ update(.016,-Math.PI+.01,1.02,2,true);
+ assert.ok(offset.x<0&&offset.x>-.001&&offset.y<0&&offset.z<0);
+ const held=offset.clone();
+ update(0,0,1,0,true);
+ assert.deepEqual(offset,held);
+ for(let i=0;i<60;i++)update(1/60,-Math.PI+.01,1.02,0,true);
+ assert.ok(offset.length()<.00001);
+ update(.016,0,1,4,true);
+ update(.016,0,1,0,false);
+ assert.equal(offset.length(),0);
+});
+
+test('Swept locks fit the measured crown and gather into the bun',()=>{
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,24,16)),actor=new THREE.Group();
+ mesh.scale.set(.07,.084,.093);mesh.position.set(0,.093,.012);
+ actor.add(mesh);actor.updateMatrixWorld(true);
+ const roots=scalpRoots(mesh,actor,new THREE.Vector3(),(u,v)=>v>.5,600);
+ const join=new THREE.Vector3(0,.13,-.085);
+ const locks=sweptHair(roots,join,.177,true);
+ assert.ok(locks.length>sweptHair(roots,join,.177,false).length);
+ assert.deepEqual(locks[0],sweptHair(roots,join,.177,true)[0]);
+ for(const lock of locks){
+  assert.ok(lock.points.at(-1).distanceTo(join)<.008);
+  assert.ok(lock.points.every(p=>p.y<.207&&p.length()<.24));
+ }
+ const g=strandGeometry(locks,5);
+ assert.ok(g.attributes.normal.array.every(Number.isFinite));
+ assert.ok(g.index.count/3<45000);
+});
+
+test('Formal drops turn about the stud, return to gravity and leave with the gown',async()=>{
+ const {dropEarrings}=await import('../assets/formal-jewels.js');
+ const head=new THREE.Group(),jewels=dropEarrings(head,'child',1);
+ const [left,right]=head.children,anchor=left.position.clone(),gravity=new THREE.Vector3(0,-1,0);
+ jewels.wear('amethyst');
+ head.rotation.z=.25;jewels.update(0,0);
+ const direction=()=>gravity.clone().applyQuaternion(left.quaternion).applyQuaternion(head.quaternion);
+ assert.ok(direction().distanceTo(gravity)<.001);
+ jewels.update(.04,.38);
+ assert.ok(direction().distanceTo(gravity)>.05);
+ assert.ok(left.position.equals(anchor));
+ for(let i=0;i<100;i++)jewels.update(.02,.38);
+ assert.ok(direction().distanceTo(gravity)<.001);
+ jewels.wear('gold');
+ assert.equal(head.children.length,2);
+ jewels.wear(null);
+ assert.ok(!left.visible&&!right.visible);
 });

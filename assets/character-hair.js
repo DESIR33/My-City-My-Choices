@@ -30,18 +30,70 @@ export function headTop(mesh,actor,origin){const p=new THREE.Vector3();let top=0
 
 // One mesh of tapered tubes along `paths` ({points,radius,shade}).
 export function strandGeometry(paths,sides=4){
- const position=[],normal=[],color=[],index=[],tangent=new THREE.Vector3(),side=new THREE.Vector3(),up=new THREE.Vector3(),n=new THREE.Vector3();
+ const position=[],normal=[],color=[],flow=[],grain=[],index=[],tangent=new THREE.Vector3(),side=new THREE.Vector3(),up=new THREE.Vector3(),n=new THREE.Vector3();
  for(const {points,radius,shade=1} of paths){
   const base=position.length/3,last=points.length-1;side.set(1,0,0);
   points.forEach((point,i)=>{
    tangent.copy(points[Math.min(last,i+1)]).sub(points[Math.max(0,i-1)]).normalize();
    side.addScaledVector(tangent,-side.dot(tangent));if(side.lengthSq()<1e-6)side.set(0,0,1).addScaledVector(tangent,-tangent.z);side.normalize();up.crossVectors(tangent,side);
-   const t=i/last,r=radius*Math.min(1,.55+t*4)*Math.sqrt(Math.max(0,1-Math.pow(t,3))),tone=shade*(.62+.5*t);
-   for(let k=0;k<sides;k++){const a=k/sides*Math.PI*2;n.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(up,Math.sin(a));position.push(point.x+n.x*r,point.y+n.y*r,point.z+n.z*r);normal.push(n.x,n.y,n.z);color.push(tone,tone,tone);}
+   const t=i/last,r=radius*Math.min(1,.28+t*5)*Math.sqrt(Math.max(0,1-Math.pow(t,3))),tone=shade*(.62+.5*t);
+   for(let k=0;k<sides;k++){const a=k/sides*Math.PI*2;n.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(up,Math.sin(a));position.push(point.x+n.x*r,point.y+n.y*r,point.z+n.z*r);normal.push(n.x,n.y,n.z);color.push(tone,tone,tone);flow.push(tangent.x,tangent.y,tangent.z,t*t);grain.push(Math.cos(a),Math.sin(a));}
    if(i)for(let k=0;k<sides;k++){const a=base+(i-1)*sides+k,b=base+(i-1)*sides+(k+1)%sides,c=a+sides,d=b+sides;index.push(a,b,c,b,d,c);}
   });
  }
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g.setIndex(index);return g;
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));g.setAttribute('color',new THREE.Float32BufferAttribute(color,3));g.setAttribute('hairGrain',new THREE.Float32BufferAttribute(grain,2));g.setAttribute('hairFlow',new THREE.Float32BufferAttribute(flow,4));g.setIndex(index);return g;
+}
+
+// Shape the hair in locks. Neighbouring fibres share a fall line and
+// separate slightly at the tips. Front locks sweep away from the eyes.
+export function ringlets(roots,detail){
+ const rng=hairRandom(817),paths=[];
+ const top=Math.max(...roots.map(r=>r.position.y));
+ const front=Math.max(...roots.map(r=>r.position.z));
+ const steps=detail?20:12;
+ // Denser, finer strands cover the temples and part without increasing
+ // the number of locks under the back of the hairstyle.
+ const hairline=roots.filter(({position:p})=>p.z>front-.045&&p.y>top-.077);
+ const extra=detail?3:1;
+ const groom=roots.slice();
+ for(const root of hairline)for(let j=0;j<extra;j++){
+  const shift=new THREE.Vector3(rng()-.5,rng()-.5,rng()-.5).multiplyScalar(.012);
+  groom.push({position:root.position.clone().add(shift),normal:root.normal});
+ }
+ for(const {position:p,normal:n} of groom){
+  const side=p.x>.016+.009*Math.sin(p.z*42)?1:-1;
+  const nearFace=THREE.MathUtils.smoothstep(p.z,front-.064,front-.008);
+  const crown=THREE.MathUtils.smoothstep(p.y,top-.091,top-.012);
+  const atBack=THREE.MathUtils.smoothstep(front-p.z,.08,.15);
+  const sweep=side*(.080+.009*rng())-p.x;
+  const reach=(.098+.043*rng())*(1-.15*nearFace+.35*crown);
+  const turn=side*(1.38+.64*rng())*Math.PI*2;
+  const phase=4.2*Math.sin(54*p.y+23*p.z)+rng()*2.4;
+  const wave=.009+.007*rng(),volume=(.013+.011*rng())*(1-.28*nearFace);
+  const shade=.62+.46*rng(),width=(detail?.00375:.0072)*(.76+.4*rng());
+  const points=[],wisps=[],fine=detail&&rng()<.49;
+  const out=n.clone().lerp(new THREE.Vector3(side*.65,.32,-.14),.28).normalize();
+  for(let i=0;i<=steps;i++){
+   const t=i/steps,arc=Math.sin(t*2.05),angle=phase+turn*t*(.47+.53*t);
+   const curl=wave*Math.sin(t*2.38);
+   const point=p.clone().addScaledVector(out,-.005+volume*arc);
+   point.x+=sweep*(1-.95*atBack)*Math.sin(t*1.83)+curl*Math.cos(angle);
+   const lift=crown*(.019+.008*Math.sin(phase))*Math.sin(Math.PI*t**.73);
+   point.y+=lift+.016*arc-reach*t*(.31+.63*t)+.48*curl*Math.sin(angle);
+   // Blend finer strands into the hairline and curl away at the temple.
+   point.x+=nearFace*.011*Math.sin(phase+turn*t)*Math.sin(Math.PI*t);
+   point.z+=nearFace*(.014+.009*Math.cos(phase))*Math.sin(Math.PI*t);
+   point.z-=t*(.004+nearFace*.011)+curl*Math.sin(angle);
+   points.push(point);
+   if(fine){
+    const spread=width*(.89+.68*t*t);
+    wisps.push(point.clone().add(new THREE.Vector3(spread*Math.sin(angle*.8),spread*.45*Math.cos(angle),spread*Math.cos(angle*.8))));
+   }
+  }
+  paths.push({points,radius:width*(1-.21*nearFace),shade,crown:p.y});
+  if(fine)paths.push({points:wisps,radius:width*.21,shade:shade*1.15,crown:p.y});
+ }
+ return paths;
 }
 
 // Loose spiral curls: out from the scalp, then down, shorter where they would hang over the face.
@@ -61,6 +113,50 @@ export function curlPaths(roots,{segments=20,seed=11,length=.09,coil=.0078,radiu
  });
 }
 
+// Comb the front hair into the bun. Work on a unit ellipsoid so the
+// locks follow the individual scalp and clear the forehead and ears.
+export function sweptHair(roots,join,top,detail){
+ if(!roots.length)return [];
+ const {sin,cos,PI,max}=Math,{smoothstep,lerp}=THREE.MathUtils;
+ const size=top/.177;
+ const radii=new THREE.Vector3(.07,.084,.093).multiplyScalar(size);
+ const centre=new THREE.Vector3(0,top-radii.y,.012*size);
+ const samples=roots.map(r=>r.position.clone().sub(centre).divide(radii));
+ const random=hairRandom(141),paths=[];
+ const count=detail?46:19,steps=detail?22:13;
+ for(const side of [-1,1])for(let j=0;j<count;j++){
+  const q=(j+.25*random())/count;
+  const angle=lerp(.31,side*1.57,q);
+  // Find the hairline in this section of the existing colour mask.
+  let start=.89;
+  for(const p of samples){
+   const along=p.x*sin(angle)+p.y*cos(angle);
+   const across=p.x*cos(angle)-p.y*sin(angle);
+   if(along>0&&Math.abs(across)<.13)start=Math.min(start,Math.atan2(along,p.z));
+  }
+  start=max(start,.39+.41*q*q);
+  const points=[],fine=[];
+  const phase=.8*sin(q*22)+random()*.22;
+  for(let i=0;i<=steps;i++){
+   const t=i/steps,bend=sin(PI*t),gather=smoothstep(t,.68,1);
+   const a=angle+side*bend*(.22+.16*sin(PI*q)+.03*phase);
+   const v=lerp(start,2.76,t);
+   const dir=new THREE.Vector3(sin(a)*sin(v),cos(a)*sin(v),cos(v));
+   // Support distance absorbs the scan's uneven crown and part.
+   let reach=.9;
+   for(const p of samples)reach=max(reach,dir.dot(p));
+   const lift=(.076+.025*phase)*sin(PI*Math.sqrt(t))*(1-.45*q);
+   const point=dir.clone().multiplyScalar(reach+lift-.124*(1-smoothstep(t,0,.22)))
+    .multiply(radii).add(centre).lerp(join,gather);
+   points.push(point);
+   if(detail)fine.push(point.clone().addScaledVector(dir,size*(.0043+.0011*sin(7*t+phase*3))*(1-gather)));
+  }
+  const shade=.84+.27*random();
+  paths.push({points,radius:size*(detail?.0047:.008),shade});
+  if(detail)paths.push({points:fine,radius:size*.00072,shade:shade*1.28});
+ }
+ return paths;
+}
 // Curls as locks: several fine strands wind down together around one spiral, a little out of step with each other,
 // with a few loose ones. That is what separates curls from single thick tubes.
 export function lockPaths(roots,{strands=6,segments=15,seed=11,length=.094,coil=.0082,width=.0017,turns:wind=1}={}){
@@ -112,5 +208,27 @@ export function tailCap(mesh,actor,origin){
  for(let i=0;i<uv.count;i++){const u=uv.getX(i),v=uv.getY(i);if(v>.09&&v<.26&&(u<.07||u>.93))box.expandByPoint(actor.worldToLocal(mesh.localToWorld(mesh.getVertexPosition(i,p))).sub(origin));}
  if(box.isEmpty())return null;
  const g=new THREE.SphereGeometry(1,20,14),size=box.getSize(p);g.scale(size.x*.62+.004,size.y*.62+.004,.011).rotateX(-.35);const c=box.getCenter(new THREE.Vector3());g.translate(c.x,c.y,c.z+.004);
- const n=g.attributes.position.count,color=new Float32Array(n*3).fill(.72);g.setAttribute('color',new THREE.BufferAttribute(color,3));return g;
+ const n=g.attributes.position.count;g.setAttribute('hairGrain',new THREE.BufferAttribute(new Float32Array(n*2),2));g.setAttribute('hairFlow',new THREE.BufferAttribute(new Float32Array(n*4),4));
+ const color=new Float32Array(n*3).fill(.72);g.setAttribute('color',new THREE.BufferAttribute(color,3));return g;
+}
+
+// Filter the measured head turn and vertical motion into a small displacement
+// at the ends of the locks. Hair roots stay sewn to the scalp (hairFlow.w=0).
+export function curlMotion(offset){
+ let yaw,height,vertical=0;
+ return (dt,heading,y,pace,enabled)=>{
+  if(!enabled||yaw===undefined||dt>.2||Math.abs(y-height)>.14){
+   yaw=heading;height=y;vertical=0;offset.set(0,0,0);
+   return;
+  }
+  if(dt<=0)return;
+  const delta=heading-yaw,rate=Math.atan2(Math.sin(delta),Math.cos(delta))/dt;
+  const lift=(y-height)/dt;
+  const {damp,clamp}=THREE.MathUtils;
+  vertical=damp(vertical,clamp(-lift*.024,-.008,.008),18,dt);
+  offset.x=damp(offset.x,clamp(-.003*rate,-.011,.011),11,dt);
+  offset.y=damp(offset.y,vertical,16,dt);
+  offset.z=damp(offset.z,-.002*clamp(pace,0,4),9,dt);
+  yaw=heading;height=y;
+ };
 }

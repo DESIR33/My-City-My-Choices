@@ -33,9 +33,11 @@ test('thread keeps one size on every body and only the new look compiles it',()=
  const g=new THREE.PlaneGeometry(1,2),k=clothScale(g,2/.86);assert.ok(Math.abs(k-Math.SQRT2)<.02,String(k));g.scale(100,100,100);assert.ok(Math.abs(clothScale(g,2/.86)-k)<1e-6,'whatever unit the scan uses');assert.equal(clothScale(new THREE.BufferGeometry(),1.5),1.1);
  const compile=m=>{const s={uniforms:{},fragmentShader:THREE.ShaderLib.standard.fragmentShader,vertexShader:THREE.ShaderLib.standard.vertexShader};m.onBeforeCompile(s);return s;},u=avatarUniforms(CHARACTER_TONES.child),make=(part,real)=>compile(makeAvatarMaterial(new THREE.MeshStandardMaterial(),part,u,{},real)).fragmentShader;
  const body=make('body',{value:1});assert.match(body,/float clothNoise/);assert.match(body,/mapN\.xy \*= normalScale\*/);assert.match(body,/clothBump\(normal,personThread/);assert.doesNotMatch(make('head',{value:1}),/float clothNoise/);assert.doesNotMatch(make('body',null),/float clothNoise/);
+ assert.match(body,/personKnit=0.;personDenim=0.;/);
+ assert.ok(body.indexOf('normal=nonPerturbedNormal;')>body.indexOf('clothBump(normal,personThread'),'gown arms override the scanned shirt normal map');
  for(const real of [null,{value:1}]){const s=compile(makeHairMaterial(real,true));assert.match(s.vertexShader,/attribute vec3 flow/);assert.match(s.fragmentShader,/normal=normalize\(vNormal\)/);}
  assert.notEqual(makeHairMaterial({value:1},true).customProgramCacheKey(),makeHairMaterial({value:1}).customProgramCacheKey());
 });
 test('the game passes its lamps to people and phones share the ground patches',()=>{
- const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.match(html,/characters\.update\(dt,player,visualKit\.lamps\(\)\)/);
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.match(html,/characters\.update\(dt,player,wardrobePreview\?frameTime:0,wardrobePreview\?\.gesture,visualKit\.lamps\(\)\)/);
 });

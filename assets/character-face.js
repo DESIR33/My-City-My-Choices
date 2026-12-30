@@ -27,8 +27,9 @@ export function createFace(source,prefix='Bip01'){
  function move(b,x,y,z){if(b)b.position.set(rest.get(b).position.x+x,rest.get(b).position.y+y,rest.get(b).position.z+z);}
  function reset(){if(!active)return;active=false;for(const [b,r] of rest){b.position.copy(r.position);b.quaternion.copy(r.quaternion);}}
  // `target` is a world position to look at, or null for idle glances.
- function update(dt,time,{seed=0,target=null,talking=false,asleep=false}={}){
+ function update(dt,time,{seed=0,lead=0,target=null,talking=false,asleep=false}={}){
   active=true;let goal=glance(time,seed);
+  if(lead)goal.yaw=goal.yaw*.18-lead;
   if(target){head.worldToLocal(point.copy(target)).sub(rest.get(parts.LEye).position);if(point.y>0){const across=Math.atan2(-point.z,point.y),up=Math.atan2(point.x,Math.hypot(point.y,point.z));if(Math.abs(across)<.75)goal={yaw:THREE.MathUtils.clamp(across,-.45,.45)+goal.yaw*.12,pitch:THREE.MathUtils.clamp(up,-.28,.28)};}}
   const quick=1-Math.exp(-dt*22);yaw+=(goal.yaw-yaw)*quick;pitch+=(goal.pitch-pitch)*quick;
   const closed=asleep?1:blinkAmount(time,seed);
