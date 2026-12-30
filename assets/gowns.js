@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {formalBody} from './formal-body.js';
+import {layerContact} from './gown-contact.js';
 import {gownMotion} from './gown-motion.js';
 import {gownTrim} from './gown-trim.js';
 import {gownFabric} from './gown-fabric.js';
@@ -13,12 +14,19 @@ const back=a=>pow((1-cos(a))*.5,2);
 
 // Panels are cut in metres below or above the first spine joint. UVs are
 // independent of the pose. Keep the seam at the back for the embroidery.
+const liningCoords=new WeakMap();
 function panel(columns,rows,sample){
  const g=new THREE.PlaneGeometry(1,1,columns,rows);
  const {position,uv}=g.attributes;
  for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
   const k=j*(columns+1)+i,u=i/columns,v=j/rows;
-  position.setXYZ(k,...sample(u,v));uv.setXY(k,u,v);
+  const [x,y,z,a,t]=sample(u,v);
+  position.setXYZ(k,x,y,z);uv.setXY(k,u,v);
+  if(a!==undefined){
+   if(!k)liningCoords.set(g,new Float32Array(position.count*2));
+   const coords=liningCoords.get(g);
+   coords[k*2]=a/TAU+.5;coords[k*2+1]=t;
+  }
  }
  g.computeVertexNormals();return g;
 }
@@ -87,7 +95,7 @@ function sweep(style,a,t){
  }else if(style==='gold'){
   width=.118+.043*fade(t,0,.19)+.098*pow(t,6);
   depth=.096+.049*fade(t,0,.19)+.119*pow(t,5);
-  train=.23;pleat=18;amplitude=.024;
+  train=.23;pleat=16;amplitude=.009+.015*fade(t,.46,.98);
  }else if(style==='amethyst'){
   width=.116+.323*pow(t,.93);depth=.093+.325*t;train=.52;
   pleat=15;amplitude=.044;
@@ -97,17 +105,21 @@ function sweep(style,a,t){
  }
  const bias=style==='gold'?4.8*max(0,1-t*1.7)*sin(a+.23):0;
  const phi=pleat*a+.56*sin(3*a+2.4*t)+.22*sin(a*5-t*4)+bias;
- const pull=style==='gold'? .007*sin(51*t-5*s+4*cos(a+1.7*t))*sin(PI*t)**2
+ const pull=style==='gold'? .003*sin(37*t+5*s+4*cos(a+1.7*t))*sin(PI*t)**2
    :style==='amethyst'?.011*sin(30*t+5*s+2*cos(7*t+a))*sin(PI*t)**2
    :style==='ice'?.009*sin(37*a+4*t)*t:0;
  // Pleats open just below the waist. Bias wrinkles widen and change
  // direction near the ground as the train pools behind the wearer.
  const crest=style==='emerald'?(.84*cos(phi)-.32*cos(phi*2)+.12*cos(3*phi)):.78*cos(phi)-.21*cos(phi*2);
  const ripple=.19*sin(phi*2+3*t)+.11*cos(phi*3-6*t)+.15*cos(41*t+4*a)*t**4;
- const fold=pull+amplitude*((crest+.31*sin(7*a+4*t))*pow(t,.78)+ripple*t
+ // Pressed returns at the waistband soften into broad satin folds.
+ const tuck=style==='emerald'?.021*fade(t,0,.07)*(1-fade(t,.23,.64))
+   *(cos(phi)-.6*cos(2*phi)+.25*cos(3*phi)):0;
+ const fold=tuck+pull+amplitude*((crest+.31*sin(7*a+4*t))*pow(t,.78)+ripple*t
    +.28*sin(4*a+27*t)*t**4+.17*cos(17*a)*sin(PI*t));
  const long=train*pow(t,6)*rear;
- const pool=fade(t,.85,1)*(.02+.026*cos(5*a)+.018*sin(phi+5*a));
+ const pool=fade(t,.85,1)*(.02+.026*cos(5*a)+.018*sin(phi+5*a)
+   +rear*.036*sin(48*t+2*sin(6*a)+phi));
  return [(width+fold+.58*long+pool)*s,-.83*t+.004*t*sin(phi),(depth+fold+pool)*c-long];
 }
 
@@ -130,11 +142,26 @@ function drape(style,side,u,v){
   const r=(bow?.262:.094)*pow(v,.85)+.068*v*cos(a*8+v*3)+.022*v*sin(15*a-5*v)
     +(.038*sin(18*v)+.024*cos(u*71))*v*free+.008;
   const [x,y,z]=sweep(style,a,t);
-  return [x+s*r,y-.008*(1-v),z+c*r];
+  const turn=free*v*(.031+.028*cos(v*13+side));
+  return [x+s*r+side*c*turn,y-.008*(1-v)+turn*sin(11*v),z+c*r-side*s*turn,a,t];
 }
 
 function overskirt(style){
- return [-1,1].map(side=>panel(96,36,(u,v)=>drape(style,side,u,v)));
+ return [-1,1].map(side=>panel(90,33,(u,v)=>drape(style,side,u,v)));
+}
+
+// One gathered edge starts below the buckle. Bias folds fan across the
+// opposite hip and die into the side seam, leaving the column visible.
+function goldWrap(){
+ return [panel(96,30,(u,v)=>{
+  const a=lerp(.4-.13*v,-2.05+.17*v,u);
+  const t=.004+v*(.8-.28*u)+.015*u;
+  const [x,y,z]=sweep('gold',a,t);
+  const fold=TAU*(6*v-3.85*u+1.06*u*u+.2*sin(4*v+2*u));
+  const gather=(.014+.014*sin(fold)+.003*cos(2*fold))*(1-v)*sin(PI*u)**.55;
+  const lift=.006+gather+.008*sin(PI*v)+.005*cos(u*34)*v;
+  return [x+lift*sin(a),y,z+lift*cos(a),a,t];
+ })];
 }
 
 function flounces(){
@@ -144,9 +171,13 @@ function flounces(){
   const curl=.57*sin(wave)+.24*sin(wave*2+1)+.19*cos(11*a-.8*k+v*3);
   const t=.48+.083*k+.191*v+.043*cos(a*2+.7*k)+.031*sin(3*a+k);
   const [x,y,z]=sweep('ruby',a,min(1,t));
-  const r=.009+(.073+.065*curl)*sin(v*1.97)+.025*v*sin(14*a+v*3+k);
+  // Turn each bias edge back under itself in the last third of the
+  // flounce. Stagger successive rolls so the tiers nest as they flare.
+  const roll=fade(v,.62,1)*(.021+.015*cos(9*a+2*k));
+  const r=.011+(.081+.059*curl)*sin(v*1.96)+.023*v*sin(14*a+v*3+k)-roll;
   const rot=.102*v*cos(wave);
-  return [x+sin(a+rot)*r,max(-.829,y+.124*v*curl+.026*sin(PI*v)*sin(13*a+k)),z+cos(a+rot)*r];
+  const drop=max(-.829,y+.092*v*curl+.024*sin(PI*v)*sin(13*a+k)+roll*.64);
+  return [x+sin(a+rot)*r,drop,z+cos(a+rot)*r,a,-drop/.83];
  }));
  return layers;
 }
@@ -157,9 +188,12 @@ function shoulderFold(){
   const fold=.009*sin(PI*t)-.004*cos(4*PI*t+sin(a*2)*t);
   return [(.174+fold+.025*t)*sin(a),.248+.047*sin(a)-(.083-.023*sin(a))*t,(.112+fold)*cos(a)+.027];
  });
- const fan=panel(84,18,(u,t)=>{
-  const a=lerp(-.54,1.91,u),r=t*(.123+.078*sin(u*PI)+.006*cos(12*PI*u));
-  return [.084+r*sin(a),.226+r*cos(a),.132-.079*t+.028*t*cos(u*10*PI)+.01*t*sin(u*20*PI)];
+ const fan=panel(96,28,(u,v)=>{
+  // A continuous turned lip, with a short shaded return on the back.
+  const bend=fade(v,.78,1)*PI;
+  const t=min(1,v/.82)-.067*(1-cos(bend));
+  const a=lerp(-.49,1.94,u),r=t*(.123+.081*sin(u*PI)+.008*cos(12*PI*u));
+  return [.084+r*sin(a),.226+r*cos(a),.129-.061*t+.026*t*cos(u*10*PI)+.009*t*sin(u*20*PI)-.009*(1-cos(bend))];
  });
  return [band,fan];
 }
@@ -170,9 +204,11 @@ function sashBow(){
   return [.087+r*sin(a)-.016*v,.021-.065*v,.143+r*cos(a)];
  })];
  for(const side of [-1,1]){
-  pieces.push(panel(36,14,(u,v)=>{
-   const t=sin(u*PI),w=(v-.5)*(.039+.156*pow(t,.73));
-   return [.08+side*(.19*t-.27*w-.047*t*(2*v-1)**2),-.016+side*(.061*t)+w,.151+.052*sin(TAU*u)+.014*cos(4*PI*v)*t+.02*t*t];
+  pieces.push(panel(48,22,(u,v)=>{
+   const t=sin(u*PI),w=(v-.5)*(.039+.164*pow(t,.73));
+   const pinch=.013*cos(4*PI*v+u*1.3)*(1-t)+.009*cos(TAU*v)*t;
+   return [.08+side*(.186*t-.23*w-.039*t*(2*v-1)**2),-.016+side*(.067*t)+w-.021*sin(PI*v)*t,
+     .151+.059*sin(TAU*u)+pinch+.017*t*t];
   }));
   pieces.push(panel(12,26,(u,t)=>{
    const w=(u-.5)*(.048+.121*t);
@@ -203,7 +239,9 @@ function orchids(){
    const a=i<5?i*TAU/5+6*x:i*PI/2+4*x,scale=i<5?1:.59;
    petals.push(panel(7,7,(u,v)=>{
     const w=(u-.5)*r*scale*.95*pow(sin(PI*v),.59)*(1+.09*cos(5*PI*v)),l=r*scale*(.06+v);
-    return [x+cos(a)*l+sin(a)*w,y+sin(a)*l-cos(a)*w,z+r*(.16+.23*sin(PI*v)+.15*cos(PI*2*u)+.053*i)];
+    const cup=.17+.27*sin(PI*v)+.21*(2*u-1)**2*v+.064*cos(a*3)*v;
+    const tip=.18*v*v*sin(2*a+u*PI)+.055*sin(5*PI*u)*v;
+    return [x+cos(a)*l+sin(a)*w,y+sin(a)*l-cos(a)*w,z+r*(cup+tip+(i<5?0:.23))];
    }));
   }
   hearts.push(new THREE.SphereGeometry(r*.168,8,6).translate(x,y,z+.68*r));
@@ -212,12 +250,14 @@ function orchids(){
 }
 
 function cape(){
- return [-1,1].map(side=>panel(28,28,(u,t)=>{
-  const q=u-.5,ripple=sin(24*u+5*t)+.36*cos(41*u-4*t);
-  const width=.092+.509*t+.12*t*t;
-  const drift=.039*sin(7*t+side)*t+.036*t*ripple;
-  return [side*(.071+.135*t+.24*t*t+q*width+drift),.307-1.134*t,
-    -.056-.431*t-.286*pow(t,6)+(.014+.082*t)*ripple+q*.2*t];
+ return [-1,1].map(side=>panel(54,36,(u,t)=>{
+  const q=u-.5,ripple=sin(24*u+4*t+1.2*sin(8*u+4*t))+.31*cos(45*u-6*t);
+  const width=.085+.54*t+.129*t*t;
+  const pool=fade(t,.8,1);
+  const drift=.044*sin(8*t+side)*t+.019*t*ripple+.045*pool*sin(17*u+side);
+  const anchor=1-fade(t,0,.19);
+  return [side*(.071+.122*t+.199*t*t+q*width+drift),.307-1.134*t+.009*pool*cos(21*u+side),
+    -.056+.042*anchor-.405*t-.171*pow(t,6)+(.008+.077*t)*ripple+q*.24*t];
  }));
 }
 
@@ -276,9 +316,20 @@ export function makeGown(item,model){
    const free=mat.transparent||name==='Draped overskirt'||name==='Velvet flounces';
    const geometry=free||name==='Skirt and train'||name==='Satin bow'?g:null;
    if(geometry)g.attributes.normal.setUsage(THREE.DynamicDrawUsage);
-   const sheet={'Skirt and train':'lining','Chiffon cape':'cape','Tulle veil':'veil'}[name];
+   const sheet={'Skirt and train':'lining','Draped overskirt':'drape','Chiffon cape':'cape','Tulle veil':'veil'}[name];
    const patterns=sheet?parts.map(part=>part.parameters):null;
-   panels.push({p,cut:p.array.slice(),geometry,sheet,patterns});
+   let contact;
+   if(liningCoords.has(parts[0])){
+    const coords=new Float32Array(p.count*2);
+    let offset=0;
+    for(const part of parts){
+     const uv=liningCoords.get(part);
+     coords.set(uv,offset);offset+=uv.length;
+     liningCoords.delete(part);
+    }
+    contact=layerContact(panels[0].patterns[0],coords);
+   }
+   panels.push({p,cut:p.array.slice(),geometry,sheet,patterns,contact});
   }
  }
  const bust=(u,v)=>bodice(style,u,v);
@@ -292,13 +343,17 @@ export function makeGown(item,model){
  if(style==='ruby')sew('Organza edges',[0,1,2].map(k=>panel(104,7,(u,t)=>{
   const a=angle(u),v=.561+k*.123+.14*t+.039*sin(6*a+k),r=.014+t*(.072+.043*cos(8*a+k));
   const [x,y,z]=sweep('ruby',a,v);
-  return [x+r*sin(a),y,z+r*cos(a)];
+  return [x+r*sin(a),y,z+r*cos(a),a,v];
  })),gownFabric(item,'ruffle',0xc2152b,.28),true);
  if(style==='black')sew('Satin bow',sashBow(),gownFabric(item,'sash',0x17151d),true);
- if(style==='gold')sew('Chiffon cape',cape(),gownFabric(item,'cape',0xe6c28e,.61),true);
- if(style==='ice'||style==='amethyst')sew('Tulle veil',[panel(136,22,(u,t)=>{
+ if(style==='gold'){
+  sew('Draped overskirt',goldWrap(),gownFabric(item,'drape'),true);
+  sew('Chiffon cape',cape(),gownFabric(item,'cape',0xe6c28e,.73),true);
+ }
+ if(style==='ice'||style==='amethyst')sew('Tulle veil',[panel(144,30,(u,t)=>{
   const a=angle(u),[x,y,z]=sweep(style,a,t),extra=.012+.038*t*(1+.5*sin(27*a+.72*t+1.1*sin(6*a+4*t)));
-  return [x+extra*sin(a),y,z+extra*cos(a)];
+  const scallop=.007*fade(t,.9,1)*(1+sin(18*a+sin(7*a)));
+  return [x+extra*sin(a),y+scallop,z+extra*cos(a),a,t];
  })],gownFabric(item,'veil',item.trim,style==='ice'?.27:.19),true);
  if(style==='amethyst'){
   const {petals,hearts}=orchids();

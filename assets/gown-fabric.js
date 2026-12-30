@@ -76,7 +76,9 @@ const finish=/* glsl */`
    outgoingLight+=vec3(.38,.54,.7)*.16*edge;
   #elif defined(GOWN_VEIL)
    float lace=vine(uvG*vec2(1.5,.73))*(1.-smoothstep(.1,.74,v));
-   diffuseColor.a*=.96+1.31*lace+min(glint,1.);
+   float hem=threadLine(v-.986,.003)+.67*threadLine(v-.973+.005*sin(u*113.097),.0018);
+   diffuseColor.a*=.96+1.31*lace+min(glint,1.)+.68*hem;
+   outgoingLight+=vec3(.42,.56,.77)*hem;
    outgoingLight+=.92*lace+glint;
   #else
    outgoingLight+=.46*vine(vec2(u,v*.38))+.76*glint;
@@ -99,12 +101,15 @@ const finish=/* glsl */`
  #elif defined(GOLDEN)
   #ifdef GOWN_CAPE
    float border=threadLine(min(u,1.-u)-.018,.006)+threadLine(v-.985,.005);
-   diffuseColor.a*=.92+.25*border;
-   outgoingLight+=vec3(.9,.63,.19)*(.08*border+.12*glint+.17*satin+.053);
+   diffuseColor.a*=1.05+.25*border;
+   outgoingLight+=vec3(.9,.63,.19)*(.14*border+.14*glint+.48*satin+.21+.13*grazing);
   #else
    float fold=578.05*u+1.6*sin(v*4.2+u*25.133);
    #ifdef GOWN_SKIRT
     fold+=sin(6.283*u)*44.*pow(1.-v,3.);
+   #endif
+   #ifdef GOWN_DRAPE
+    fold=246.*v-127.*u+33.*u*u;
    #endif
    float flute=cos(fold);
    outgoingLight*=.91+.09*flute;
@@ -139,6 +144,9 @@ const finish=/* glsl */`
   outgoingLight+=vec3(.19,.079,.176)*(.42*satin+.46*grazing*grazing);
  #else
   outgoingLight+=vec3(.014,.225,.111)*(.71*satin+.17*grazing*grazing);
+  #ifdef GOWN_FOLD
+   outgoingLight=min(outgoingLight,vec3(.036,.36,.195));
+  #endif
   #ifdef GOWN_SKIRT
    outgoingLight+=vec3(.02,.121,.068)*.18*edge;
   #endif

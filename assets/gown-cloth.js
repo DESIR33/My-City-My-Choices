@@ -1,3 +1,5 @@
+import {selfContact} from './gown-contact.js';
+
 // Position-based dynamics on the cut pattern. We simulate a coarse lining
 // and transfer its displacement to the pleats, lace and embroidery. Each
 // half of a cape has open edges and its own shoulder attachment.
@@ -7,7 +9,7 @@ const fabrics={
  emerald:[18,12,.36,.31], black:[17,12,.34,.29],
  ruby:[21,15,.28,.19], gold:[23,14,.24,.14],
  ice:[15,10,.19,.09], amethyst:[16,11,.22,.13],
- cape:[12,9,.14,.06], veil:[13,10,.13,.05]
+ cape:[12,9,.14,.06], veil:[13,10,.13,.05], drape:[16,11,.24,.16]
 };
 
 export function clothSheet(style,cut,columns,rows,closed){
@@ -39,6 +41,7 @@ export function clothSheet(style,cut,columns,rows,closed){
   if(closed||x+1<columns)join(i,at(x+2,y),bend);
  }
  const edges=new Float32Array(links);
+ const separate=selfContact(columns,rows,closed,weight,closed?.008:.005);
  const position=new Float32Array(n),previous=new Float32Array(n);
  const goal=new Float32Array(n),before=new Float32Array(n),offset=new Float32Array(n);
  let ready=false,lastStep=0;
@@ -56,7 +59,7 @@ export function clothSheet(style,cut,columns,rows,closed){
 
  function advance(dt,floor,sample,reset=false){
   if(ready&&!reset&&dt<=0)return;
-  for(let i=0;i<n;i+=3)sample(rest[i],rest[i+1],rest[i+2],goal,i);
+  for(let i=0;i<n;i+=3)sample(rest[i],rest[i+1],rest[i+2],goal,i,style==='cape');
   if(!ready||reset||dt>.2){
    position.set(goal);previous.set(goal);before.set(goal);offset.fill(0);
    ready=true;lastStep=0;
@@ -77,6 +80,7 @@ export function clothSheet(style,cut,columns,rows,closed){
    for(let i=stride*3+1;i<n;i+=3)position[i]-=9.81*h*h;
    for(let pass=0;pass<3;pass++){
     constrain();
+    if(pass===2)separate(position,previous);
     for(let i=stride*3;i<n;i+=3){
      if(position[i+1]>floor)continue;
      position[i+1]=floor;
@@ -105,8 +109,9 @@ export function drapeCloth({panels,style}){
  const sheets=[],bindings=[];
  function sheet(panel,pattern,start){
   const {widthSegments:w,heightSegments:h}=pattern;
-  const closed=panel.sheet!=='cape';
-  const cols=Math.round(w/(closed?4:2)),rows=Math.round(h/(panel.sheet==='lining'?3:2));
+  const openSkirt=panel.sheet==='drape';
+  const closed=!openSkirt&&panel.sheet!=='cape';
+  const cols=Math.round(w/(openSkirt?6:closed?4:2)),rows=Math.round(h/(openSkirt||panel.sheet==='lining'?3:2));
   const sample=(x,y)=>{
    const i=(start+Math.round(y*h/rows)*(w+1)+Math.round(x*w/cols))*3;
    return panel.cut.subarray(i,i+3);
@@ -126,7 +131,10 @@ export function drapeCloth({panels,style}){
    const v=pattern?Math.floor((i-start)/(w+1))/pattern.heightSegments:min(1,max(0,-cut[j+1]/.83));
    const x=min(cols-1,Math.floor(u*cols)),y=min(rows-1,Math.floor(v*rows));
    const dx=u*cols-x,dy=v*rows-y;
-   const ease=min(1,max(0,-cut[j+1]*(panel.sheet==='cape'?5:3)));
+   // The folded attachment of an overskirt sits slightly below
+   // the waist. Keep it pinned in both the base and overlay binding.
+   const below=-cut[j+1]-(panel.sheet==='drape'?.02:0);
+   const ease=min(1,max(0,below*(panel.sheet==='cape'?5:3)));
    for(let q=0;q<4;q++){
     index[k+q]=grid.at(x+(q&1),y+(q>>1))*3;
     weights[k+q]=ease*(q&1?dx:1-dx)*(q&2?dy:1-dy);
@@ -139,12 +147,12 @@ export function drapeCloth({panels,style}){
  for(const panel of panels){
   panel.drift=new Float32Array(panel.cut.length);
   if(panel.sheet!=='cape')bind(panel,lining,0,panel.p.count,skirt===panel?skirt.patterns[0]:null);
-  if(panel.sheet==='veil'||panel.sheet==='cape'){
-   // The tulle has independent flutter, limited by the underlying dress.
+  if(panel.sheet&&panel.sheet!=='lining'){
+   // Outer panels have independent flutter, limited by the underlying dress.
    let start=0;
    for(const pattern of panel.patterns){
     const end=start+(pattern.widthSegments+1)*(pattern.heightSegments+1);
-    bind(panel,sheet(panel,pattern,start),start,end,pattern,panel.sheet==='veil'?.42:1);
+    bind(panel,sheet(panel,pattern,start),start,end,pattern,panel.sheet==='cape'?1:.42);
     start=end;
    }
   }

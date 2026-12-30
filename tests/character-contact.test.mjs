@@ -180,6 +180,8 @@ for(const wearer of [model,second]){
    // against every layer, including the bow, cape and raised decoration.
    const at=part=>data.source.getObjectByName('Bip02_'+part).getWorldPosition(new THREE.Vector3());
    const probe=new THREE.Raycaster();
+   const tulle=train.parent.getObjectByName('Tulle veil')?.geometry.attributes.position;
+   if(tulle)assert.equal(tulle.count,pos.count);
    const clear=(a,b)=>{
     const span=b.clone().sub(a);
     probe.far=span.length();
@@ -190,9 +192,15 @@ for(const wearer of [model,second]){
    for(let k=0;k<26;k++){
     const yaw=k<9?0:k<18?(k-9)*.18:-.74;
     const step=k<15?.06:.127;
+    wearer.rotation.y=yaw;
     wearer.position.x+=Math.sin(yaw)*step;wearer.position.z+=Math.cos(yaw)*step;
     characters.update(1/30,wearer);
     wearer.updateMatrixWorld(true);
+    if(tulle)for(let i=0;i<pos.count;i++){
+     const x=pos.getX(i),z=pos.getZ(i);
+     const outside=x*(tulle.getX(i)-x)+z*(tulle.getZ(i)-z);
+     assert.ok(outside>.0019*Math.sqrt(x*x+z*z),style+' tulle stays outside after contact');
+    }
     if(k%3)continue;
     for(const side of ['L_','R_']){
      clear(at(side+'Hand'),at(side+'Finger22'));

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {settleTulle} from './gown-contact.js';
 import {drapeCloth} from './gown-cloth.js';
 
 const {sin,cos,max,min,abs,hypot}=Math;
@@ -196,7 +197,7 @@ export function gownMotion(actor,data,joint,size){
   // On narrow cuts carry the leading foot's displacement up to the
   // knee. This lets the folds advance together before the contact pass.
   const wide=style==='emerald'||style==='ice';
-  const stepOut=wide?0:max(0,max(arms[0].toe.z,arms[1].toe.z)-(style==='gold'?.106:.19)*size);
+  const stepOut=wide?0:max(0,max(arms[0].toe.z,arms[1].toe.z)-.19*size);
   const stepBack=wide?0:max(0,-min(arms[0].foot.z,arms[1].foot.z)-.126*size);
   tilt.copy(root.quaternion).invert();
   // Sample a continuum of twists from the fixed waist to the trailing
@@ -214,7 +215,7 @@ export function gownMotion(actor,data,joint,size){
   }
   // Drive the low-resolution cloth and the original cut with the same
   // stride. In the solver, one metre is one pattern metre on every rig.
-  function guide(x,y,z,out,i){
+  function guide(x,y,z,out,i,cape){
    if(y>=0){out[i]=x;out[i+1]=y;out[i+2]=z;return;}
    const t=min(1,-y/.83),k=t*bands,j=min(bands-1,k|0),f=k-j;
    const row=rings[j],next=rings[j+1];
@@ -224,21 +225,33 @@ export function gownMotion(actor,data,joint,size){
    out[i+1]=(-drop*t+lerp(row.lift,next.lift,f))/size;
    const knee=max(0,lerp(kneeR.z,kneeL.z,fade(x,-.13,.13))-waist.z);
    const advance=knee*.63*fade(z,0,.12)*sin(Math.PI*t);
-   const reach=wide?0:lerp(row.reach,next.reach,f)*(stepOut*fade(z,.01,.19)-stepBack*fade(-z,.01,.22));
+   // Foot reach acts on the skirt. Pulling an already trailing cape
+   // by the same amount stretches the train on every backswing.
+   const reach=wide||cape?0:lerp(row.reach,next.reach,f)*(stepOut*fade(z,.01,.19)-stepBack*fade(-z,.01,.22));
    out[i+2]=(c*z-s*x)*scale+(lerp(row.dz,next.dz,f)+advance+reach)/size;
   }
   active.simulate??=drapeCloth(active);
   active.simulate(dt,-drop/size,guide,lag.reset);
   lag.reset=false;
-  for(const {p,cut,drift,geometry} of panels){
+  // The lining is sewn first. Save its pose in pattern metres before
+  // applying the same shoe and hand constraints to the whole stack.
+  const support=active.support??=new Float32Array(panels[0].cut.length);
+  const lining=panels[0];
+  for(const {p,cut,drift,geometry,sheet,contact} of panels){
    const a=p.array;
    for(let i=0;i<a.length;i+=3){
     const x=cut[i],y=cut[i+1],z=cut[i+2];
-    if(y>=0)continue;
+    if(y>=0){
+     if(sheet==='lining'){support[i]=x;support[i+2]=z;}
+     continue;
+    }
     if(rest){a[i]=x*.62;a[i+1]=y;a[i+2]=z*.46;continue;}
     const t=min(1,-y/.83),follow=fade(t,.025,.69);
-    guide(x,y,z,a,i);
-    let px=(a[i]+drift[i])*size,py=(a[i+1]+drift[i+1])*size,pz=(a[i+2]+drift[i+2])*size;
+    guide(x,y,z,a,i,sheet==='cape');
+    a[i]+=drift[i];a[i+2]+=drift[i+2];
+    if(sheet==='lining'){support[i]=a[i];support[i+2]=a[i+2];}
+    if(contact)contact(a,i,support,.006);
+    let px=a[i]*size,py=(a[i+1]+drift[i+1])*size,pz=a[i+2]*size;
     if(seated){
      px=x*size*.69;pz=z*.58*size+min(.36*size,kneeL.z-waist.z)*follow;
     }else if(t>.36){
@@ -246,7 +259,7 @@ export function gownMotion(actor,data,joint,size){
       const boundary=max(shoeLimit(nx,nz,py,arms[0]),shoeLimit(nx,nz,py,arms[1]));
       // Preserve radial ordering through contact so lining, flounces
       // and overlay cannot all collapse onto the same shoe surface.
-      const spacing=wide?0:.16*max(0,length-.14*size);
+      const spacing=wide?0:.12*max(0,length-.14*size);
       const extra=positive(boundary-length+spacing,.044*size);
       px+=nx*extra;pz+=nz*extra;
     }
@@ -262,9 +275,14 @@ export function gownMotion(actor,data,joint,size){
     target.set(px,max(-drop,py),pz).applyQuaternion(tilt).divide(root.scale);
     a[i]=target.x;a[i+1]=target.y;a[i+2]=target.z;
    }
+   if(sheet==='veil'&&!rest&&!seated){
+    const {widthSegments,heightSegments}=lining.patterns[0];
+    settleTulle(lining.p.array,a,widthSegments,heightSegments);
+   }
    p.needsUpdate=true;
-   if(geometry)updateNormals(geometry);
+   if(geometry&&sheet!=='lining')updateNormals(geometry);
   }
+  updateNormals(lining.geometry);
  }
  return {update,release,reset:spring.reset};
 }

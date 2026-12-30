@@ -104,6 +104,21 @@ export function gownTrim(style,bust,sweep){
     leaf.p.addScaledVector(V(cos(a),0,-sin(a)),side*.009);
     gem(leaf,silver,.011-.005*t,-side*.8,.37);
    }
+   // Taper two pairs of branches away from the central silver thread.
+   for(let branch=0;branch<4;branch++){
+    const side=branch%2?1:-1,start=.18+.135*branch;
+    const sprig=t=>{
+     const f=start+.29*t;
+     const turn=a+.068*sin(f*4+i)+side*(.113*t+.021*sin(PI*t));
+     return skirt(turn,length*f,.019+.036*length*f);
+    };
+    cord(sprig,8,silver,.00095);
+    for(let k=1;k<=5;k++){
+     const leaf=sprig(k/5),dir=k%2?1:-1;
+     leaf.p.addScaledVector(V(cos(a),0,-sin(a)),dir*.0045);
+     gem(leaf,k%2?0xe4f3ff:silver,.0078-.0006*k,.74*dir-.43*side,.34);
+    }
+   }
    const crystal=stem(1);
    spray(crystal,silver,.009,6);
    for(let k=0;k<5;k++)gem(skirt(a+.14*sin(i*6+k),length+.039*k,.034),silver,.005);

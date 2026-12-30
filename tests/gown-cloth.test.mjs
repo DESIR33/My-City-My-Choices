@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {clothSheet,drapeCloth} from '../assets/gown-cloth.js';
+import {selfContact,layerContact} from '../assets/gown-contact.js';
 
 const pattern=(i,j)=>[i*.06,-j*.1,0];
 function guide(x,y,z,out,i){
@@ -61,4 +62,77 @@ test('The two open cape panels can move independently of the lining and each oth
  assert.deepEqual(shaken.subarray(0,half),cape.drift.subarray(0,half));
  assert.ok(shaken.subarray(half).some((v,i)=>Math.abs(v-cape.drift[half+i])>.005));
  assert.ok(lining.drift.every(Number.isFinite));
+});
+
+test('A folded corner stays on its previous side of the cloth and shares pressure with movable stitches',()=>{
+ const p=new Float32Array(4*4*3),mass=new Float32Array(16);
+ for(let i=0;i<16;i++)p.set(pattern(i%4,Math.floor(i/4)),3*i);
+ // Bring the last corner across a pinned triangle, then let the
+ // triangle give way under it. The normal points along positive Z.
+ const tip=45;
+ p.set([.015,-.025,.001],tip);
+ const old=p.slice();old[tip+2]=-.006;
+ mass[15]=1;
+ const resolve=selfContact(3,3,false,mass,.008);
+ resolve(p,old);
+ assert.ok(Math.abs(p[tip+2]+.008)<1e-6);
+ assert.deepEqual(p.slice(0,tip),old.slice(0,tip));
+ p[tip+2]=.001;
+ mass[4]=1;
+ resolve(p,old);
+ assert.ok(p[14]>0&&p[tip+2]>-.008);
+ assert.ok(Math.abs(p[tip+2]-.25*p[14]+.008)<1e-6);
+ assert.deepEqual(p.slice(0,12),old.slice(0,12));
+});
+
+test('A sewn neighbour is excluded across a wrapped seam and collapsed faces stay finite',()=>{
+ const mass=new Float32Array(12);mass[5]=1;
+ const p=new Float32Array(36);
+ for(let i=0;i<12;i++)p.set(pattern(i%6,Math.floor(i/6)),3*i);
+ p.set([.015,-.02,.001],15);
+ p.set(p.subarray(6,9),9);
+ const old=p.slice();
+ selfContact(6,1,true,mass,.008)(p,old);
+ assert.deepEqual(p,old);
+ selfContact(5,1,false,mass,.008)(p,old);
+ assert.ok(p[17]>.0079&&p.every(Number.isFinite));
+});
+
+test('The two lining triangles provide sliding support without pulling raised fabric down',()=>{
+ const support=layerContact({widthSegments:1,heightSegments:1},[.25,.25,.75,.75,1.25,.25]);
+ const base=[0,0,.1,0,0,.3,0,-1,.3,0,-1,.9];
+ const shell=[.12,0,.1,.14,-1,.3,.2,0,.76];
+ for(let i=0;i<9;i+=3)support(shell,i,base,.006);
+ assert.ok(Math.abs(shell[2]-.206)<1e-6);
+ assert.ok(Math.abs(shell[5]-.606)<1e-6);
+ assert.equal(shell[0],.12);
+ assert.equal(shell[8],.76);
+ base[2]+=.1;
+ support(shell,0,base,.006);
+ assert.ok(Math.abs(shell[2]-.256)<1e-6);
+});
+
+test('An open overskirt can move at its free edge while its waist and lining stay in place',async()=>{
+ const {makeGown}=await import('../assets/gowns.js');
+ const {CLOTHES}=await import('../assets/wardrobe.js');
+ const gown=makeGown(CLOTHES.find(item=>item.gown==='black'));
+ const advance=drapeCloth(gown);
+ const drape=gown.panels.find(p=>p.sheet==='drape');
+ const lining=gown.panels.find(p=>p.sheet==='lining');
+ const {widthSegments:w,heightSegments:h}=drape.patterns[0];
+ const edge=3*h*(w+1);
+ assert.ok(drape.contact);
+ const pull=(force)=>{
+  advance(0,-.83,guide,true);
+  for(let k=0;k<9;k++)advance(1/60,-.83,(x,y,z,out,i)=>{
+   const corner=x===drape.cut[edge]&&y===drape.cut[edge+1]&&z===drape.cut[edge+2];
+   guide(x,y,z+(corner?force:0),out,i);
+  });
+ };
+ pull(0);
+ const resting=lining.drift.slice(),before=drape.drift.slice();
+ pull(.13);
+ assert.deepEqual(lining.drift,resting);
+ assert.ok(drape.drift.slice(0,3*(w+1)).every(x=>x===0));
+ assert.ok(Math.abs(drape.drift[edge+2]-before[edge+2])>.003);
 });
