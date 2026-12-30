@@ -2,6 +2,7 @@
 // from the city, so nothing outside is near enough to draw. Its door is on the building beside Thread & Sole.
 import * as THREE from 'three';
 import {decorateHall,decorateDoor} from './party-decor.js';
+import {loadRoomLight,lightPeople} from './party-light.js';
 import {dressGuest} from './party-dress.js';
 const PHOTO_Z=-4.4,X=2600,Z=60,W=16,D=13,H=5.4,FLOOR=.1,at=(x,z)=>Object.freeze({x:X+x,z:Z+z});
 export const PARTY_HALL=Object.freeze({name:'Maple Hall',x:X,z:Z,door:Object.freeze({x:18,z:42.2}),inside:at(0,3.9),exit:at(0,6),photo:at(0,PHOTO_Z)});
@@ -18,6 +19,7 @@ const GUESTS=Object.freeze([
  {id:'seated-1',model:'f15',seat:0},{id:'seated-2',model:'m08',seat:1},
  {id:'chat-1',model:'f02',x:-2.9,z:-.5,heading:Math.PI*.72,ambient:'talk',turn:0},{id:'chat-2',model:'m04',x:-2,z:-1.3,heading:-Math.PI*.28,ambient:'talk',turn:1}
 ].map(g=>Object.freeze(g.seat==null?g:{...g,x:CHAIRS[g.seat][0],z:CHAIRS[g.seat][1],heading:CHAIRS[g.seat][2]})));
+export const HALL_LAYOUT=Object.freeze({w:W,d:D,h:H,floor:FLOOR,tables:TABLES,piano:PIANO,chairs:CHAIRS,photoZ:PHOTO_Z});
 export const partyGuests=mobile=>GUESTS.slice(0,mobile?6:8);
 const POSE={clara:[.66,-.04,-.12],ivy:[-.6,0,.12],theo:[-1.15,-.5,.2]};
 
@@ -26,9 +28,9 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
  groundSurfaces.push({minX:X-W/2,maxX:X+W/2,minZ:Z-D/2,maxZ:Z+D/2,top:FLOOR,kind:'tile'});
  const list=partyGuests(mobile).map(g=>({...g,x:X+g.x,z:Z+g.z})),actors=new Map();
  const furniture=[...TABLES.map(t=>[t.x,t.z,t.w,t.d]),...CHAIRS.map(c=>[c[0],c[1],.46,.46]),[PIANO.x,PIANO.z+.3,1.6,3.1],[-2.75,-5.35,.5,.5],[2.75,-5.35,.5,.5]].map(([x,z,w,d])=>({minX:X+x-w/2,maxX:X+x+w/2,minZ:Z+z-d/2,maxZ:Z+z+d/2}));
- let work=null,built=false,porch=null;
+ let work=null,built=false,porch=null,wasHere=false,frame=0;
  function build(all){
-  work??=decorateHall({w:W,d:D,h:H,floor:FLOOR,tables:TABLES,piano:PIANO,chairs:CHAIRS,photoZ:PHOTO_Z,mobile});
+  loadRoomLight();work??=decorateHall({...HALL_LAYOUT,mobile});
   do{const step=work.next();if(step.done){root.add(step.value);built=true;work=null;}}while(all&&!built);
  }
  // `last` is where the character system thinks someone was, so a jump across the room is not taken for a step.
@@ -48,13 +50,15 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
   return furniture.some(f=>x>f.minX-.3&&x<f.maxX+.3&&z>f.minZ-.3&&z<f.maxZ+.3)||list.some(g=>g.seat==null&&Math.hypot(x-g.x,z-g.z)<.55);
  }
  // `expected` is true while the invitation is open: the guests then load quietly as she nears the door.
- function update(position,{expected=false}={}){
+ function update(position,{expected=false,player=null}={}){
   const here=contains(position),soon=expected&&Math.hypot(position.x-PARTY_HALL.door.x,position.z-PARTY_HALL.door.z)<25;
   if((here||soon)&&!built)build(here);root.visible=here;
   if(expected&&!porch){porch=decorateDoor();porch.position.set(PARTY_HALL.door.x,-.07,PARTY_HALL.door.z);scene.add(porch);}if(porch)porch.visible=expected&&!here;
  if(here||soon)gather();
   for(const [,a] of actors){if(a.visible!==here)a.visible=here;}
   // One guest changes clothes per frame, before she is through the door if there is time.
+  // Rigs and gowns can arrive late, so look again now and then.
+  if(here!==wasHere||here&&++frame%20===0){lightPeople(here?[player,...actors.values()]:[],here);wasHere=here;}
   if(here||soon)for(const a of actors.values())if(!a.userData.character.formalDance&&dressGuest(a))break;
   if(soon&&!here)for(const [,a] of actors)if(!characters.prepare(a,{position:new THREE.Vector3(position.x,FLOOR,position.z)}))break;
  }

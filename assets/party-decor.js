@@ -3,7 +3,10 @@
 // the same warm way on a phone as on a computer without adding a single light to the city.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {roomSurface} from './party-light.js';
 const IVORY=0xc7ab8b,CREAM=0xb39674,GOLD=0xe9b456,PLUM=0x47132f,WINE=0x5b1739,WHITE=0xe3d4bd,EBONY=0x17131a,LEAF=0x4c6b45,ROSES=[0xf3c7c4,0xfaf0e4,0xe39aa4,0xf6ded2,0xc96f86];
+// What a painted colour is made of, so the shader can give it the right surface (see party-light.js).
+const FABRIC=new Map([[IVORY,5],[PLUM,1],[WINE,1],[0x5f1d42,1],[0x5a2f25,2]]);
 const mod=(i,n)=>((i%n)+n)%n;
 
 function kit(){
@@ -12,7 +15,7 @@ function kit(){
   const g=geometry.index?geometry.toNonIndexed():geometry.clone(),s=Array.isArray(scale)?new THREE.Vector3(...scale):new THREE.Vector3(scale,scale,scale);
   g.deleteAttribute('uv');g.applyMatrix4(m.compose(new THREE.Vector3(x,y,z),q.setFromEuler(e.set(rx,ry,rz,'YXZ')),s));if(kind==='crystal')g.computeVertexNormals();
   const p=g.attributes.position,data=new Float32Array(p.count*3);const shaded=typeof color==='function';if(!shaded)c.set(color);for(let i=0;i<p.count;i++){if(shaded)color(c,p.getY(i),i);data[i*3]=c.r;data[i*3+1]=c.g;data[i*3+2]=c.b;}
-  g.setAttribute('color',new THREE.BufferAttribute(data,3));parts[kind].push(g);
+  g.setAttribute('color',new THREE.BufferAttribute(data,3));const made=typeof color==='number'&&FABRIC.get(color)||(kind==='satin'?3:0);g.setAttribute('finish',new THREE.BufferAttribute(new Float32Array(p.count).fill(made),1));parts[kind].push(g);
  }
  const box=(color,x,y,z,w,h,d,kind='matte')=>put(kind,new THREE.BoxGeometry(w,h,d),color,x,y+h/2,z);
  return {parts,put,box};
@@ -28,14 +31,6 @@ function reflections(){
  shine=new THREE.DataTexture(data,w,h,THREE.RGBAFormat,THREE.FloatType);shine.mapping=THREE.EquirectangularReflectionMapping;shine.magFilter=shine.minFilter=THREE.LinearFilter;shine.needsUpdate=true;return shine;
 }
 const FINISH={matte:{roughness:.78,side:THREE.DoubleSide},satin:{roughness:.3,envMapIntensity:.45},gold:{roughness:.24,metalness:1,envMapIntensity:1.15},crystal:{roughness:.04,metalness:1,envMapIntensity:1.25}};
-function lampGlow(material,strength){
- material.onBeforeCompile=shader=>{
-  shader.uniforms.lampStrength={value:strength};
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float lamp;varying float vLamp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLamp=lamp;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLamp;uniform float lampStrength;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.55)*vLamp*lampStrength;');
- };
- material.customProgramCacheKey=()=>'party-lamp';return material;
-}
 function shadeByLamps(g,lamps){
  const p=g.attributes.position.array,n=g.attributes.normal.array,count=p.length/3,out=new Float32Array(count);
  for(let i=0,k=0;i<count;i++,k+=3){let sum=0;for(const l of lamps){const dx=l.x-p[k],dy=l.y-p[k+1],dz=l.z-p[k+2],dd=dx*dx+dy*dy+dz*dz+1e-4,facing=(dx*n[k]+dy*n[k+1]+dz*n[k+2])/Math.sqrt(dd);sum+=l.power*(facing>0?.22+.78*facing:.22)/(1+dd*.55);}out[i]=sum<1.6?sum:1.6;}
@@ -44,7 +39,7 @@ function shadeByLamps(g,lamps){
 function* assemble(parts,lamps=[],strength=.95){
  const meshes=[];for(const [kind,list] of Object.entries(parts)){if(!list.length)continue;
   const g=mergeGeometries(list),solid=kind!=='glow',material=solid?new THREE.MeshStandardMaterial({vertexColors:true,...FINISH[kind],...(kind==='matte'?{}:{envMap:reflections()})}):new THREE.MeshBasicMaterial({vertexColors:true});
-  yield;if(solid&&lamps.length){shadeByLamps(g,lamps);lampGlow(material,strength*({gold:.45,crystal:.12}[kind]??1));}
+  yield;if(solid&&lamps.length){shadeByLamps(g,lamps);roomSurface(material,{strength:strength*({gold:.45,crystal:.12}[kind]??1),kind});}
   const mesh=new THREE.Mesh(g,material);mesh.name='Maple Hall '+kind;mesh.castShadow=kind==='matte'||kind==='satin';mesh.receiveShadow=solid;mesh.userData.cameraIgnore=true;meshes.push(mesh);yield;
  }
  return meshes;
@@ -176,8 +171,8 @@ export function* decorateHall({w:W,d:D,h:H,floor:F,tables,piano:P,chairs,photoZ,
  // The same room upside down below a clear polish makes the marble shine.
  {const below=new THREE.Group();below.name='Marble reflection';below.scale.y=-1;below.position.y=2*F;for(const m of solid){const r=new THREE.Mesh(m.geometry,m.material);r.userData.cameraIgnore=true;below.add(r);}group.add(below);}
  const g=new THREE.PlaneGeometry(W,D,Math.round(30*R),Math.round(24*R)).rotateX(-Math.PI/2).translate(0,F,0);shadeByLamps(g,lamps);
- const floor=new THREE.Mesh(g,lampGlow(new THREE.MeshStandardMaterial({map:marble(W,D,mobile),roughness:mobile?.38:.2,envMap:reflections(),envMapIntensity:.25,transparent:true,opacity:mobile?.88:.86}),mobile?.26:.5));floor.name='Marble floor';floor.receiveShadow=true;floor.renderOrder=-5;floor.userData.cameraIgnore=true;group.add(floor);
- const sign=plaque('MAPLE SCHOOL DANCE',3.5,.5);sign.position.set(0,F+4.02,N+.2);group.add(sign);group.add(sparkle(H,F,N,photoZ,mobile));return group;
+ const floor=new THREE.Mesh(g,roomSurface(new THREE.MeshStandardMaterial({map:marble(W,D,mobile),roughness:mobile?.38:.2,envMap:reflections(),envMapIntensity:.25,transparent:true,opacity:mobile?.88:.86}),{strength:mobile?.26:.5,kind:'floor'}));floor.name='Marble floor';floor.receiveShadow=true;floor.renderOrder=-5;floor.userData.cameraIgnore=true;group.add(floor);
+ const sign=plaque('MAPLE SCHOOL DANCE',3.5,.5);sign.position.set(0,F+4.02,N+.2);group.add(sign);group.userData.lamps=lamps;group.add(sparkle(H,F,N,photoZ,mobile));return group;
 }
 // Rose petals drifting down by the arch, gold dust in the lamplight and glints on the crystal: one draw, moved on the GPU.
 function sparkle(H,F,N,photoZ,mobile){
