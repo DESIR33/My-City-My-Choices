@@ -258,7 +258,7 @@ Status: merged in PR #51 and included in private Site version 73. Owner decision
 
 Owning any of the six ball gowns brings an invitation from Clara, delivered as a note from Thread & Sole and kept in the city menu. It names Maple Hall, whose door is on the building beside the shop, and says a gown is required. Without a gown on, the door sends the player to Thread & Sole; wearing it uses the existing wardrobe panel at the mirror. Inside are four conversations (Clara, Theo, Ivy, Mrs. Bell), each with two or three replies and one good outcome per reply: tip money, a hair ribbon or a kind word. When all four are done, a photo under the arch of roses closes the visit, pays everything in one step and shows a framed picture with a Save button, the rewards and what Clara remembers. A visit pays $0 to $2 at the Sprout level, scaled like courier pay and put straight into the wallet. The next invitation comes on a later business day. `ribbon-rose` is a wardrobe gift: no price, never in the shop, worn in place of a hat, given once.
 
-Maple Hall is a 16 by 13 m ballroom in ivory, gold and plum velvet: inlaid marble, panelled walls, fluted columns, three crystal chandeliers, arched evening windows, a rose arch, a grand piano and a banquet table. `party-decor.js` draws all of it from code, merged into one mesh per finish. Lamplight is computed per vertex, so no lights are added. A mirrored copy of the room under a slightly clear floor gives the marble its reflection, and phones use fewer pieces. The hall is built one step per frame as the player nears the door.
+Maple Hall is a 16 by 13 m ballroom in ivory, gold and plum velvet: inlaid marble, panelled walls, fluted columns, three crystal chandeliers, arched evening windows, a rose arch, a grand piano and a banquet table. `party-decor.js` draws all of it from code, merged into one mesh per finish. Lamplight is computed per vertex, so no lights are added. A mirrored copy of the room under a slightly clear floor gives the marble its reflection, and phones use fewer pieces. The hall is built one step per frame as the player nears the door. `party-dress.js` puts the guests in evening clothes: their own clothing texture is repainted on a copy (dinner jackets, white shirts, bow ties, velvet and satin) and women get a floor-length skirt fitted to the measured waist and hips, or draped over the lap when seated. The same people on the street are unchanged.
 
 The step card shows the dance while an invitation is open and the first job otherwise. Leaving early or reloading keeps the answers; the player returns to the door and can go back in.
 
@@ -460,7 +460,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `wardrobe.js`, `clothing-world.js`, `boutique.js`, `shop-gallery.js`, `shop-lighting.js`, `shop-type.js`, `shop-collection.js`, `shop-salon.js`, `tailoring.js`, `dressmaking.js`, `gowns.js`, `gown-fabric.js`, `gown-trim.js`, `gown-motion.js`, `gown-cloth.js`, `gown-contact.js`, `hem-shadow.js`, `formal-body.js`, `formal-jewels.js` | Catalogue and ownership, Thread & Sole, home closet, fitting room, skinned clothing detail and adjustment gestures. Covered by wardrobe, boutique, gown cloth, character and story tests |
 | `courier-jobs.js`, `courier-visuals.js`, `city-navigation.js` | Delivery state/receipts, parcel/markers, road/sidewalk routing; courier-jobs/courier-visuals/city-navigation tests |
 | `crowd-life.js` | Ambient and seated clip lists, loner/conversation/seated schedules, phone crowd limits; crowd-life and seated-life tests |
-| `party-quest.js`, `party-hall.js`, `party-decor.js` | School dance rules, conversations and once-per-visit rewards; the hall's bounds, guests and photo pose; the ballroom and door decorations; party-quest/party-hall/story-flow tests |
+| `party-quest.js`, `party-hall.js`, `party-decor.js`, `party-dress.js` | School dance rules, conversations and once-per-visit rewards; the hall's bounds, guests and photo pose; the ballroom and door decorations; the guests' evening clothes; party-quest/party-hall/party-dress/story-flow tests |
 | `sidewalk-walkers.js`, `town-figures.js` | Pavement network, walker pool, signals and avoidance; seated guests and shoppers; sidewalk-walkers/town-figures tests |
 | `character-roster.js`, `pets.js`, `assets/characters/crowd/`, `assets/pets/` | Model roster, crowd picks, specular-to-roughness curve; pet wandering/following, yard and lawn spots, model fitting; people-pets tests |
 | `civic-exteriors.js`, `facade-kit.js` | New-look cafe, bakery, clothing store and stations, and shared wall, window, awning and lettering tools; civic-exteriors tests |
@@ -680,6 +680,17 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-30: Evening clothes for the dance guests
+
+- Request / reason: owner asked to keep refining the venue. The guests' everyday clothes had become its weakest part.
+- Result and status: implemented on branch `party-quest` (PR #119), proposed for merge. Not merged or published.
+- Affected files / systems: new `assets/party-dress.js`, `tests/party-dress.test.mjs`; `assets/party-hall.js` (one guest is dressed per frame as the player nears the door; Theo is now `m03`, whose blazer makes a proper dinner jacket, his old model `m04` is in the talking pair, and `f15` replaces the guest in shorts); party-hall tests.
+- Decisions: no new models or image files. Clothing zones are measured on each model's texture sheet, so a changed or re-exported crowd model needs its zones checked. Whatever a long skirt covers is cut from the texture copy, so nothing can poke through. The skirt hangs from the pelvis, which suits standing guests only; do not let a dressed guest walk without changing this.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 341/341. The whole quest again by tap at 1024x768. Every guest inspected up close, plus tablet and New look views and the photo, as software renders.
+- Cost: phone profile in the hall with guests 92 draws and 0.42M triangles. Each dressed guest adds one 1024-pixel texture. The longest single step of building and dressing on the walk to the door was 107 ms on the computer profile and 87 ms on the phone profile here, with a software renderer. No GPU or device frame rate and no Site parity check.
+- Remaining work / decisions: guests are not reflected in the floor. Device checks on the M4, iPhone and iPad.
 
 ### 2026-12-30: Ballroom refinements
 

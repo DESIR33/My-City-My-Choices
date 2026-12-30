@@ -12,7 +12,7 @@ import {createTownFigures} from '../assets/town-figures.js';
 
 globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>new Proxy({},{get:()=>()=>({width:1})})})};
 const make=(mobile=false)=>{const scene=new THREE.Scene(),groundSurfaces=[],characters=createCharacterSystem(scene,{onError:()=>{},baseURL:'file:///nowhere/',detailRadius:100,detailConcurrency:1,crowdLimit:CROWD_LIMITS[mobile?'mobile':'desktop']});return {scene,groundSurfaces,characters,hall:createPartyHall({scene,characters,groundSurfaces,mobile})};};
-const phone=['f02','m03','f04','m04','f12','m08','fc02','mc02','fp02'];
+const phone=['f02','m03','f04','m04','m08','fc02','fp02','f15'];
 
 test('A modest guest list with the party model as host, and nobody a phone cannot show',()=>{
  for(const mobile of [false,true]){

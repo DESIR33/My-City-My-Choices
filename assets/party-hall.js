@@ -2,20 +2,21 @@
 // from the city, so nothing outside is near enough to draw. Its door is on the building beside Thread & Sole.
 import * as THREE from 'three';
 import {decorateHall,decorateDoor} from './party-decor.js';
+import {dressGuest} from './party-dress.js';
 const PHOTO_Z=-4.4,X=2600,Z=60,W=16,D=13,H=5.4,FLOOR=.1,at=(x,z)=>Object.freeze({x:X+x,z:Z+z});
 export const PARTY_HALL=Object.freeze({name:'Maple Hall',x:X,z:Z,door:Object.freeze({x:18,z:42.2}),inside:at(0,3.9),exit:at(0,6),photo:at(0,PHOTO_Z)});
 const LEFT=-Math.PI/2,RIGHT=Math.PI/2,SEAT=.465;
 const CHAIRS=[[-6.6,1.95,RIGHT],[-6.6,3.75,RIGHT],[6.6,1.95,LEFT],[6.6,3.75,LEFT]];
 // The banquet table, then a small round one between each pair of chairs.
 const TABLES=[{x:-6.5,z:-2.4,w:1.1,d:3.3},{x:-6.6,z:2.85,w:.7,d:.7},{x:6.6,z:2.85,w:.7,d:.7}],PIANO={x:5.9,z:-3.1};
-// The first four have something to say. Everyone but the host is already part of a phone's small crowd.
+// The first four have something to say. The host and the first seated guest are the only two outside a phone's small street crowd.
 const GUESTS=Object.freeze([
  {id:'clara',model:'fp02',x:1.7,z:1.5,heading:0,talk:true},
- {id:'theo',model:'m04',x:4.25,z:-2.2,heading:LEFT,talk:true},
+ {id:'theo',model:'m03',x:4.25,z:-2.2,heading:LEFT,talk:true},
  {id:'ivy',model:'fc02',seat:2,talk:true},
  {id:'bell',model:'f04',x:-5.2,z:-2.4,heading:RIGHT,talk:true},
- {id:'seated-1',model:'f12',seat:0},{id:'seated-2',model:'m08',seat:1},
- {id:'chat-1',model:'f02',x:-2.9,z:-.5,heading:Math.PI*.72,ambient:'talk',turn:0},{id:'chat-2',model:'m03',x:-2,z:-1.3,heading:-Math.PI*.28,ambient:'talk',turn:1}
+ {id:'seated-1',model:'f15',seat:0},{id:'seated-2',model:'m08',seat:1},
+ {id:'chat-1',model:'f02',x:-2.9,z:-.5,heading:Math.PI*.72,ambient:'talk',turn:0},{id:'chat-2',model:'m04',x:-2,z:-1.3,heading:-Math.PI*.28,ambient:'talk',turn:1}
 ].map(g=>Object.freeze(g.seat==null?g:{...g,x:CHAIRS[g.seat][0],z:CHAIRS[g.seat][1],heading:CHAIRS[g.seat][2]})));
 export const partyGuests=mobile=>GUESTS.slice(0,mobile?6:8);
 const POSE={clara:[.66,-.04,-.12],ivy:[-.6,0,.12],theo:[-1.15,-.5,.2]};
@@ -51,6 +52,8 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
   if(expected&&!porch){porch=decorateDoor();porch.position.set(PARTY_HALL.door.x,-.07,PARTY_HALL.door.z);scene.add(porch);}if(porch)porch.visible=expected&&!here;
  if(here||soon)gather();
   for(const [,a] of actors){if(a.visible!==here)a.visible=here;}
+  // One guest changes clothes per frame, before she is through the door if there is time.
+  if(here||soon)for(const a of actors.values())if(!a.userData.character.formalDance&&dressGuest(a))break;
   if(soon&&!here)for(const [,a] of actors)if(!characters.prepare(a,{position:new THREE.Vector3(position.x,FLOOR,position.z)}))break;
  }
  // Gathers the host and two guests around her under the arch. Returns the way back.
