@@ -25,9 +25,10 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
  groundSurfaces.push({minX:X-W/2,maxX:X+W/2,minZ:Z-D/2,maxZ:Z+D/2,top:FLOOR,kind:'tile'});
  const list=partyGuests(mobile).map(g=>({...g,x:X+g.x,z:Z+g.z})),actors=new Map();
  const furniture=[...TABLES.map(t=>[t.x,t.z,t.w,t.d]),...CHAIRS.map(c=>[c[0],c[1],.46,.46]),[PIANO.x,PIANO.z+.3,1.6,3.1],[-2.75,-5.35,.5,.5],[2.75,-5.35,.5,.5]].map(([x,z,w,d])=>({minX:X+x-w/2,maxX:X+x+w/2,minZ:Z+z-d/2,maxZ:Z+z+d/2}));
- let built=false,porch=null;
- function build(){
-  built=true;root.add(decorateHall({w:W,d:D,h:H,floor:FLOOR,tables:TABLES,piano:PIANO,chairs:CHAIRS,photoZ:PHOTO_Z,mobile}));
+ let work=null,built=false,porch=null;
+ function build(all){
+  work??=decorateHall({w:W,d:D,h:H,floor:FLOOR,tables:TABLES,piano:PIANO,chairs:CHAIRS,photoZ:PHOTO_Z,mobile});
+  do{const step=work.next();if(step.done){root.add(step.value);built=true;work=null;}}while(all&&!built);
  }
  // `last` is where the character system thinks someone was, so a jump across the room is not taken for a step.
  const settle=a=>a.userData.character.last?.set(a.position.x,a.position.z);
@@ -46,7 +47,7 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
  // `expected` is true while the invitation is open: the guests then load quietly as she nears the door.
  function update(position,{expected=false}={}){
   const here=contains(position),soon=expected&&Math.hypot(position.x-PARTY_HALL.door.x,position.z-PARTY_HALL.door.z)<25;
-  if((here||soon)&&!built)build();root.visible=here;
+  if((here||soon)&&!built)build(here);root.visible=here;
   if(expected&&!porch){porch=decorateDoor();porch.position.set(PARTY_HALL.door.x,-.07,PARTY_HALL.door.z);scene.add(porch);}if(porch)porch.visible=expected&&!here;
  if(here||soon)gather();
   for(const [,a] of actors){if(a.visible!==here)a.visible=here;}

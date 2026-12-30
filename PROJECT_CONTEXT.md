@@ -258,7 +258,7 @@ Status: merged in PR #51 and included in private Site version 73. Owner decision
 
 Owning any of the six ball gowns brings an invitation from Clara, delivered as a note from Thread & Sole and kept in the city menu. It names Maple Hall, whose door is on the building beside the shop, and says a gown is required. Without a gown on, the door sends the player to Thread & Sole; wearing it uses the existing wardrobe panel at the mirror. Inside are four conversations (Clara, Theo, Ivy, Mrs. Bell), each with two or three replies and one good outcome per reply: tip money, a hair ribbon or a kind word. When all four are done, a photo under the arch of roses closes the visit, pays everything in one step and shows a framed picture with a Save button, the rewards and what Clara remembers. A visit pays $0 to $2 at the Sprout level, scaled like courier pay and put straight into the wallet. The next invitation comes on a later business day. `ribbon-rose` is a wardrobe gift: no price, never in the shop, worn in place of a hat, given once.
 
-Maple Hall is a 16 by 13 m ballroom in ivory, gold and plum velvet: inlaid marble, panelled walls, fluted columns, three crystal chandeliers, arched evening windows, a rose arch, a grand piano and a banquet table. `party-decor.js` draws all of it from code, merged into one mesh per finish. Lamplight is computed per vertex, so no lights are added. On computers a mirrored copy of the room under a slightly clear floor gives the marble its reflection; phones skip it and use fewer pieces.
+Maple Hall is a 16 by 13 m ballroom in ivory, gold and plum velvet: inlaid marble, panelled walls, fluted columns, three crystal chandeliers, arched evening windows, a rose arch, a grand piano and a banquet table. `party-decor.js` draws all of it from code, merged into one mesh per finish. Lamplight is computed per vertex, so no lights are added. A mirrored copy of the room under a slightly clear floor gives the marble its reflection, and phones use fewer pieces. The hall is built one step per frame as the player nears the door.
 
 The step card shows the dance while an invitation is open and the first job otherwise. Leaving early or reloading keeps the answers; the player returns to the door and can go back in.
 
@@ -680,6 +680,17 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-30: Ballroom refinements
+
+- Request / reason: owner asked to keep refining the venue.
+- Result and status: implemented on branch `party-quest` (PR #119), proposed for merge. Not merged or published.
+- Affected files / systems: `assets/party-decor.js`, `assets/party-hall.js`, party-hall tests. From close-up review: crystal is reflective instead of flat white; the banquet cloth has folds, gold swags and tassels, and no gap at its edge; roses have shaded petals; the carpet stops at the marble star; curtain hems and ceiling trim no longer show stray lines; the side walls have framed panels and lamps. New: drifting petals, gold dust and glints on the chandeliers, all in one draw and still when the device asks for reduced motion. Phones and tablets now get the floor reflection.
+- Decisions: the hall is built in about 20 steps, one per frame, while the player walks up to the door. The slowest step took 74 ms in Node on this machine; one uninterrupted build took about 370 ms. Entering before it is done finishes it at once.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 337/337. The whole quest again by tap at 430x800. Close-ups and wide views inspected as software renders in classic, New look and the phone profile.
+- Frame cost in the hall with guests, software renderer: computer 199 draws and 4.45M triangles, script time 9.2 ms. Phone profile 90 draws and 0.42M triangles, script time 7 to 12 ms (the street outside: 1,297 draws and 3.65M). No GPU or device frame rate and no Site parity check.
+- Remaining work / decisions: guests are not reflected in the floor and still wear their everyday scanned clothes. Device checks on the M4, iPhone and iPad.
 
 ### 2026-12-30: A ballroom for the school dance
 

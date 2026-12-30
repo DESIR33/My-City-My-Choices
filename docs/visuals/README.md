@@ -242,7 +242,7 @@ Full game, classic look, software renders.
 
 ## Maple Hall as a ballroom
 
-The same quest after the hall was rebuilt: from the door, towards the banquet, towards the piano, and on a
-tablet. Full game, classic look, software renders. The hall in the picture above is the earlier version.
+The same quest after the hall was rebuilt: from the door on a tablet, the star in
+the marble, the banquet side and a chandelier. Full game, classic look, software renders. The hall in the picture above is the earlier version.
 
 ![Ballroom with chandeliers, marble floor, flower arch and piano](school-dance-ballroom.webp)

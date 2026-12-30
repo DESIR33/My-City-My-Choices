@@ -59,7 +59,7 @@ test('For the photo the host and two guests stand beside her, then everyone goes
 });
 
 test('The room is cheap to draw and adds no lights',()=>{
- const {scene,hall}=make();hall.update(PARTY_HALL.inside);let draws=0,lights=0;hall.root.traverse(o=>{if(o.isMesh)draws++;if(o.isLight)lights++;});assert.ok(draws<=13,draws+' draws');assert.equal(lights,0);let tris=0;hall.root.traverse(o=>{if(o.isMesh)tris+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});const phone=make(true);phone.hall.update(PARTY_HALL.inside);let few=0,phoneDraws=0;phone.hall.root.traverse(o=>{if(o.isMesh){phoneDraws++;few+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});console.log('hall triangles',Math.round(tris),'phone',Math.round(few));assert.ok(tris<420000);assert.ok(few<130000&&phoneDraws<=8,few+' '+phoneDraws);assert.ok(hall.lampRoom().lamps.length);
+ const {scene,hall}=make();hall.update(PARTY_HALL.inside);let draws=0,lights=0;hall.root.traverse(o=>{if(o.isMesh)draws++;if(o.isLight)lights++;});assert.ok(draws<=14,draws+' draws');assert.equal(lights,0);let tris=0;hall.root.traverse(o=>{if(o.isMesh)tris+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});const phone=make(true);phone.hall.update(PARTY_HALL.inside);let few=0,phoneDraws=0;phone.hall.root.traverse(o=>{if(o.isMesh){phoneDraws++;few+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});console.log('hall triangles',Math.round(tris),'phone',Math.round(few));assert.ok(tris<620000);assert.ok(few<280000&&phoneDraws<=14,few+' '+phoneDraws);assert.ok(hall.lampRoom().lamps.length);
  hall.update(PARTY_HALL.door);assert.equal(hall.root.visible,false);assert.ok(scene.children.includes(hall.root));
 });
 
@@ -68,4 +68,11 @@ test('The host stays off the streets and out of the diner',()=>{
  const table=(x,z)=>({item:{model:'table',x,z,yaw:0},hidden:false});createTownFigures({characters,streetLife:{active:true,group:{},entries:[table(22.3,102.5),table(13.7,102.5)]}}).update(12);
  assert.ok(seated.length>4);assert.ok(!seated.includes('fp02'));
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.ok(html.includes('CROSSING_SEEDS=[8,9,11,3,0,1,6,4]'));
+});
+
+test('The hall is built a little per frame on the way to the door, and at once if she is already inside',()=>{
+ const near={x:PARTY_HALL.door.x,z:PARTY_HALL.door.z+4},{hall}=make();let frames=0,slowest=0;
+ while(!hall.root.children.length&&frames<60){const t=performance.now();hall.update(near,{expected:true});slowest=Math.max(slowest,performance.now()-t);frames++;}
+ assert.ok(frames>8&&frames<40,'spread over '+frames);assert.equal(hall.root.visible,false);console.log('slowest build step',Math.round(slowest)+' ms of',frames,'frames');
+ const inside=make().hall;inside.update(PARTY_HALL.inside);assert.equal(inside.root.children.length,1);
 });
