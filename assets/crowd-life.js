@@ -13,8 +13,9 @@ export const AMBIENT_MOTIONS=Object.freeze({
 export const PHONE_MOTIONS=Object.freeze(['phone']);
 
 const LONER=['idle','look','idle','phone','wait','look','idle','phone'];
+const BROWSE=['look','idle','look','look','idle'];
 // Deterministic schedule so a reload looks the same and tests can predict it.
-// `mode` is 'loner' (alone) or 'talk' (in a conversation); `turn` 0/1 offsets
+// `mode` is 'loner' (alone), 'browse' (looking at goods) or 'talk' (in a conversation); `turn` 0/1 offsets
 // partners so one talks while the other listens.
 export function ambientMotion(mode,time,{seed=0,turn=0}={}){
  const t=Math.max(0,time)+seed*3.7;
@@ -22,6 +23,7 @@ export function ambientMotion(mode,time,{seed=0,turn=0}={}){
   const beat=Math.floor(t/6)+turn,speaking=beat%2===0;
   return speaking?(Math.floor(t/12)%2?'talk2':'talk'):(Math.floor(t/18)%3===0?'nod':'listen');
  }
+ if(mode==='browse')return BROWSE[Math.floor(t/9)%BROWSE.length];
  return LONER[Math.floor(t/9)%LONER.length];
 }
 

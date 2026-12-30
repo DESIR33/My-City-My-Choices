@@ -219,6 +219,13 @@ living room at 139 Willow Way. Full game, software renders.
 
 ![Clothing store and living room before and after fittings and lamps](new-look-store-and-home-lamps.webp)
 
+## People in the city
+
+Main Avenue at noon, a crossing on WALK, the Maple Cafe, Thread & Sole and Maple Diner with walkers,
+guests and shoppers. Full game, New look (the store uses the shared interior), software renders.
+
+![Walkers, guests and shoppers in five places](people-in-the-city.webp)
+
 ## Real cars at the kerb
 
 Before on the left and after on the right, from the family home and at the kerb outside it. Full game,
