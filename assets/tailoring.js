@@ -6,6 +6,27 @@ import * as THREE from 'three';
 const refined=new WeakMap();
 export function tailoredBody(source){
  if(refined.has(source))return refined.get(source);
+ const g=subdivideSkin(source);
+ const points=g.attributes.position.array;
+ // The child's bind coordinates run up Z. Shape folds in that space so
+ // they follow both the bones and the original scanned colour map.
+ const fade=THREE.MathUtils.smoothstep;
+ for(let i=0;i<points.length;i+=3){
+  const x=points[i],y=points[i+1],z=points[i+2],side=Math.abs(x);
+  const shirt=(1-fade(side,.185,.24))*fade(z,.015,.06)*(1-fade(z,.35,.54));
+  const jeans=fade(z,-.91,-.79)*(1-fade(z,-.21,-.1));
+  const fold=Math.sin(43*z+9*x+1.4*Math.sin(16*x+8*y));
+  const radius=shirt*(.009+.005*fold+.006*Math.cos(47*x)*(1-fade(z,.06,.24)));
+  points[i]+=radius*x*4;
+  points[i+1]+=radius*(y+.035)*7+jeans*.005*Math.sin(72*z+24*x+5*y);
+ }
+ refined.set(source,g);
+ return g;
+}
+
+// Split UV islands independently while interpolating the four strongest
+// joint weights. Formalwear uses this on just the visible body triangles.
+export function subdivideSkin(source){
  const {position,normal,uv,skinIndex,skinWeight}=source.attributes;
  const points=[],normals=[],coords=[],joints=[],weights=[],indices=[],edges=new Map();
  for(let i=0;i<position.count;i++){
@@ -34,24 +55,11 @@ export function tailoredBody(source){
   const a=ix[i],b=ix[i+1],c=ix[i+2],ab=split(a,b),bc=split(b,c),ca=split(c,a);
   indices.push(a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca);
  }
- // The child's bind coordinates run up Z. Shape folds in that space so
- // they follow both the bones and the original scanned colour map.
- const fade=THREE.MathUtils.smoothstep;
- for(let i=0;i<points.length;i+=3){
-  const x=points[i],y=points[i+1],z=points[i+2],side=Math.abs(x);
-  const shirt=(1-fade(side,.185,.24))*fade(z,.015,.06)*(1-fade(z,.35,.54));
-  const jeans=fade(z,-.91,-.79)*(1-fade(z,-.21,-.1));
-  const fold=Math.sin(43*z+9*x+1.4*Math.sin(16*x+8*y));
-  const radius=shirt*(.009+.005*fold+.006*Math.cos(47*x)*(1-fade(z,.06,.24)));
-  points[i]+=radius*x*4;
-  points[i+1]+=radius*(y+.035)*7+jeans*.005*Math.sin(72*z+24*x+5*y);
- }
  const g=new THREE.BufferGeometry();
  for(const [key,arr,n] of [['position',points,3],['normal',normals,3],['uv',coords,2],['skinWeight',weights,4]])g.setAttribute(key,new THREE.Float32BufferAttribute(arr,n));
  g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(joints,4));
  g.setIndex(indices);
  g.normalizeNormals();
- refined.set(source,g);
  return g;
 }
 

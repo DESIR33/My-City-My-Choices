@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {clothSheet,drapeCloth} from '../assets/gown-cloth.js';
+
+const pattern=(i,j)=>[i*.06,-j*.1,0];
+function guide(x,y,z,out,i){
+ out[i]=x;out[i+1]=y;out[i+2]=z;
+}
+
+test('A local tug spreads through the cloth, leaving the pinned edge fixed',()=>{
+ const {offset,at,advance}=clothSheet('cape',pattern,8,6,false);
+ const corner=at(0,6)*3;
+ const tug=(x,y,z,out,i)=>guide(x,y,i===corner?.15:z,out,i);
+ advance(0,-.6,guide);
+ for(let i=0;i<12;i++)advance(1/60,-.6,tug);
+ assert.ok(offset.slice(0,27).every(n=>n===0));
+ assert.ok(offset[corner+2]<-.01,'The edge trails the moving guide');
+ assert.ok(offset[corner+5]>.001,'An adjacent point moves without being pulled directly');
+ assert.ok(Math.abs(offset[at(8,6)*3+2])<offset[corner+5]*.5);
+ for(let j=0;j<=6;j++)for(let i=0;i<=8;i++){
+  assert.ok(offset[at(i,j)*3+1]-j*.1>=-.60001);
+ }
+ // Pause while resting on the floor, then let the corner hang free.
+ const held=offset.slice();
+ advance(0,-.6,guide);
+ assert.deepEqual(offset,held);
+ for(let k=0;k<100;k++)advance(k%2?1/30:1/60,-.72,guide);
+ assert.ok(Math.abs(offset[corner+2])<.001);
+ advance(1/60,-.6,tug);
+ advance(0,-.6,guide,true);
+ assert.ok(offset.every(n=>n===0));
+});
+
+test('Closed skirts transfer tension across the back seam and reset after a long pause',()=>{
+ const tube=(x,y)=>[.3*Math.sin(x*Math.PI/6),-y*.1,.3*Math.cos(x*Math.PI/6)];
+ const {offset,at,advance}=clothSheet('emerald',tube,12,8,true);
+ const seam=3*at(0,7);
+ advance(0,-.8,guide);
+ for(let k=0;k<12;k++)advance(1/60,-.8,(x,y,z,out,i)=>guide(x+(i===seam?.12:0),y,z,out,i));
+ for(const col of [1,11])assert.ok(offset[at(col,7)*3]>.001);
+ advance(1,-.8,guide);
+ assert.ok(offset.every(n=>n===0));
+});
+
+test('The two open cape panels can move independently of the lining and each other',async()=>{
+ const {makeGown}=await import('../assets/gowns.js');
+ const {CLOTHES}=await import('../assets/wardrobe.js');
+ const gown=makeGown(CLOTHES.find(item=>item.gown==='gold'));
+ const advance=drapeCloth(gown);
+ const cape=gown.panels.find(p=>p.sheet==='cape');
+ const lining=gown.panels.find(p=>p.sheet==='lining');
+ advance(0,-.83,guide,true);
+ for(let k=0;k<14;k++)advance(1/60,-.83,(x,y,z,out,i)=>{
+  // Only the right half of the cape extends this far out at the back.
+  guide(x+(x>.53&&z<-.45?.1:0),y,z,out,i);
+ });
+ const shaken=cape.drift.slice();
+ advance(0,-.83,guide,true);
+ for(let k=0;k<14;k++)advance(1/60,-.83,guide);
+ const half=cape.drift.length/2;
+ assert.deepEqual(shaken.subarray(0,half),cape.drift.subarray(0,half));
+ assert.ok(shaken.subarray(half).some((v,i)=>Math.abs(v-cape.drift[half+i])>.005));
+ assert.ok(lining.drift.every(Number.isFinite));
+});

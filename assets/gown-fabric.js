@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Embroidery is evaluated on the cut panels, so stitches stay on the fabric
 // when the skirt moves. The two coordinates run around and down the panel.
 const detail=/* glsl */`
-varying float foldLight; varying vec2 stitch;
+varying float foldLight; varying vec2 stitch; varying vec3 warpAxis;
 float threadLine(float d,float w){
  float edge=max(.00025,fwidth(d)*.64);
  return 1.-smoothstep(w-edge,w+edge,abs(d));
@@ -36,22 +36,41 @@ const finish=/* glsl */`
  float u=uvG.x,v=uvG.y;
  vec3 eye=normalize(vViewPosition);
  float grazing=1.-clamp(dot(normal,eye),0.,1.);
- vec3 keyHalf=normalize(eye+vec3(-.74,.48,.32));
- vec3 rimHalf=normalize(eye+vec3(.68,.34,-.27));
- float keyLobe=clamp(dot(normal,keyHalf),0.,1.);
- float rimLobe=clamp(dot(normal,rimHalf),0.,1.);
- float satin=pow(keyLobe,19.)+.66*pow(rimLobe,31.);
- float weave=sequin(uvG*vec2(1250.,860.));
+ // Project the lengthwise yarn onto the smooth surface. The streak is
+ // wider along the yarn than across it and follows individual folds.
+ vec3 warp=warpAxis-normal*dot(warpAxis,normal);
+ warp*=inversesqrt(max(dot(warp,warp),1.e-18));
+ float satin=0.;
+ #if NUM_DIR_LIGHTS > 0
+  for(int i=0;i<NUM_DIR_LIGHTS;i++){
+   vec3 L=directionalLights[i].direction;
+   vec3 H=normalize(eye+L);
+   float n=clamp(dot(normal,H),0.,1.);
+   float w=dot(warp,H);
+   float lobe=exp(-max(0.,26.*(1.-n*n)-21.*w*w));
+   float power=dot(directionalLights[i].color,vec3(.27,.65,.08));
+   satin+=lobe*smoothstep(-.05,.4,dot(normal,L))*min(power*.43,1.);
+  }
+ #endif
+ vec2 yarn=uvG*vec2(1450.,960.);
+ float weave=mix(sequin(yarn),.5,smoothstep(.65,2.8,length(fwidth(yarn))));
+ float grain=sin(6.283*yarn.x)*(1.-smoothstep(.19,.56,fwidth(yarn.x)));
  vec2 cell=uvG*vec2(170.,106.);
  float bead=sequin(cell);
  float glint=smoothstep(.83,.999,bead)*facets(cell)*(.38+3.5*satin+grazing);
  float edge=threadLine(v-.979,.0032)+.62*threadLine(v-.989,.0017);
  float light=clamp(dot(outgoingLight,vec3(.44,.67,.3))*3.+.09,.13,1.);
- outgoingLight*=.95+.1*weave;
+ outgoingLight*=.941+.118*weave+.038*grain;
+ #if defined(RUBY) || (defined(ONYX) && defined(GOWN_SKIRT))
+  // Short velvet pile brightens along the edge and darkens against
+  // its nap. It scatters a broader highlight than the satin bindings.
+  outgoingLight*=.78+.18*abs(dot(eye,warp))+.34*grazing*grazing;
+ #endif
  #if defined(ICE)
   #ifdef GOWN_SKIRT
    float coverage=1.-smoothstep(.07,.75,v+.14*sin(u*69.)+.079*cos(u*145.));
    float frost=vine(vec2(u+.007*sin(v*19.),v*.51));
+   frost+=.58*vine(vec2(1.5*u+.008*sin(v*14.+u*37.),v*.79));
    outgoingLight*=vec3(.74,.86,.97);
    outgoingLight+=coverage*(frost*.62+.67*glint)+glint*.16;
    outgoingLight+=vec3(.38,.54,.7)*.16*edge;
@@ -69,8 +88,9 @@ const finish=/* glsl */`
    outgoingLight*=.38+.73*smoothstep(.08,.95,v);
    outgoingLight+=vec3(.23,.013,.025)*(.25*threadLine(v-.979,.011)+.22*satin);
   #else
-   float leaf=vine(vec2(u,v*.63));
-   outgoingLight+=vec3(.32,.011,.017)*(leaf*.23+glint*.57);
+   float leaf=vine(vec2(u+.011*sin(17.*v+25.13*u),v*.63));
+   leaf+=.45*vine(vec2(u*1.5-.012*cos(16.*v),v*.71));
+   outgoingLight+=vec3(.32,.011,.017)*(leaf*.34+glint*.45);
    #ifdef GOWN_SKIRT
     outgoingLight*=1.-.52*smoothstep(.32,.46,v);
    #endif
@@ -118,7 +138,7 @@ const finish=/* glsl */`
   #endif
   outgoingLight+=vec3(.19,.079,.176)*(.42*satin+.46*grazing*grazing);
  #else
-  outgoingLight+=vec3(.014,.225,.111)*(.47*satin+.27*grazing*grazing);
+  outgoingLight+=vec3(.014,.225,.111)*(.71*satin+.17*grazing*grazing);
   #ifdef GOWN_SKIRT
    outgoingLight+=vec3(.02,.121,.068)*.18*edge;
   #endif
@@ -128,14 +148,15 @@ const finish=/* glsl */`
   outgoingLight*=1.-.23*seam;
  #endif
  #ifdef GOWN_SKIRT
-  outgoingLight*=.65+.35*smoothstep(.0,.077,v);
+  outgoingLight*=.61+.39*smoothstep(.0,.093,v);
+  outgoingLight*=.89+.11*smoothstep(.06,.46,v);
   outgoingLight*=1.-.28*smoothstep(.964,1.,v);
  #endif
  outgoingLight*=foldLight*(.72+.28*light);
 `;
 
 export function gownFabric(item,part='skirt',color=item.color,opacity=1){
- const roughness={emerald:.4,ruby:.82,ice:.7,gold:.41,amethyst:.71,black:.54};
+ const roughness={emerald:.52,ruby:.93,ice:.74,gold:.48,amethyst:.78,black:.57};
  const material=new THREE.MeshStandardMaterial({
   color,roughness:item.gown==='black'&&part==='skirt'?.91:roughness[item.gown],metalness:item.gown==='gold'?.31:.06,
   side:THREE.DoubleSide,transparent:opacity<1,opacity,depthWrite:opacity===1
@@ -146,7 +167,7 @@ export function gownFabric(item,part='skirt',color=item.color,opacity=1){
  material.userData.woven=true;
  material.customProgramCacheKey=()=>'gown-weave';
  material.onBeforeCompile=shader=>{
-  shader.vertexShader='attribute float crevice; varying float foldLight; varying vec2 stitch;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstitch=uv; foldLight=crevice;');
+  shader.vertexShader='attribute float crevice; varying float foldLight; varying vec2 stitch; varying vec3 warpAxis;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstitch=uv; foldLight=crevice; warpAxis=mat3(modelViewMatrix)*vec3(0.,1.,0.);');
   shader.fragmentShader=detail+shader.fragmentShader.replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>');
  };
  return material;
@@ -156,28 +177,36 @@ export function gownFabric(item,part='skirt',color=item.color,opacity=1){
 // hands. Keep the rig and skin tone, tailoring the visible yoke and arms
 // independently from the skirt. The neckline itself is modeled in 3D.
 export function gownSleeves(shader){
- shader.vertexShader='varying vec3 gownRest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngownRest=position;');
- shader.fragmentShader='uniform int gownSleeve; uniform vec3 gownSkin; varying vec3 gownRest;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',/* glsl */`
+ shader.vertexShader='attribute float sleeve; varying float armLength; varying vec3 gownRest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngownRest=position; armLength=sleeve;');
+ shader.fragmentShader='uniform int gownSleeve; uniform vec3 gownSkin; varying float armLength; varying vec3 gownRest;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',/* glsl */`
  if(gownSleeve>0 && (gownRest.z>.21 || abs(gownRest.x)>.48)){
   float arm=abs(gownRest.x);
-  float glove=smoothstep(.327,.336,arm);
-  vec3 skin=gownSkin*(.93+.07*cos(gownRest.x*32.));
+  float glove=max(smoothstep(-.46,-.448,armLength),step(.57,arm));
+  float elbow=1.-smoothstep(.0,.28,abs(armLength));
+  float collar=exp(-pow(abs(gownRest.z-.574+.15*arm)*62.,2.))*(1.-smoothstep(.04,.15,arm));
+  float occlusion=1.-.15*smoothstep(.59,.68,gownRest.z)*(1.-smoothstep(.038,.12,arm));
+  vec3 skin=gownSkin*(occlusion+.057*collar)*mix(vec3(1.),vec3(1.,.88,.84),elbow);
+  if(arm>.58)skin=mix(skin,diffuseColor.rgb,personSkin*smoothstep(.58,.65,arm)*.62);
   if(gownSleeve==2){
-   skin=mix(skin,vec3(.009,.007,.012),glove);
+   float gather=cos(88.*armLength+12.*gownRest.y)*elbow;
+   skin=mix(skin,vec3(.011,.009,.016)*(1.+.24*gather),glove);
   }else if(gownSleeve==3){
    // Bias-cut net with a pearl at the intersections and a satin cuff.
    float grain=(gownRest.z+gownRest.y*.48)*93.;
    vec2 net=sin(vec2(gownRest.x*117.+grain,gownRest.x*117.-grain));
    float thread=1.-smoothstep(.07,.25,min(abs(net.x),abs(net.y)));
    float pearl=1.-smoothstep(.05,.41,length(net));
-   float cuff=smoothstep(.543,.548,arm)*(1.-smoothstep(.56,.565,arm));
-   float mesh=1.-smoothstep(.561,.577,arm);
-   skin=mix(skin,vec3(.31,.49,.74)+.18*thread+.82*pearl+.33*cuff,mesh*.54);
+   float cuff=smoothstep(.86,.88,armLength)*(1.-smoothstep(.91,.94,armLength));
+   float mesh=(1.-smoothstep(.92,.94,armLength))*(1.-smoothstep(.595,.625,arm));
+   float stem=sin(37.*gownRest.y+arm*51.+sin(armLength*12.));
+   float fern=(1.-smoothstep(.07,.18,abs(stem))+.73*pow(abs(cos(armLength*46.+stem*3.)),12.))
+     *smoothstep(-1.,-.67,armLength)*(1.-smoothstep(.48,.79,abs(stem)));
+   skin=mix(skin,vec3(.31,.49,.74)+.19*thread+.89*pearl+.39*cuff+.51*fern,mesh*.61);
   }
   diffuseColor.rgb=skin;
   personSkin=gownSleeve==2?1.-glove:1.;
  }
  #include <roughnessmap_fragment>
  `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- if(gownSleeve>0 && gownRest.z>.21)normal=nonPerturbedNormal;`);
+ if(gownSleeve>0 && (gownRest.z>.21 || abs(gownRest.x)>.48))normal=nonPerturbedNormal;`);
 }

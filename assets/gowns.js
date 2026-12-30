@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {formalBody} from './formal-body.js';
 import {gownMotion} from './gown-motion.js';
 import {gownTrim} from './gown-trim.js';
 import {gownFabric} from './gown-fabric.js';
@@ -62,9 +63,11 @@ function bodice(style,u,t){
   if(style==='ruby')gather+=.003*sin(6*s-y*98)*sin(PI*t);
   const halter=style==='gold'?fade(y,.18,.34):0;
   const point=style==='emerald'?max(0,-y)/.113:0;
-  const width=lerp(.111+.028*h-.005*sin(PI*h),.055,halter)+gather+.112*point;
-  const depth=lerp(.094-.008*h,.061,halter)+gather+.077*point;
-  return [width*s,y,depth*c+.005+.03*h];
+  const width=lerp(.111+.021*h-.006*sin(PI*h),.055,halter)+gather+.104*point;
+  const depth=lerp(.094-.008*h,.082,halter)+gather+.077*point;
+  // Turn the upper binding inward against the yoke.
+  const roll=(style==='gold'?.015:.006)*(1-fade(t,0,.06));
+  return [(width-roll)*s,y,(depth-roll)*c+.005+.03*h];
 }
 
 // The six cuts have different sweep, train, pleat count and flare point.
@@ -72,10 +75,10 @@ function sweep(style,a,t){
  const rear=back(a),s=sin(a),c=cos(a);
  let width,depth,train,pleat,amplitude;
  if(style==='emerald'){
-  width=.116+.488*pow(t,.89);depth=.092+.401*pow(t,.95);train=.54;
+  width=.116+.488*pow(t,.84);depth=.092+.401*pow(t,.89);train=.54;
   pleat=12;amplitude=.071;
  }else if(style==='ice'){
-  width=.117+.449*pow(t,.88);depth=.094+.411*t;train=.43;
+  width=.117+.462*pow(t,.78);depth=.094+.423*pow(t,.8);train=.43;
   pleat=22;amplitude=.046;
  }else if(style==='ruby'){
   width=.117+.053*sin(PI*min(t*1.85,1))+.265*pow(fade(t,.51,1),1.45);
@@ -94,14 +97,17 @@ function sweep(style,a,t){
  }
  const bias=style==='gold'?4.8*max(0,1-t*1.7)*sin(a+.23):0;
  const phi=pleat*a+.56*sin(3*a+2.4*t)+.22*sin(a*5-t*4)+bias;
+ const pull=style==='gold'? .007*sin(51*t-5*s+4*cos(a+1.7*t))*sin(PI*t)**2
+   :style==='amethyst'?.011*sin(30*t+5*s+2*cos(7*t+a))*sin(PI*t)**2
+   :style==='ice'?.009*sin(37*a+4*t)*t:0;
  // Pleats open just below the waist. Bias wrinkles widen and change
  // direction near the ground as the train pools behind the wearer.
- const crest=style==='emerald'?(.8*cos(phi)-.22*cos(phi*2)):.78*cos(phi)-.21*cos(phi*2);
- const ripple=.19*sin(phi*2+3*t)+.11*cos(phi*3-6*t);
- const fold=amplitude*((crest+.31*sin(7*a+4*t))*pow(t,.78)+ripple*t
+ const crest=style==='emerald'?(.84*cos(phi)-.32*cos(phi*2)+.12*cos(3*phi)):.78*cos(phi)-.21*cos(phi*2);
+ const ripple=.19*sin(phi*2+3*t)+.11*cos(phi*3-6*t)+.15*cos(41*t+4*a)*t**4;
+ const fold=pull+amplitude*((crest+.31*sin(7*a+4*t))*pow(t,.78)+ripple*t
    +.28*sin(4*a+27*t)*t**4+.17*cos(17*a)*sin(PI*t));
  const long=train*pow(t,6)*rear;
- const pool=fade(t,.85,1)*(.02+.026*cos(5*a)+.018*sin(phi*1.4));
+ const pool=fade(t,.85,1)*(.02+.026*cos(5*a)+.018*sin(phi+5*a));
  return [(width+fold+.58*long+pool)*s,-.83*t+.004*t*sin(phi),(depth+fold+pool)*c-long];
 }
 
@@ -134,13 +140,13 @@ function overskirt(style){
 function flounces(){
  const layers=[];
  for(let k=0;k<5;k++)layers.push(panel(156,12,(u,v)=>{
-  const a=angle(u),wave=7*a+k*2.35+v*.82;
+  const a=angle(u),wave=7*a+k*2.35+v*1.28+.58*sin(3*a+k);
   const curl=.57*sin(wave)+.24*sin(wave*2+1)+.19*cos(11*a-.8*k+v*3);
   const t=.48+.083*k+.191*v+.043*cos(a*2+.7*k)+.031*sin(3*a+k);
   const [x,y,z]=sweep('ruby',a,min(1,t));
   const r=.009+(.073+.065*curl)*sin(v*1.97)+.025*v*sin(14*a+v*3+k);
-  const rot=.046*v*cos(wave);
-  return [x+sin(a+rot)*r,max(-.829,y+.109*v*curl),z+cos(a+rot)*r];
+  const rot=.102*v*cos(wave);
+  return [x+sin(a+rot)*r,max(-.829,y+.124*v*curl+.026*sin(PI*v)*sin(13*a+k)),z+cos(a+rot)*r];
  }));
  return layers;
 }
@@ -152,8 +158,8 @@ function shoulderFold(){
   return [(.174+fold+.025*t)*sin(a),.248+.047*sin(a)-(.083-.023*sin(a))*t,(.112+fold)*cos(a)+.027];
  });
  const fan=panel(84,18,(u,t)=>{
-  const a=lerp(-.54,1.91,u),r=t*(.115+.069*sin(u*PI)+.003*cos(12*PI*u));
-  return [.084+r*sin(a),.226+r*cos(a),.132-.079*t+.024*t*cos(u*10*PI)];
+  const a=lerp(-.54,1.91,u),r=t*(.123+.078*sin(u*PI)+.006*cos(12*PI*u));
+  return [.084+r*sin(a),.226+r*cos(a),.132-.079*t+.028*t*cos(u*10*PI)+.01*t*sin(u*20*PI)];
  });
  return [band,fan];
 }
@@ -208,10 +214,10 @@ function orchids(){
 function cape(){
  return [-1,1].map(side=>panel(28,28,(u,t)=>{
   const q=u-.5,ripple=sin(24*u+5*t)+.36*cos(41*u-4*t);
-  const width=.092+.509*t;
-  const drift=.039*sin(7*t+side)*t+.021*t*ripple;
+  const width=.092+.509*t+.12*t*t;
+  const drift=.039*sin(7*t+side)*t+.036*t*ripple;
   return [side*(.071+.135*t+.24*t*t+q*width+drift),.307-1.134*t,
-    -.027-.49*t-.258*pow(t,6)+(.014+.058*t)*ripple+q*.2*t];
+    -.056-.431*t-.286*pow(t,6)+(.014+.082*t)*ripple+q*.2*t];
  }));
 }
 
@@ -220,25 +226,46 @@ function collar(style){
  if(style==='gold'||style==='ice'||style==='amethyst'){
   const height=style==='gold'?.32:0;
   pieces.push(panel(80,5,(u,t)=>{
-   const a=angle(u),r=height?.057:.121;
-   return [(r+.002*sin(t*PI))*sin(a),height+.011-.021*t,(r-(height?0:.02))*cos(a)+(height?.033:.004)];
+   const a=angle(u),r=height?.061:.121;
+   return [(r+.002*sin(t*PI))*sin(a),height+.011-.021*t,(r+(height?.012:-.02))*cos(a)+(height?.033:.004)];
   }));
  }
  if(style==='ruby')for(const side of [-1,1])pieces.push(panel(6,32,(u,t)=>{
   const a=lerp(-.49,PI+.59,t);
-  return [side*(.082+.012*(u-.5)),.214+.108*sin(a),.079*cos(a)+.036];
+  const lift=sin(PI*t);
+  return [side*(.082+.012*(u-.5)),.214+.122*sin(a),(.079+.019*lift)*cos(a)+.029];
  }));
  return pieces;
 }
 
-// Merge each material's pieces once. Keep an immutable cut for animation
-// so no changes accumulate over a long walk or repeated camera rotations.
-export function makeGown(item){
+// Centre-front and centre-back depths measured on the skinned rigs at
+// shoulder height in pattern coordinates. Taper the entire assembly,
+// including straps, piping and beadwork, as one piece above the waist.
+const yokes={
+ child:[.101,.052],mom:[.128,.052],maya:[.102,.068],
+ boy:[.082,.056],neighbor:[.092,.063],casual:[.085,.062]
+};
+function shapeYoke(g,model,halter){
+ const [front,back]=halter?[.126,.061]:yokes[model],p=g.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const y=p.getY(i),z=p.getZ(i);
+  if(y<=.065)continue;
+  const fit=fade(y,.065,.193);
+  const correction=lerp(.051-back,front-.121,fade(z,-.05,.118));
+  p.setZ(i,z+fit*correction);
+ }
+ g.computeVertexNormals();
+}
+
+export function makeGown(item,model){
  const root=new THREE.Group(),panels=[];
  root.name=item.name;
  const style=item.gown;
  function sew(name,parts,mat,moving=false){
   if(!parts.length)return;
+  if(model&&name!=='Fan shoulder'&&name!=='Chiffon cape'){
+   for(const g of parts)shapeYoke(g,model,style==='gold');
+  }
   if(mat.userData.woven)parts.forEach(creaseLighting);
   const g=parts.length===1?parts[0]:mergeGeometries(parts);
   const mesh=new THREE.Mesh(g,mat);mesh.name=name;
@@ -249,7 +276,9 @@ export function makeGown(item){
    const free=mat.transparent||name==='Draped overskirt'||name==='Velvet flounces';
    const geometry=free||name==='Skirt and train'||name==='Satin bow'?g:null;
    if(geometry)g.attributes.normal.setUsage(THREE.DynamicDrawUsage);
-   panels.push({p,cut:p.array.slice(),free,geometry});
+   const sheet={'Skirt and train':'lining','Chiffon cape':'cape','Tulle veil':'veil'}[name];
+   const patterns=sheet?parts.map(part=>part.parameters):null;
+   panels.push({p,cut:p.array.slice(),geometry,sheet,patterns});
   }
  }
  const bust=(u,v)=>bodice(style,u,v);
@@ -268,7 +297,7 @@ export function makeGown(item){
  if(style==='black')sew('Satin bow',sashBow(),gownFabric(item,'sash',0x17151d),true);
  if(style==='gold')sew('Chiffon cape',cape(),gownFabric(item,'cape',0xe6c28e,.61),true);
  if(style==='ice'||style==='amethyst')sew('Tulle veil',[panel(136,22,(u,t)=>{
-  const a=angle(u),[x,y,z]=sweep(style,a,t),extra=.012+.038*t*(1+.5*sin(27*a+.72*t));
+  const a=angle(u),[x,y,z]=sweep(style,a,t),extra=.012+.038*t*(1+.5*sin(27*a+.72*t+1.1*sin(6*a+4*t)));
   return [x+extra*sin(a),y,z+extra*cos(a)];
  })],gownFabric(item,'veil',item.trim,style==='ice'?.27:.19),true);
  if(style==='amethyst'){
@@ -281,56 +310,6 @@ export function makeGown(item){
   vertexColors:true,metalness:.46,roughness:.23,side:THREE.DoubleSide
  }),true);
  return {root,panels,style};
-}
-
-// The scans have cuffs and sleeve seams sculpted into the skinned body.
-// Relax the raised edges in bind space, welding across UV seams for this
-// pass only. Preserve weights, hands, neck and the original outfit mesh.
-const linings=new WeakMap();
-function smoothSleeves(source){
- if(linings.has(source))return linings.get(source);
- const g=source.clone(),p=g.attributes.position,ix=g.index.array;
- // The trousers under a floor-length gown would otherwise poke through
- // a narrow skirt on long strides. Keep the ankles and footwear intact.
- const visible=[];
- const covered=i=>p.getZ(i)<.274&&p.getZ(i)>-.74&&abs(p.getX(i))<.4;
- for(let i=0;i<ix.length;i+=3){
-  if(!covered(ix[i])||!covered(ix[i+1])||!covered(ix[i+2]))visible.push(ix[i],ix[i+1],ix[i+2]);
- }
- g.setIndex(visible);
- const vertices=new Map(),keys=[];
- for(let i=0;i<p.count;i++){
-  const point=V().fromBufferAttribute(p,i),key=point.toArray().map(x=>Math.round(x*1e5)).join(',');
-  if(!vertices.has(key)){
-   const x=abs(point.x),z=point.z;
-   const weight=fade(z,.13,.29)*(1-fade(x,.532,.58))*(1-fade(z,.56,.68)*(1-fade(x,.09,.17)));
-   vertices.set(key,{point,next:V(),normal:V(),weight,neighbors:new Set()});
-  }
-  keys.push(vertices.get(key));
- }
- for(let k=0;k<ix.length;k+=3)for(let j=0;j<3;j++){
-  const a=keys[ix[k+j]],b=keys[ix[k+(j+1)%3]];
-  a.neighbors.add(b);b.neighbors.add(a);
- }
- const moving=[...vertices.values()].filter(v=>v.weight&&v.neighbors.size);
- for(let pass=0;pass<12;pass++){
-  for(const {point,next,weight,neighbors} of moving){
-   next.setScalar(0);
-   for(const v of neighbors)next.add(v.point);
-   next.divideScalar(neighbors.size).lerp(point,1-weight*.55);
-  }
-  for(const v of moving)v.point.copy(v.next);
- }
- for(const {point} of moving){
-  const torso=(1-fade(abs(point.x),.085,.18))*(1-fade(point.z,.48,.64))*fade(point.z,-.13,.14);
-  point.y*=1-.32*torso;point.x*=1-.23*torso;
- }
- keys.forEach(({point},i)=>p.setXYZ(i,point.x,point.y,point.z));
- g.computeVertexNormals();
- const normals=g.attributes.normal,tmp=V();
- keys.forEach(({normal},i)=>normal.add(tmp.fromBufferAttribute(normals,i)));
- keys.forEach(({normal,weight},i)=>{if(weight)normals.setXYZ(i,...normal.normalize().toArray());});
- linings.set(source,g);return g;
 }
 
 // Scale the common pattern to each Rocketbox rig. Work in actor space
@@ -350,8 +329,8 @@ export function gownFitter(actor,data,prefix,body){
   if(active)data.detailRoot.remove(active.root);
   active=null;
   if(!item?.gown){if(!data.dressLayers)body.geometry=original;return;}
-  body.geometry=smoothSleeves(data.dressLayers?body.geometry:original);
-  if(!cache.has(item.id))cache.set(item.id,makeGown(item));
+  body.geometry=formalBody(data.dressLayers?body.geometry:original,body,joint,data.model==='child');
+  if(!cache.has(item.id))cache.set(item.id,makeGown(item,data.model));
   active=cache.get(item.id);
   data.detailRoot.add(active.root);
   update(0);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {drapeCloth} from './gown-cloth.js';
 
 const {sin,cos,max,min,abs,hypot}=Math;
 const {smoothstep:fade,clamp,lerp}=THREE.MathUtils;
@@ -8,11 +9,11 @@ const bands=64;
 // Fabric response in seconds and metres. The heavier skirts carry more
 // angular momentum. A veil catches more air than its supporting lining.
 const cloth={
- emerald:{frequency:8,drag:.032,swing:.261},
- ice:{frequency:11,drag:.051,swing:.269},
+ emerald:{frequency:8,drag:.032,swing:.252},
+ ice:{frequency:11,drag:.051,swing:.266},
  ruby:{frequency:9,drag:.028,swing:.14},
  gold:{frequency:13,drag:.026,swing:.14},
- amethyst:{frequency:10,drag:.045,swing:.23},
+ amethyst:{frequency:10,drag:.045,swing:.224},
  black:{frequency:8,drag:.034,swing:.248}
 };
 
@@ -23,7 +24,7 @@ function inertia(actor){
  const previous=V(),state={};
  function reset(){
   yaw=actor.rotation.y;previous.copy(actor.position);
-  twist=spin=dx=dz=vx=vz=0;
+  twist=spin=dx=dz=vx=vz=0;state.reset=true;
  }
  function advance(dt,material,suspended){
   const x=actor.position.x-previous.x,z=actor.position.z-previous.z;
@@ -107,7 +108,7 @@ export function gownMotion(actor,data,joint,size){
     const wrist=read(arm.hand,arm.palm),tip=read(arm.tip,arm.finger);
     // Preserve the clip's elbow bend and twist. Open each arm just
     // enough for the skirt, with extra ease at a hip bow or cape.
-    const forward=clamp(wrist.z/size,-.18,.24);
+    const forward=clamp(wrist.z/size+.03*(1-fade(data.speed,0,1.4)),-.18,.24);
     const running=fade(data.speed,2.8,3.9);
     const bow=material===cloth.black&&sign>0;
     const cape=material===cloth.gold;
@@ -168,7 +169,7 @@ export function gownMotion(actor,data,joint,size){
   const seated=data.seated||data.riding,rest=data.resting;
   pose(root,material,gesture);
   const lag=spring.advance(dt,material,seated||rest);
-  const phase=data.uniforms.clothMotion?.value.x??data.phase*3;
+
   const stride=clamp((kneeL.z-kneeR.z)/size,-.55,.55);
   const drop=root.position.y-.006;
   // On narrow cuts carry the leading foot's displacement up to the
@@ -178,46 +179,48 @@ export function gownMotion(actor,data,joint,size){
   const stepBack=wide?0:max(0,-min(arms[0].foot.z,arms[1].foot.z)-.126*size);
   tilt.copy(root.quaternion).invert();
   // Sample a continuum of twists from the fixed waist to the trailing
-  // hem. Lighter layers lag the lining but remain stitched at the top.
+  // hem. These support the cloth solver through large steps and turns.
   for(let j=0;j<=bands;j++){
-   const t=j/bands,row=rings[j],weight=fade(t,.025,.69);
+   const t=j/bands,row=rings[j];
    const lagAngle=(lag.twist-.068*lag.spin*(1-t))*t*t;
    const a=lagAngle+stride*.24*sin(t*2.4);
-   row.c=cos(a);row.s=sin(a);row.weight=weight;
+   row.c=cos(a);row.s=sin(a);
    row.dx=lag.x*t*t+stride*.046*sin(t*3.1)*size;
    row.dz=lag.z*t*t-material.drag*abs(stride)*t;
    row.lift=min(.054,(abs(lagAngle)*.032+abs(stride)*.041))*sin(t*Math.PI);
-   row.air=material.drag*t*t*(abs(stride)+abs(lag.twist)*.52);
    row.reach=(.24+.76*t)*fade(t,.25,.76);
    row.billow=1+min(.107,lag.spin**2*.004)*t*t;
   }
-  for(const {p,cut,free,geometry} of panels){
+  // Drive the low-resolution cloth and the original cut with the same
+  // stride. In the solver, one metre is one pattern metre on every rig.
+  function guide(x,y,z,out,i){
+   if(y>=0){out[i]=x;out[i+1]=y;out[i+2]=z;return;}
+   const t=min(1,-y/.83),k=t*bands,j=min(bands-1,k|0),f=k-j;
+   const row=rings[j],next=rings[j+1];
+   const c=lerp(row.c,next.c,f),s=lerp(row.s,next.s,f);
+   const scale=lerp(row.billow,next.billow,f);
+   out[i]=(c*x+s*z)*scale+lerp(row.dx,next.dx,f)/size;
+   out[i+1]=(-drop*t+lerp(row.lift,next.lift,f))/size;
+   const knee=max(0,lerp(kneeR.z,kneeL.z,fade(x,-.13,.13))-waist.z);
+   const advance=knee*.63*fade(z,0,.12)*sin(Math.PI*t);
+   const reach=wide?0:lerp(row.reach,next.reach,f)*(stepOut*fade(z,.01,.19)-stepBack*fade(-z,.01,.22));
+   out[i+2]=(c*z-s*x)*scale+(lerp(row.dz,next.dz,f)+advance+reach)/size;
+  }
+  active.simulate??=drapeCloth(active);
+  active.simulate(dt,-drop/size,guide,lag.reset);
+  lag.reset=false;
+  for(const {p,cut,drift,geometry} of panels){
    const a=p.array;
    for(let i=0;i<a.length;i+=3){
     const x=cut[i],y=cut[i+1],z=cut[i+2];
     if(y>=0)continue;
     if(rest){a[i]=x*.62;a[i+1]=y;a[i+2]=z*.46;continue;}
-    const t=min(1,-y/.83),k=t*bands,j=min(bands-1,k|0),f=k-j;
-    const row=rings[j],next=rings[j+1];
-    const follow=lerp(row.weight,next.weight,f);
-    const c=lerp(row.c,next.c,f),s=lerp(row.s,next.s,f);
-    const scale=size*lerp(row.billow,next.billow,f);
-    const air=free?lerp(row.air,next.air,f)*sin(11*x+phase*.66-7*t):0;
-    let px=(c*x+s*z)*scale+lerp(row.dx,next.dx,f)+air;
-    let pz=(c*z-s*x)*scale+lerp(row.dz,next.dz,f)+air*.67;
-    const lift=lerp(row.lift,next.lift,f);
-    let py=max(-drop,-drop*t+lift+.004*t*sin(13*x+phase-9*t));
+    const t=min(1,-y/.83),follow=fade(t,.025,.69);
+    guide(x,y,z,a,i);
+    let px=(a[i]+drift[i])*size,py=(a[i+1]+drift[i+1])*size,pz=(a[i+2]+drift[i+2])*size;
     if(seated){
      px=x*size*.69;pz=z*.58*size+min(.36*size,kneeL.z-waist.z)*follow;
-    }else{
-     // The leading knee lifts the front panel independently of the train.
-     const advancing=max(0,lerp(kneeR.z,kneeL.z,fade(x,-.13,.13))-waist.z);
-     pz+=advancing*.63*fade(z,0,.12)*sin(Math.PI*t);
-     if(!wide){
-      const reach=lerp(row.reach,next.reach,f);
-      pz+=reach*(stepOut*fade(z,.01,.19)-stepBack*fade(-z,.01,.22));
-     }
-     if(t>.36){
+    }else if(t>.36){
       const length=Math.sqrt(px*px+pz*pz)||1,nx=px/length,nz=pz/length;
       const boundary=max(shoeLimit(nx,nz,py,arms[0]),shoeLimit(nx,nz,py,arms[1]));
       // Preserve radial ordering through contact so lining, flounces
@@ -225,7 +228,6 @@ export function gownMotion(actor,data,joint,size){
       const spacing=wide?0:.16*max(0,length-.14*size);
       const extra=positive(boundary-length+spacing,.044*size);
       px+=nx*extra;pz+=nz*extra;
-     }
     }
     // Blend the torso basis out in actor space before testing contact.
     if(follow<1){

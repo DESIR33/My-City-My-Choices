@@ -92,6 +92,23 @@ for(const wearer of [model,second]){
   assert.equal(purchase.ok,true);
   characters.setAppearance(wearer,wardrobeAppearance(purchase.state));
   assert.equal(skirt.visible,false);
+  if(!prior){
+   const surfaces=[];
+   rig.source.traverse(mesh=>{if(mesh.geometry?.attributes.sleeve)surfaces.push(mesh);});
+   assert.equal(surfaces.length,1);
+   const {position,sleeve,skinWeight}=surfaces[0].geometry.attributes;
+   // Check both remodeled wrists, including the blended hand weights.
+   for(const side of [-1,1]){
+    let wrist=0;
+    for(let i=0;i<position.count;i++){
+     if(side*position.getX(i)<0||Math.abs(sleeve.getX(i)-1)>.065)continue;
+     const w=new THREE.Vector4().fromBufferAttribute(skinWeight,i);
+     assert.ok(Math.abs(w.x+w.y+w.z+w.w-1)<1e-4);
+     if(w.y>.05)wrist++;
+    }
+    assert.ok(wrist>=6,'Both forearm and hand contribute at the cuff');
+   }
+  }
   const train=rig.detailRoot.getObjectByName('Skirt and train');
   assert.ok(train.parent.getObjectByName(detail));
   assert.equal(rig.detailRoot.getObjectsByProperty('name','Skirt and train').length,1);
