@@ -10,7 +10,7 @@ import { characterFacingYaw } from './character-controls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MODELS, crowdModel } from './character-roster.js';
 import { CHARACTER_TONES, avatarUniforms, clothScale, eyeColor, hairstyle, avatarDepth, makeAvatarMaterial, makeCrowdMaterial, makeHairMaterial, maskFile, materialPart } from './character-looks.js';
-import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, ribbonGeometry, lockPaths, curlMotion, ringlets, curlPaths, sweptHair, bunPaths } from './character-hair.js';
+import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, ribbonGeometry, lockPaths, curlMotion, ringlets, curlPaths, sweptHair, bunPaths, hairBow } from './character-hair.js';
 import { createCharacterShadows, lampShadows, SHADOW_RANGE } from './character-shadows.js';
 import { createFace, FACE_RANGE } from './character-face.js';
 import { AMBIENT_MOTIONS, PHONE_MOTIONS, ambientMotion, SEATED_MOTIONS, seatedMotion } from './crowd-life.js';
@@ -244,6 +244,8 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     data.formal?.select(a.garment);
     if(a.garment?.gown&&data.anchors)data.earrings??=dropEarrings(data.accessories.head,data.model,data.height/MODELS[data.model].height);
     data.earrings?.wear(data.riding?null:a.garment?.gown);
+    if(a.ribbon!=null&&data.anchors&&!data.ribbon){data.ribbon=new THREE.Mesh(hairBow(),new THREE.MeshStandardMaterial({roughness:.38,side:THREE.DoubleSide}));data.ribbon.name='Hair ribbon';data.accessories.head.add(data.ribbon);}
+    if(data.ribbon){data.ribbon.visible=a.ribbon!=null&&!data.riding;if(a.ribbon!=null){const full=a.style==='curls',top=data.accessories.hair.hatLine;data.ribbon.material.color.setHex(a.ribbon);data.ribbon.scale.setScalar(full?.95:.78);data.ribbon.position.set(full?.108:.076,top+(full?.062:.04),full?.05:.022);data.ribbon.rotation.set(-.45,.85,-.35);}}
     const skin=data.uniforms.avatarSkinRatio.value.setHex(a.skin??0xc99472),[r,g,b]=data.tone?.skin||[.558,.261,.148];skin.setRGB(skin.r/r,skin.g/g,skin.b/b);
     if(data.uniforms.avatarEyes){const eyes=eyeColor(a.skin??0xc99472);data.uniforms.avatarEyesEnabled.value=eyes===null?0:1;if(eyes!==null)data.uniforms.avatarEyes.value.setHex(eyes);}
     data.uniforms.avatarShirt.value.setHex(a.shirt??0x496d84); data.uniforms.avatarHair.value.setHex(a.hair??0x483c35);

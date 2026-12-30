@@ -1,5 +1,6 @@
 // Visible first-job steps and the outfits used to get ready. Money stays in the wallet.
 import {core,formatMoney} from './economy.js';
+import {freshParty,restoreParty} from './party-quest.js';
 export const OUTFITS = Object.freeze([
   {id:'everyday', name:'Everyday clothes', shirt:0x496d84, shoes:0x303f52, detail:'The blue shirt you arrived in.'},
   {id:'work', name:'Work clothes', shirt:0x1d4e3c, shoes:0x241c16, detail:'A neat green shirt and dark shoes for a job.'},
@@ -7,7 +8,7 @@ export const OUTFITS = Object.freeze([
 ]);
 
 export function freshErrand() {
-  return {found:false, dressed:false, ready:false, paid:false, outfit:'everyday'};
+  return {found:false, dressed:false, ready:false, paid:false, outfit:'everyday', party:freshParty()};
 }
 
 export function outfitById(id) {
@@ -22,6 +23,7 @@ export function restoreErrand(saved) {
   state.ready = !!saved.ready;
   state.paid = !!saved.paid;
   state.outfit = OUTFITS.some(outfit => outfit.id === saved.outfit) ? saved.outfit : 'everyday';
+  state.party = restoreParty(saved.party);
   if (state.outfit === 'work') state.dressed = true;
   if (state.paid) {state.found = true; state.dressed = true; state.ready = true;}
   return state;

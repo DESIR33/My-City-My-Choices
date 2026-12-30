@@ -232,3 +232,10 @@ Before on the left and after on the right, from the family home and at the kerb 
 New look, software renders.
 
 ![Parked cars before and after using the traffic models](real-parked-cars.webp)
+
+## The school dance
+
+The invitation, Maple Hall with its guests, one conversation and the photo finish with the hair ribbon.
+Full game, classic look, software renders.
+
+![Invitation, hall, conversation and framed photo](school-dance.webp)

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // Curls and a bun that grow from the scalp of the actual head model.
 export function hairRandom(seed){let s=seed>>>0;return ()=>{s=(s+0x6d2b79f5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 
@@ -231,4 +232,16 @@ export function curlMotion(offset){
   offset.z=damp(offset.z,-.002*clamp(pace,0,4),9,dt);
   yaw=heading;height=y;
  };
+}
+
+// A satin bow for the side of the head: two loops, a knot and two tails in one mesh. Drawn in metres on an adult head.
+export function hairBow(){
+ const parts=[],add=(g,x,y,rz)=>{const n=g.toNonIndexed();n.deleteAttribute('uv');n.rotateZ(rz);n.translate(x,y,0);parts.push(n);};
+ for(const side of [-1,1]){
+  const loop=new THREE.SphereGeometry(.03,14,10);loop.scale(1.2,.72,.42);const p=loop.attributes.position;for(let i=0;i<p.count;i++){const t=side*p.getX(i)/.036;p.setY(i,p.getY(i)*(.55+.45*Math.max(-1,t)));}
+  loop.computeVertexNormals();add(loop,side*.036,.004,side*.18);
+  const tail=new THREE.BoxGeometry(.017,.055,.004,1,3,1);add(tail,side*.015,-.034,side*.32);
+ }
+ const knot=new THREE.SphereGeometry(.0125,10,8);knot.scale(1,1.1,.95);add(knot,0,0,0);
+ const g=mergeGeometries(parts);g.name='Hair bow';return g;
 }

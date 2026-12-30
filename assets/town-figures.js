@@ -9,7 +9,7 @@ export const shopBrowsers=mobile=>SHOP_BROWSERS.slice(0,mobile?1:2);
 
 // The diner is a solid building, so its guests use the chairs street-life.js puts outside.
 // Chair offset and seat height come from awning_table in tools/build-street-kit.py.
-const DINER={x:18,z:90},CHAIR=.62,SEAT=.465,DINER_MODELS=['fp02','m14','f13'];
+const DINER={x:18,z:90},CHAIR=.62,SEAT=.465,DINER_MODELS=['f15','m14','f13'];
 export function dinerSeats(entries){
  const tables=entries.filter(e=>!e.hidden&&e.item.model==='table'&&Math.abs(e.item.x-DINER.x)<9&&Math.abs(e.item.z-DINER.z)<15).map(e=>e.item).sort((a,b)=>b.z-a.z||b.x-a.x);
  const chair=(t,side)=>{const x=t.x+Math.cos(t.yaw)*CHAIR*side,z=t.z-Math.sin(t.yaw)*CHAIR*side;return {x,z,height:SEAT,heading:Math.atan2(t.x-x,t.z-z)};};
