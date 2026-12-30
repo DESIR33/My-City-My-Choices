@@ -1,4 +1,4 @@
-"""Models the street props and parked cars and packs them for the game.
+"""Models the street props and packs them for the game.
 
     pip install bpy                          (Blender as a Python module)
     python3 tools/build-street-kit.py        writes assets/city/street-kit.bin.gz
@@ -12,7 +12,6 @@ import bpy
 import numpy as np
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import streetcars as cars
 from streetcars import Builder, applied
 
 # name: colour, roughness, metalness, kind. Kinds: 0 plain, 1 body paint (coloured per car), 2 glass, 3 gloss coat, 4 tail lamp
@@ -437,14 +436,6 @@ def main():
         near = triangles(b, .7 if name in ('bikes', 'planter', 'boxplanter') else 1)
         far = triangles(b, lambda ob, part, by: .3 if len(ob.data.polygons) > 60 else .55)
         models[name] = dict(near=pack(*near, blob), far=pack(*far, blob))
-        print(name, len(near[0]) // 3, len(far[0]) // 3, flush=True)
-    for name in cars.CARS:
-        fresh()
-        b, c = cars.build(name)
-        # The windows are dark glass, so seats would never be seen.
-        near = triangles(b, lambda ob, part, by: .62 if by else (.42 if part in ('rubber', 'well') else .8), skip=('seat',))
-        far = triangles(b, lambda ob, part, by: .07 if by else (0 if part in ('trim', 'plate') and len(ob.data.polygons) < 40 else .12 if part in ('rubber', 'well', 'alloy') and len(ob.data.polygons) > 60 else .4), skip=('chrome', 'seat', 'amber'))
-        models[name] = dict(car=True, length=c['L'], width=c['W'], near=pack(*near, blob), far=pack(*far, blob))
         print(name, len(near[0]) // 3, len(far[0]) // 3, flush=True)
     head = json.dumps(dict(version=1, palette=[dict(name=n, color=P[n][0], roughness=P[n][1], metalness=P[n][2], kind=P[n][3]) for n in NAMES], models=models), separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
