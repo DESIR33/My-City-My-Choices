@@ -69,6 +69,8 @@ export const CLOTHES=Object.freeze([
  {id:'hat-navy',slot:'hat',name:'Navy sun hat',price:250,color:0x334a61},
  {id:'hat-sage',slot:'hat',name:'Sage sun hat',price:250,color:0x7d9377},
  {id:'hat-rose',slot:'hat',name:'Rose sun hat',price:250,color:0xb77e89},
+ // Gifts have no price, so the shop never lists them.
+ {id:'ribbon-rose',slot:'hat',name:'Rose satin hair ribbon',price:0,color:0xf08fae,gift:true},
  {id:'none-backpack',slot:'backpack',name:'No bag',price:0,color:null},
  {id:'backpack',slot:'backpack',name:'Canvas backpack',price:400,color:0x657e92},
  {id:'backpack-olive',slot:'backpack',name:'Olive backpack',price:400,color:0x66734a},
@@ -112,8 +114,13 @@ export function buyClothes(state,wallet,ids,day=1){
  return {ok:true,items,total,wallet:wallet-total,state:{...state,owned:[...state.owned,...items.map(i=>i.id)],equipped,spent:state.spent+total,receipts:[...state.receipts,{items:items.map(i=>i.id),total,day}].slice(-30)}};
 }
 export function wearClothing(state,id){const item=CLOTHES.find(i=>i.id===id);if(!item||!state.owned.includes(id))return {ok:false,state};return {ok:true,state:{...state,equipped:outfitWith(state.equipped,[item])}};}
+// Adds a gift once and puts it on, unless she is already wearing something in its place.
+export function ownedGift(state,id){
+ const item=CLOTHES.find(i=>i.id===id);if(!item?.gift||state.owned.includes(id))return state;
+ return {...state,owned:[...state.owned,id],equipped:state.equipped[item.slot]===starters[item.slot]?{...state.equipped,[item.slot]:id}:state.equipped};
+}
 export function wardrobeAppearance(state){
  const item=slot=>CLOTHES.find(i=>i.id===state.equipped[slot]),dress=item('dress'),top=dress??item('top'),pants=item('bottom'),shoes=item('shoes'),hat=item('hat'),bag=item('backpack');
  const garment=dress??(pants.department==='skirt'?pants:null);
- return {garment,heel:shoes.heel??null,shirt:top.color??state.starter.shirt,topPattern:top.pattern||0,pants:garment?0x363041:pants.color,shoes:shoes.color??state.starter.shoes,hatColor:hat.color??0xe0b957,backpackColor:bag.color??0x657e92,wardrobe:{hat:hat.price>0,backpack:bag.price>0}};
+ return {garment,ribbon:hat.gift?hat.color:null,heel:shoes.heel??null,shirt:top.color??state.starter.shirt,topPattern:top.pattern||0,pants:garment?0x363041:pants.color,shoes:shoes.color??state.starter.shoes,hatColor:hat.color??0xe0b957,backpackColor:bag.color??0x657e92,wardrobe:{hat:hat.price>0,backpack:bag.price>0}};
 }

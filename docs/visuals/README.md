@@ -232,3 +232,24 @@ Before on the left and after on the right, from the family home and at the kerb 
 New look, software renders.
 
 ![Parked cars before and after using the traffic models](real-parked-cars.webp)
+
+## The school dance
+
+The invitation, Maple Hall with its guests, one conversation and the photo finish with the hair ribbon.
+Full game, classic look, software renders.
+
+![Invitation, hall, conversation and framed photo](school-dance.webp)
+
+## Maple Hall as a ballroom
+
+The same quest after the hall was rebuilt: from the door and the banquet side on a
+tablet, and five guests in evening clothes. Full game, classic look, software renders. The hall in the picture above is the earlier version.
+
+![Ballroom and guests in evening clothes](school-dance-ballroom.webp)
+
+## Talking to guests at the dance
+
+The four conversations on a tablet. The panel sits low, the camera frames both people and the guest looks
+at the player. Full game, software renders.
+
+![Four conversations in the ballroom](school-dance-talks.webp)

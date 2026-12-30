@@ -6,6 +6,8 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
+The proposed `party-quest` branch adds the first story quest, a school dance that needs a gown. It is stacked on `people-in-the-city`, which must merge first. Pending review and unpublished; see [The school dance](#2026-12-30-the-school-dance).
+
 The proposed `people-in-the-city` branch adds sidewalk walkers, cafe and diner guests and Thread & Sole shoppers on top of main `05aa9bc` (through #118, real cars at the kerb). Pending review and unpublished; see [People in the city](#2026-12-30-people-in-the-city).
 
 GitHub main at `448caac` includes the New look work through #115. The [Maple Street test block design](docs/superpowers/specs/2026-12-28-maple-street-test-block-design.md) covers the original rollout. The desktop preview uses Three.js 0.187.0 and includes the new buildings, street and vehicle detail, character shading, time of day and room lighting. Earlier status notes describe the branches as they stood when written.
@@ -252,6 +254,14 @@ Status: merged in PR #51 and included in private Site version 73. Owner decision
 - **Learning questions.** `generateQuestion(..., {moneyUnit})` renders money skills (prices, afford, profit, saving, budget, risk, borrowing, reading) at the tier's core factor. Coin, change and time skills stay unscaled. The generators are linear in money, so tests prove every scaled question equals the original at ×10 and ×100.
 - **Not done.** No real-world rate accuracy, credit scores or late fees by design. Planner tax is a flat pretend 10%. The story journal keeps old entries in the amounts they were written in.
 
+### The school dance (proposed)
+
+Owning any of the six ball gowns brings an invitation from Clara, delivered as a note from Thread & Sole and kept in the city menu. It names Maple Hall, whose door is on the building beside the shop, and says a gown is required. Without a gown on, the door sends the player to Thread & Sole; wearing it uses the existing wardrobe panel at the mirror. Inside are four conversations (Clara, Theo, Ivy, Mrs. Bell), each framed by the camera above a low panel while the guest talks and keeps eye contact (`gaze.js`), each with two or three replies and one good outcome per reply: tip money, a hair ribbon or a kind word. When all four are done, a photo under the arch of roses closes the visit, pays everything in one step and shows a framed picture with a Save button, the rewards and what Clara remembers. A visit pays $0 to $2 at the Sprout level, scaled like courier pay and put straight into the wallet. The next invitation comes on a later business day. `ribbon-rose` is a wardrobe gift: no price, never in the shop, worn in place of a hat, given once.
+
+Maple Hall is a 16 by 13 m ballroom in ivory, gold and plum velvet: inlaid marble, panelled walls, fluted columns, three crystal chandeliers, arched evening windows, a rose arch, a grand piano and a banquet table. `party-decor.js` draws all of it from code, merged into one mesh per finish. Lamplight is computed per vertex, so no lights are added. A mirrored copy of the room under a slightly clear floor gives the marble its reflection, and phones use fewer pieces. The hall is built one step per frame as the player nears the door. `party-dress.js` puts the guests in evening clothes: their own clothing texture is repainted on a copy (dinner jackets, white shirts, bow ties, velvet and satin) and women get a floor-length skirt fitted to the measured waist and hips, or draped over the lap when seated. The same people on the street are unchanged.
+
+The step card shows the dance while an invitation is open and the first job otherwise. Leaving early or reloading keeps the answers; the player returns to the door and can go back in.
+
 ### Shops, food and cars
 
 Thread & Sole on the wardrobe branch has an evergreen, walnut and brass interior shared by Classic and New look. Two window platforms, four low tables and the back-wall niches have individual collision footprints. The merged trim and merchandise stay out of the camera obstacle snapshot. Keep the centre, side and cross aisles open for a 0.5 m player radius. The table labels and proximity prompts share the department layout in `wardrobe.js`. Interact next to a display for the matching collection or at the counter for basket review. Shopping stays available from the central aisle and entrance. Inside five metres of the rounded east-wall mirror, a reflection pass draws the stocked shop, clerk and player when the glass is in view. The target is 1024 × 1024 on desktop and 512 × 512 with the coarse-pointer graphics profile. It uses the existing object transforms and a separate fill light. Farther away the mirror uses a static surface. The exterior switch replaces the classic sign and canopy along with the walls, leaving the glass and stocked room in place.
@@ -408,6 +418,8 @@ Frame cost: `renderer.shadowMap.autoUpdate` is off. The frame loop requests shad
 
 ### Audio
 
+The school dance (proposed) plays an original eight-bar tune through the same one-shot voices on the ambience volume. The repo has no audio files. The tune runs on the audio clock, so it continues behind a conversation, and stops with mute, zero ambience or a hidden tab.
+
 `city-audio.js` synthesizes original engine/RPM, rolling, bicycle chain, footsteps, surf, wind, café/crockery, pickup/collision and traffic/horn layers. Surface footsteps distinguish asphalt/concrete/grass/stone/sand/wood; airborne/seated/teleported/mounted movement does not emit walking steps. Web Audio initializes on user gesture, has saved master/category/mute settings, bounded continuous/one-shot allocations and graceful silent fallback. Menus/background pause world audio. No microphone, recorded speech or real engine recordings are required.
 
 Spatial response sirens use bounded wail, distance attenuation within 160 meters, stereo/pitch variation, interior/vehicle filtering and a saved toggle. Arrival, return, missing/invalid responder, disabled audio and background pause silence/reset the response. Rain audio and sirens share the existing fixed-budget Web Audio mixer and cleanup; no recordings or new permission are needed. These systems are present in merged main and the hosted runtime; audible balance still needs real-device review.
@@ -448,6 +460,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `wardrobe.js`, `clothing-world.js`, `boutique.js`, `shop-gallery.js`, `shop-lighting.js`, `shop-type.js`, `shop-collection.js`, `shop-salon.js`, `tailoring.js`, `dressmaking.js`, `gowns.js`, `gown-fabric.js`, `gown-trim.js`, `gown-motion.js`, `gown-cloth.js`, `gown-contact.js`, `hem-shadow.js`, `formal-body.js`, `formal-jewels.js` | Catalogue and ownership, Thread & Sole, home closet, fitting room, skinned clothing detail and adjustment gestures. Covered by wardrobe, boutique, gown cloth, character and story tests |
 | `courier-jobs.js`, `courier-visuals.js`, `city-navigation.js` | Delivery state/receipts, parcel/markers, road/sidewalk routing; courier-jobs/courier-visuals/city-navigation tests |
 | `crowd-life.js` | Ambient and seated clip lists, loner/conversation/seated schedules, phone crowd limits; crowd-life and seated-life tests |
+| `party-quest.js`, `party-hall.js`, `party-decor.js`, `party-dress.js` | School dance rules, conversations and once-per-visit rewards; the hall's bounds, guests and photo pose; the ballroom and door decorations; the guests' evening clothes; party-quest/party-hall/party-dress/story-flow tests |
 | `sidewalk-walkers.js`, `town-figures.js` | Pavement network, walker pool, signals and avoidance; seated guests and shoppers; sidewalk-walkers/town-figures tests |
 | `character-roster.js`, `pets.js`, `assets/characters/crowd/`, `assets/pets/` | Model roster, crowd picks, specular-to-roughness curve; pet wandering/following, yard and lawn spots, model fitting; people-pets tests |
 | `civic-exteriors.js`, `facade-kit.js` | New-look cafe, bakery, clothing store and stations, and shared wall, window, awning and lettering tools; civic-exteriors tests |
@@ -501,6 +514,8 @@ Desktop look preferences use their own key, `mapleStreetLookV1` (`newLook`, `per
 Household food state remains version 1 with optional bounded `food` stock and whitelisted `heldFood`: apple (3), yogurt (2), sandwich (2) initially. Old saves receive starter stock; malformed stock is clamped. 101 and 146 have independent inventories (`house` and `neighborhood.kitchen146`). Opening a fridge exposes stock; proximity/open checks guard taking/returning. Only one held household food is allowed across homes; eating consumes once, saves, then animates. It has no economy reward/charge or hunger simulation, and no automatic restocking. Optional `garageDoor` defaults closed independently of the old `garage` utility-room flag. Portable saves retain these optional fields without a schema bump. `communityVisit.floor` stores only the current community level; valid interior coordinates are required to restore upstairs.
 
 Primary local story key: `mapleStreetChapter1`. Story serialization includes stage/goal/business/day, wallet/savings/earnings/spending, journal, reservations, wardrobe, car ownership/pose, two-wheeler state, city activity/food service, errands, deliveries, navigation, player X/Z, avatar and house/home-life state. The merged learning layer adds `learning` (version 1: `childId`, `tier`, `age`, `placementDone`, `parentPinHash`, `tierSuggestion`, Garden reflections and per-skill level/status/streaks/last 8 attempts) and `gardenReflectionDue`; `restoreLearning` validates both, and saves without them load as Builder with every skill New. Multi-level house visit data restores upstairs correctly and recovers blocked saved resting positions to a clear landing. Read the current serializer for exact field shape before adding a field.
+
+`errand.party` (proposed) holds `invited`, `active: {day, choices} | null` and up to 60 `receipts: [{day, choices}]`, restored through `restoreErrand`. Unknown guests or replies are dropped, a day with a receipt cannot be active again, and older saves start with no invitation. The room is far outside the city, so a save made inside stores the street door as the position.
 
 Optional `houseGuide: {targetId}` stores only a whitelisted furnished-object ID, independently from city navigation and settling progress. Old saves default to no target; invalid/removed/door IDs are dropped. The existing portable backup format carries it without a version change. Selecting, canceling and successfully using the target use normal story saves, and New story clears it. Tours and guidance are free; no ownership, wallet, savings or business-day change occurs.
 
@@ -588,6 +603,9 @@ For a requested runtime update, use the supported Sites source opening/credentia
 
 | Item | Status and next action |
 | --- | --- |
+| Dance guests do not dance | No dance clip is in the assets, so guests stand, talk, look around and sit. Add a clip before changing this |
+| Dance photo is not stored | The framed picture can be downloaded at the end screen. There is no album |
+| Dances need business days | A new invitation needs the next business day, so a player who has not opened a business can attend once |
 | Walker frame rate | Not measured on a GPU. Check the frame-rate display on the M4 MacBook and stability on an iPhone: phones can now draw up to 16 detailed people outdoors instead of 8 |
 | Maple Diner has no interior | Its guests use the outdoor chairs from `street-life.js`, which exist only with New look on computers. Phones and the classic look show no diner guests until the diner gets real seating |
 | Doors do not open / no interaction guidance reported in a related project chat | Neighborhood front/patio/garage doors now animate with collision and addressed prompts; mobile CSS no longer hides the prompt. Native/UI checks pass; reproduce/confirm on the reporting device before claiming device-specific resolution |
@@ -662,6 +680,59 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-30: Conversations in view and better poses at the dance
+
+- Request / reason: owner asked to keep refining. Every conversation hid the ballroom behind a dark blurred screen, and one seated clip folded guests over their knees.
+- Result and status: implemented on branch `party-quest` (PR #119), proposed for merge. Not merged or published.
+- Affected files / systems: new `assets/gaze.js` and `tests/gaze.test.mjs`; `assets/characters.js` (optional `lookAt` target for a head; `poised` seats skip the `sitLook` clip); `assets/party-hall.js` (`talk`, `talkView`, wider photo that shows the arch); `assets/party-dress.js` (less sky colour on evening clothes); `index.html` (low party panel, conversation camera, guests keep moving while the rest of the game stays paused); party-hall tests.
+- Decisions: only dance guests use `lookAt` and `poised`. Everyone else is posed as before, so `sitLook` can still fold a seated cafe or diner guest; that needs a look of its own.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 343/343. The whole quest again by tap at 1024x768 and 430x800. All four conversations and the photo inspected on desktop, tablet and phone sizes as software renders.
+- Remaining work / decisions: device checks on the M4, iPhone and iPad. No GPU, device frame rate or Site parity check.
+
+### 2026-12-30: Evening clothes for the dance guests
+
+- Request / reason: owner asked to keep refining the venue. The guests' everyday clothes had become its weakest part.
+- Result and status: implemented on branch `party-quest` (PR #119), proposed for merge. Not merged or published.
+- Affected files / systems: new `assets/party-dress.js`, `tests/party-dress.test.mjs`; `assets/party-hall.js` (one guest is dressed per frame as the player nears the door; Theo is now `m03`, whose blazer makes a proper dinner jacket, his old model `m04` is in the talking pair, and `f15` replaces the guest in shorts); party-hall tests.
+- Decisions: no new models or image files. Clothing zones are measured on each model's texture sheet, so a changed or re-exported crowd model needs its zones checked. Whatever a long skirt covers is cut from the texture copy, so nothing can poke through. The skirt hangs from the pelvis, which suits standing guests only; do not let a dressed guest walk without changing this.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 341/341. The whole quest again by tap at 1024x768. Every guest inspected up close, plus tablet and New look views and the photo, as software renders.
+- Cost: phone profile in the hall with guests 92 draws and 0.42M triangles. Each dressed guest adds one 1024-pixel texture. The longest single step of building and dressing on the walk to the door was 107 ms on the computer profile and 87 ms on the phone profile here, with a software renderer. No GPU or device frame rate and no Site parity check.
+- Remaining work / decisions: guests are not reflected in the floor. Device checks on the M4, iPhone and iPad.
+
+### 2026-12-30: Ballroom refinements
+
+- Request / reason: owner asked to keep refining the venue.
+- Result and status: implemented on branch `party-quest` (PR #119), proposed for merge. Not merged or published.
+- Affected files / systems: `assets/party-decor.js`, `assets/party-hall.js`, party-hall tests. From close-up review: crystal is reflective instead of flat white; the banquet cloth has folds, gold swags and tassels, and no gap at its edge; roses have shaded petals; the carpet stops at the marble star; curtain hems and ceiling trim no longer show stray lines; the side walls have framed panels and lamps. New: drifting petals, gold dust and glints on the chandeliers, all in one draw and still when the device asks for reduced motion. Phones and tablets now get the floor reflection.
+- Decisions: the hall is built in about 20 steps, one per frame, while the player walks up to the door. The slowest step took 74 ms in Node on this machine; one uninterrupted build took about 370 ms. Entering before it is done finishes it at once.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 337/337. The whole quest again by tap at 430x800. Close-ups and wide views inspected as software renders in classic, New look and the phone profile.
+- Frame cost in the hall with guests, software renderer: computer 199 draws and 4.45M triangles, script time 9.2 ms. Phone profile 90 draws and 0.42M triangles, script time 7 to 12 ms (the street outside: 1,297 draws and 3.65M). No GPU or device frame rate and no Site parity check.
+- Remaining work / decisions: guests are not reflected in the floor and still wear their everyday scanned clothes. Device checks on the M4, iPhone and iPad.
+
+### 2026-12-30: A ballroom for the school dance
+
+- Request / reason: owner asked for a better, more luxurious venue.
+- Result and status: implemented on branch `party-quest` (PR #119), proposed for merge. Not merged or published.
+- Affected files / systems: new `assets/party-decor.js` (the room and the street entrance, replacing the balloons, bunting and flat walls); `assets/party-hall.js` (16 by 13 by 5.4 m instead of 12 by 10 by 3.9, new guest places, built while the player approaches the door, posed guests no longer glance away in the photo); `assets/party-quest.js` (Theo is at a piano, Mrs. Bell at a banquet table); `index.html` (photo frame and wording); party-hall and story-flow tests.
+- State/save/migration or compatibility impact: none. Quest rules, rewards and saves are unchanged.
+- Validation actually run: `npm test` 336/336. The whole quest again in the running game by tap at 1024x768 and by mouse at 1120x630. Classic, New look and phone-profile views inspected as software renders.
+- Frame cost in the hall, before and after guests, software renderer: computer 152 to 198 draws and 4.25M to 4.39M triangles, script time 7.7 to 8.8 ms (the earlier hall: 144 to 190 draws, 3.77M to 3.91M). Phone profile 67 to 84 draws and 0.23M to 0.28M triangles (earlier: 64 to 81, 0.14M to 0.19M). The room is built once, as the player nears the door: about 0.4 s for the computer version and 0.2 s for the phone version in Node on this machine, so expect one short pause there. No GPU or device frame rate and no Site parity check.
+- Remaining work / decisions: guests are not reflected in the floor and still wear their everyday scanned clothes. Device checks on the M4, iPhone and iPad.
+
+### 2026-12-30: The school dance
+
+- Request / reason: owner asked for the first real quest, a party that gives the gowns an occasion: invitation, gown at the door, venue, guests, conversations with small consequences, photo finish, rewards once per visit and a return on a later day.
+- Result and status: implemented on branch `party-quest`, stacked on `people-in-the-city`, proposed for merge. Not merged or published.
+- Affected files / systems: new `assets/party-quest.js`, `assets/party-hall.js`, `tests/party-quest.test.mjs`, `tests/party-hall.test.mjs`; `assets/city-errands.js` (the party is part of the saved errands); `assets/wardrobe.js` (`ribbon-rose`, `ownedGift`); `assets/character-hair.js` and `assets/characters.js` (hair bow, placed for each hairstyle); `assets/city-audio.js` (tune); `assets/town-figures.js` (the diner guest who used the party model is now `f15`); `index.html` (panels, prompts, room bounds for movement, camera, light and sound, photo); `tests/story-flow.test.mjs` (dance added; its module loader now follows any sibling import).
+- Decisions: no existing interior fits (the cafe and bakery are working shops, the Flamingo lounge is over a kilometre away, Maple Commons is outdoors), so there is one 12 by 10 m room 2.6 km from the city, with the camera's far distance cut to 30 m inside so the city is not drawn. Clara is `female-party-02`; guests are 8 on computers and 6 on phones, and all but Clara are models phones already load. Guests load while the player walks up to the door. Rewards are saved before the picture is taken. Choosing the ribbon again gives a kind word instead.
+- State/save/migration or compatibility impact: additive `errand.party` and one wardrobe item. Older saves load unchanged; older versions drop both.
+- Validation actually run: `npm test` 336/336 (317 on the updated base). The full game in headless Chrome with software WebGL, by mouse at 1120x630 and by tap at 1024x768 and 430x800: no invitation before a gown, bought a gown in the shop, invitation, redirect without the gown, gown on at the mirror, all 10 replies and the repeat-ribbon reply over four visits, exact pay each time, a second photo press pays nothing, reload mid-party and after it, leaving early. Day 1 to 2 used the game's own next-day function; days 3 to 5 were set directly.
+- Frame cost in the hall, before and after guests, software renderer: computer script time 8.2 to 9.3 ms, 144 to 190 draws, 3.77M to 3.91M triangles. Phone profile 7.8 to 9.5 ms, 64 to 81 draws, 0.14M to 0.19M triangles. The street outside the door is 19.7 ms and 5,306 draws on the computer, 10.3 ms and 1,294 draws on the phone profile. No GPU, device frame rate or Site parity check.
+- Remaining work / decisions: `people-in-the-city` first. Check on the M4 and an iPhone or iPad, including Save the photo in Safari and how the tune sounds; neither can be checked here. Guests wear their everyday scanned clothes.
 
 ### 2026-12-30: People in the city
 

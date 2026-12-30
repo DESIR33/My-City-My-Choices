@@ -1,4 +1,5 @@
 import {dropEarrings} from './formal-jewels.js';
+import {createGaze} from './gaze.js';
 import {gownFitter} from './gowns.js';
 import {makeDressLayers} from './dressmaking.js';
 import * as THREE from 'three';
@@ -10,7 +11,7 @@ import { characterFacingYaw } from './character-controls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MODELS, crowdModel } from './character-roster.js';
 import { CHARACTER_TONES, avatarUniforms, clothScale, eyeColor, hairstyle, avatarDepth, makeAvatarMaterial, makeCrowdMaterial, makeHairMaterial, maskFile, materialPart } from './character-looks.js';
-import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, ribbonGeometry, lockPaths, curlMotion, ringlets, curlPaths, sweptHair, bunPaths } from './character-hair.js';
+import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, ribbonGeometry, lockPaths, curlMotion, ringlets, curlPaths, sweptHair, bunPaths, hairBow } from './character-hair.js';
 import { createCharacterShadows, lampShadows, SHADOW_RANGE } from './character-shadows.js';
 import { createFace, FACE_RANGE } from './character-face.js';
 import { AMBIENT_MOTIONS, PHONE_MOTIONS, ambientMotion, SEATED_MOTIONS, seatedMotion } from './crowd-life.js';
@@ -244,6 +245,8 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     data.formal?.select(a.garment);
     if(a.garment?.gown&&data.anchors)data.earrings??=dropEarrings(data.accessories.head,data.model,data.height/MODELS[data.model].height);
     data.earrings?.wear(data.riding?null:a.garment?.gown);
+    if(a.ribbon!=null&&data.anchors&&!data.ribbon){data.ribbon=new THREE.Mesh(hairBow(),new THREE.MeshStandardMaterial({roughness:.38,side:THREE.DoubleSide}));data.ribbon.name='Hair ribbon';data.accessories.head.add(data.ribbon);}
+    if(data.ribbon){data.ribbon.visible=a.ribbon!=null&&!data.riding;if(a.ribbon!=null){const full=a.style==='curls',top=data.accessories.hair.hatLine;data.ribbon.material.color.setHex(a.ribbon);data.ribbon.scale.setScalar(full?.95:.78);data.ribbon.position.set(full?.108:.076,top+(full?.062:.04),full?.05:.022);data.ribbon.rotation.set(-.45,.85,-.35);}}
     const skin=data.uniforms.avatarSkinRatio.value.setHex(a.skin??0xc99472),[r,g,b]=data.tone?.skin||[.558,.261,.148];skin.setRGB(skin.r/r,skin.g/g,skin.b/b);
     if(data.uniforms.avatarEyes){const eyes=eyeColor(a.skin??0xc99472);data.uniforms.avatarEyesEnabled.value=eyes===null?0:1;if(eyes!==null)data.uniforms.avatarEyes.value.setHex(eyes);}
     data.uniforms.avatarShirt.value.setHex(a.shirt??0x496d84); data.uniforms.avatarHair.value.setHex(a.hair??0x483c35);
@@ -288,6 +291,7 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
         const eyePosition=actor.worldToLocal(leftEye.getWorldPosition(new THREE.Vector3()));
         if(eyePosition.z<headPosition.z)visual.rotation.y=Math.PI;
       }
+      if(head){actor.updateMatrixWorld(true);data.gaze=createGaze(head,actor);}
       if(data.customizable){
 data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         data.accessories=makeAccessories(real);data.detailRoot.add(data.accessories.head,data.accessories.torso);
@@ -483,7 +487,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       }
       const strideSpeed=fitting?(walk?gesture.speed:0):data.speed;
       data.life+=dt;let state=fitting?(strideSpeed>.15?'walk':'idle'):actor.userData.vertical?.grounded===false||data.seated||data.resting||data.riding?'idle':data.speed>.15?(data.speed>3.2?'run':'walk'):'idle';
-      if(data.seated&&data.seatedReady&&!data.resting&&!data.riding){const pick=seatedMotion(data.life,{seed:data.seed});if(data.actions[pick])state=pick;}
+      if(data.seated&&data.seatedReady&&!data.resting&&!data.riding){let pick=seatedMotion(data.life,{seed:data.seed});if(data.seated.poised&&pick==='sitLook')pick='sit';if(data.actions[pick])state=pick;}
       else if(state==='idle'&&data.ambientReady&&!data.seated&&!data.resting&&!data.riding&&!(data.activity&&data.activity.type!=='idle')){const pick=ambientMotion(data.ambient,data.life,{seed:data.seed,turn:data.turn});if(data.actions[pick])state=pick;}
       setMotion(data,state);if(data.phone)data.phone.visible=PHONE_MOTIONS.includes(state);
       data.actions[state].setEffectiveTimeScale(state==='walk'||state==='run'?THREE.MathUtils.clamp(strideSpeed/(state==='run'?3.8:1.35),.65,1.9):1);
@@ -498,7 +502,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         pack.rotation.z=.046*motion.y*Math.sin(motion.x*.5);
         pack.position.y=.006*motion.y*Math.sin(motion.x-.7);
       }
-      data.turnLead?.release();
+      data.turnLead?.release();data.gaze?.release();
       data.formal?.release();
       data.phase+=poseDt;data.mixer.update(poseDt);if(data.resting)restingPose(actor,data);else if(data.seated)seatedPose(actor,data);else if(data.visual)data.visual.position.y=0;actor.updateMatrixWorld(true);
       if(fitting&&gesture&&!walk&&gesture.slot!=='walk'){
@@ -507,6 +511,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         actor.updateMatrixWorld(true);
       }
       if(data.riding)ridingPose(actor,data);else if(!data.resting)activityPose(actor,data);
+      if(data.lookAt!==undefined&&!data.resting)data.gaze?.look(data.lookAt,poseDt);
       if(!data.riding&&!data.seated&&!data.resting){for(const bone of data.jumpBones||[])bone.rotation.x+=/Calf$/.test(bone.name)?jumping.calf:/Thigh$/.test(bone.name)?jumping.thigh:jumping.arm;if(data.visual)data.visual.position.y-=jumping.crouch;actor.updateMatrixWorld(true);}
       if(!data.riding&&!data.seated&&!data.resting&&actor.userData.vertical?.grounded!==false&&data.contacts?.length){actor.updateMatrixWorld(true);const points=data.contacts.map(({bone,soleDepth})=>({...bone.getWorldPosition(new THREE.Vector3()),soleDepth}));data.visual.position.y+=footContactLift(points,(x,z)=>groundHeight(x,z,actor.position.y));actor.updateMatrixWorld(true);}
       const lead=data.turnLead?.pose(walk?gesture:null,poseDt);
