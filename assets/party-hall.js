@@ -36,7 +36,7 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
  }
  // `last` is where the character system thinks someone was, so a jump across the room is not taken for a step.
  const settle=a=>a.userData.character.last?.set(a.position.x,a.position.z);
- function place(actor,g){actor.position.x=g.x;actor.position.z=g.z;actor.position.y=FLOOR;actor.rotation.y=g.heading;characters.setSeated(actor,g.seat==null?null:{height:SEAT,poised:true});settle(actor);
+ function place(actor,g){actor.position.x=g.x;actor.position.z=g.z;actor.position.y=FLOOR;actor.rotation.y=g.heading;characters.setSeated(actor,g.seat==null?null:{height:SEAT});settle(actor);
   // Seated guests keep their eyes up and on the room. Poised: one of the seated clips folds people over their knees.
   actor.userData.character.lookAt=g.seat==null?null:new THREE.Vector3(g.x+Math.sin(g.heading)*4,g.model==='fc02'?1.25:1.4,g.z+Math.cos(g.heading)*4-1);}
  function gather(){

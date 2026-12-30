@@ -47,5 +47,5 @@ test('the fittings stay inside their budget and use lamplit materials indoors',(
  let triangles=all.length/3,meshes=0;built.group.traverse(m=>meshes+=!!m.isMesh);console.log('Interiors:',triangles,'triangles,',meshes,'meshes');assert.ok(triangles<420000,String(triangles));assert.ok(meshes<46,String(meshes));
 });
 test('classic counter pieces are listed once, and people and service props are not',()=>{
- const list=[...civic.classic,...cafe.classic];assert.equal(new Set(list).size,list.length);assert.ok(!list.includes(cafe.cashier));assert.match(read('index.html'),/buildCivicInteriors\(\{visualKit,document,furniture:civicWorld\.furniture\}\)/);
+ const list=[...civic.classic,...civic.cafeClassic,...cafe.classic,...cafe.cafeClassic];assert.equal(new Set(list).size,list.length);assert.ok(!list.includes(cafe.cashier));assert.match(read('index.html'),/buildCivicInteriors\(\{visualKit,document,furniture:civicWorld\.furniture,without:'cafe'\}\)/);
 });
