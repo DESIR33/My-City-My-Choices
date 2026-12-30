@@ -19,7 +19,6 @@ export function gownTrim(style,bust,sweep){
  }
  const top=(a,t,h=.004)=>mount(a,bust(.5+a/TAU,t),h);
  const skirt=(a,t,h=.005)=>mount(a,sweep(a,t),h);
- const front=(x,y,z)=>mount(0,[x,y,z],0);
 
  // A faceted navette. Size is the half length, and roll is measured
  // relative to the local grain, so leaves turn around the waist.
@@ -156,17 +155,12 @@ export function gownTrim(style,bust,sweep){
    for(const side of [-1,1])cord(t=>top(face+side*(PI*.5-.025),.018+.45*t),36,pearl,.0017);
   }
  }else if(style==='amethyst'){
-  // Buds and trailing bead strands, gathered below the hip corsage.
-  for(let k=0;k<4;k++){
-   const strand=t=>skirt(-.66+.129*k+.19*sin(5*t+.51*k),.045+t*(.19+.076*k),.03+.035*t);
-   cord(strand,36,0xb07cd7,.0017);
-   for(let j=1;j<=11;j++){
-    gem(strand(j/11),j%3?0xd2a4ff:0xf9c3f3,j===11?.016:.0058,.27,.58);
-   }
-  }
-  for(let i=0;i<20;i++){
-   const t=i/19;
-   gem(front(-.137+.2*t,.245-.186*t+.022*sin(t*PI*5),.088+.039*sin(t*PI)-.002*t),0xf0cbff,.0068,t*17);
+  // Sew seed pearls into the ruching instead of hanging a rigid chain
+  // across two different layers of moving chiffon.
+  for(let j=0;j<3;j++)for(let i=0;i<27;i++){
+   const t=i/26;
+   const a=-.94+1.48*t+.066*j+.084*sin(10*t);
+   gem(top(a,.072+.76*t+.034*sin(9*t+j),.004),i%4?0xb783ac:0xf0c9e2,.0029+.0014*cos(i*3));
   }
   edge(.029,0x9958bb,.0032);
  }else if(style==='black'){

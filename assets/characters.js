@@ -1,3 +1,4 @@
+import {dropEarrings} from './formal-jewels.js';
 import {gownFitter} from './gowns.js';
 import {makeDressLayers} from './dressmaking.js';
 import * as THREE from 'three';
@@ -8,7 +9,7 @@ import {footContactLift,advanceJumpPose} from './character-grounding.js';
 import { characterFacingYaw } from './character-controls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MODELS, crowdModel } from './character-roster.js';
-import { CHARACTER_TONES, avatarUniforms, eyeColor, hairstyle, makeAvatarMaterial, makeCrowdMaterial, makeHairMaterial, maskFile, materialPart } from './character-looks.js';
+import { CHARACTER_TONES, avatarUniforms, eyeColor, hairstyle, avatarDepth, makeAvatarMaterial, makeCrowdMaterial, makeHairMaterial, maskFile, materialPart } from './character-looks.js';
 import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, curlMotion, ringlets, curlPaths, sweptHair, bunPaths } from './character-hair.js';
 import { createFace, FACE_RANGE } from './character-face.js';
 import { AMBIENT_MOTIONS, PHONE_MOTIONS, ambientMotion, SEATED_MOTIONS, seatedMotion } from './crowd-life.js';
@@ -229,6 +230,8 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
       data.dressLayers.dress(a);
     }
     data.formal?.select(a.garment);
+    if(a.garment?.gown&&data.anchors)data.earrings??=dropEarrings(data.accessories.head,data.model,data.height/MODELS[data.model].height);
+    data.earrings?.wear(data.riding?null:a.garment?.gown);
     const skin=data.uniforms.avatarSkinRatio.value.setHex(a.skin??0xc99472),[r,g,b]=data.tone?.skin||[.558,.261,.148];skin.setRGB(skin.r/r,skin.g/g,skin.b/b);
     if(data.uniforms.avatarEyes){const eyes=eyeColor(a.skin??0xc99472);data.uniforms.avatarEyesEnabled.value=eyes===null?0:1;if(eyes!==null)data.uniforms.avatarEyes.value.setHex(eyes);}
     data.uniforms.avatarShirt.value.setHex(a.shirt??0x496d84); data.uniforms.avatarHair.value.setHex(a.hair??0x483c35);
@@ -280,6 +283,8 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       source.traverse(mesh=>{if(!mesh.isMesh)return;mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;
         if(realistic&&data.customizable&&materialPart(mesh.material.name)==='head')mesh.geometry=refinedHead(mesh.geometry);
         if(model==='child'&&data.customizable&&materialPart(mesh.material.name)==='body')mesh.geometry=tailoredBody(mesh.geometry);
+        const surface=materialPart(mesh.material.name);
+        if(data.customizable&&surface!=='body')mesh.customDepthMaterial=avatarDepth(surface,data.uniforms,maps.head);
         const prepare=m=>{const part=materialPart(m.name),mat=data.customizable?makeAvatarMaterial(m,part,data.uniforms,maps[part],real):makeCrowdMaterial(m,part,real);if(part==='strands'){mat.userData.strands=true;mat.alphaToCoverage=smoothHair;}return mat;};
         mesh.material=Array.isArray(mesh.material)?mesh.material.map(prepare):prepare(mesh.material);
       });
@@ -383,7 +388,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
     residencyDirty=false;lastResidency=player.position.clone();const all=new Set(),active=new Set();
     for(const actor of actors){const keep=actor===player||actor.position.distanceTo(player.position)<=residencyRadius;
       const add=r=>{if(!r?.dispose)return;all.add(r);if(keep)active.add(r);};
-      actor.userData.character.renderRoot.traverse(o=>{if(!o.isMesh)return;add(o.geometry);add(o.skeleton?.boneTexture);for(const material of Array.isArray(o.material)?o.material:[o.material]){add(material);for(const value of Object.values(material))if(value?.isTexture)add(value);}});
+      actor.userData.character.renderRoot.traverse(o=>{if(!o.isMesh)return;add(o.geometry);add(o.customDepthMaterial);add(o.skeleton?.boneTexture);for(const material of Array.isArray(o.material)?o.material:[o.material]){add(material);for(const value of Object.values(material))if(value?.isTexture)add(value);}});
     }
     for(const resource of active)releasedResources.delete(resource);
     for(const resource of all)if(!active.has(resource)&&!releasedResources.has(resource)){resource.dispose();releasedResources.add(resource);}
@@ -462,6 +467,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(!data.riding&&!data.seated&&!data.resting&&actor.userData.vertical?.grounded!==false&&data.contacts?.length){actor.updateMatrixWorld(true);const points=data.contacts.map(({bone,soleDepth})=>({...bone.getWorldPosition(new THREE.Vector3()),soleDepth}));data.visual.position.y+=footContactLift(points,(x,z)=>groundHeight(x,z,actor.position.y));actor.updateMatrixWorld(true);}
       const lead=data.turnLead?.pose(walk?gesture:null,poseDt);
       if(data.anchors)for(const frame of data.anchors)updateAnchor(actor,frame);
+      data.earrings?.update(poseDt,actor.rotation.y+(walk?gesture.turn:0),data.resting||displacement>=1);
       const hair=data.accessories?.hair;
       if(hair?.sway)hair.sway(poseDt,actor.rotation.y+(walk?gesture.turn:0),data.accessories.head.position.y,strideSpeed,
         hair.curls.visible&&!data.resting&&!data.riding&&displacement<1);

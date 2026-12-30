@@ -68,7 +68,7 @@ const finish=/* glsl */`
    float b=dot(weft,H)+tension;
    float lobe=exp(-25.*b*b-5.*w*w);
    float streak=exp(-98.*b*b-12.*w*w);
-   float power=dot(directionalLights[i].color,vec3(.27,.65,.08));
+   float power=dot(threadLight[i],vec3(.27,.65,.08));
    float key=smoothstep(.03,.46,dot(normal,L))*min(power*.43,1.)*smoothstep(.18,.72,n);
    satin+=lobe*key;
    silk+=streak*key;
@@ -151,7 +151,7 @@ const finish=/* glsl */`
    #endif
    float flute=cos(fold)*(1.-smoothstep(1.,3.,fwidth(fold)));
    outgoingLight*=.91+.09*flute;
-   outgoingLight+=vec3(.96,.71,.33)*(.24*satin+.33*silk+.25*glint+.16*grazing*grazing);
+   outgoingLight+=vec3(.98,.74,.41)*(.31*satin+.41*silk+.23*glint+.19*grazing*grazing);
 
   #endif
  #elif defined(ONYX)
@@ -178,7 +178,7 @@ const finish=/* glsl */`
    outgoingLight+=vec3(.127,.035,.069)*pow(abs(2.*u-1.),3.);
   #elif defined(GOWN_DRAPE)
    outgoingLight*=.61+.4*smoothstep(.1,.93,v);
-   outgoingLight+=vec3(.37,.17,.42)*(.38*edge+.67*threadLine(u-.014,.004));
+   outgoingLight+=vec3(.31,.13,.34)*(.28*edge+.36*threadLine(u-.009,.0025));
   #elif defined(GOWN_VEIL)
    diffuseColor.a*=.68+glint;
   #endif
@@ -206,6 +206,18 @@ const finish=/* glsl */`
  outgoingLight*=foldLight*(.83+.17*foldLight)*(.64+.36*light);
 `;
 
+// Reuse the light arriving at the fabric after Three has tested shadow
+// visibility. Otherwise the satin streak shines through a hand or a bow.
+const directional=THREE.ShaderChunk.lights_fragment_begin;
+const start=directional.indexOf('getDirectionalLightInfo( directionalLight, directLight );');
+const direct=directional.indexOf('RE_Direct(',start);
+if(start<0||direct<0)throw new Error('Directional fabric light hook needs updating');
+const litFabric=`
+#if NUM_DIR_LIGHTS > 0
+ vec3 threadLight[NUM_DIR_LIGHTS];
+#endif
+`+directional.slice(0,direct)+'threadLight[ i ] = directLight.color;\n'+directional.slice(direct);
+
 export function gownFabric(item,part='skirt',color=item.color,opacity=1){
  const roughness={emerald:.52,ruby:.93,ice:.74,gold:.48,amethyst:.78,black:.57};
  const material=new THREE.MeshStandardMaterial({
@@ -219,7 +231,7 @@ export function gownFabric(item,part='skirt',color=item.color,opacity=1){
  material.customProgramCacheKey=()=>'gown-weave';
  material.onBeforeCompile=shader=>{
   shader.vertexShader='attribute float crevice; varying float foldLight; varying vec2 stitch; varying vec3 warpAxis;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstitch=uv; foldLight=crevice; warpAxis=mat3(modelViewMatrix)*vec3(0.,1.,0.);');
-  shader.fragmentShader=detail+shader.fragmentShader.replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>');
+  shader.fragmentShader=detail+shader.fragmentShader.replace('#include <lights_fragment_begin>',litFabric).replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>');
  };
  return material;
 }

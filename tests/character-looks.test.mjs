@@ -106,3 +106,22 @@ test('Swept locks fit the measured crown and gather into the bun',()=>{
  assert.ok(g.attributes.normal.array.every(Number.isFinite));
  assert.ok(g.index.count/3<45000);
 });
+
+test('Formal drops turn about the stud, return to gravity and leave with the gown',async()=>{
+ const {dropEarrings}=await import('../assets/formal-jewels.js');
+ const head=new THREE.Group(),jewels=dropEarrings(head,'child',1);
+ const [left,right]=head.children,anchor=left.position.clone(),gravity=new THREE.Vector3(0,-1,0);
+ jewels.wear('amethyst');
+ head.rotation.z=.25;jewels.update(0,0);
+ const direction=()=>gravity.clone().applyQuaternion(left.quaternion).applyQuaternion(head.quaternion);
+ assert.ok(direction().distanceTo(gravity)<.001);
+ jewels.update(.04,.38);
+ assert.ok(direction().distanceTo(gravity)>.05);
+ assert.ok(left.position.equals(anchor));
+ for(let i=0;i<100;i++)jewels.update(.02,.38);
+ assert.ok(direction().distanceTo(gravity)<.001);
+ jewels.wear('gold');
+ assert.equal(head.children.length,2);
+ jewels.wear(null);
+ assert.ok(!left.visible&&!right.visible);
+});

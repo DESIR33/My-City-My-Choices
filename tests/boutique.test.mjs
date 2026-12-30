@@ -181,3 +181,22 @@ test('Contact shadow tracks a displaced hem, ignores high fabric and resets for 
  room.fitHem(null,0,actor);
  assert.equal(shadow.material.map,shoe);
 });
+
+test('A flower stays on its chosen fold as the overskirt turns and lifts',()=>{
+ const dress=makeGown(CLOTHES.find(i=>i.gown==='amethyst'),'child');
+ const drape=dress.panels.find(p=>p.sheet==='drape');
+ const hearts=dress.root.getObjectByName('Orchid centres').geometry.attributes.position;
+ const petals=dress.root.getObjectByName('Orchid petals').geometry.attributes.position;
+ const sample=(attr,i)=>new THREE.Vector3().fromBufferAttribute(attr,i);
+ const indices=[hearts.count-1,petals.count-1];
+ const corsage=sample(hearts,0),bud=sample(hearts,indices[0]),tip=sample(petals,indices[1]);
+ const pose=new THREE.Matrix4().makeRotationY(.62).setPosition(.06,.01,-.04);
+ drape.p.applyMatrix4(pose);
+ dress.followOrchids();
+ assert.ok(sample(hearts,0).equals(corsage),'Shoulder stays on the bodice');
+ assert.ok(sample(hearts,indices[0]).distanceTo(bud.applyMatrix4(pose))<1e-5);
+ assert.ok(sample(petals,indices[1]).distanceTo(tip.applyMatrix4(pose))<1e-5);
+ drape.p.array.fill(0);
+ dress.followOrchids();
+ assert.ok(petals.array.every(Number.isFinite),'A collapsed fold cannot corrupt the flower');
+});

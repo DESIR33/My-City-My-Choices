@@ -750,7 +750,20 @@ function renderWardrobePreview(dt=1/60){if(!wardrobePreview||!modal.classList.co
  const rig=player.userData.character;
  if(rig&&!rig.ready&&!rig.failed){modal.classList.add('fitting-wait');return true;}
  modal.classList.remove('fitting-wait');
- const parent=player.parent,visible=player.visible,shadows=renderer.shadowMap.enabled;try{player.visible=true;wardrobePreviewScene.attach(player);renderer.shadowMap.enabled=false;renderer.setViewport(0,y,w,h);renderer.setScissor(0,y,w,h);renderer.setScissorTest(true);renderer.render(wardrobePreviewScene,wardrobePreviewCamera);}finally{player.visible=visible;parent.attach(player);renderer.shadowMap.enabled=shadows;renderer.setViewport(0,0,innerWidth,innerHeight);renderer.setScissorTest(false);}return true;
+ // Use the room's own small shadow map when the current graphics mode
+ // permits it. The city can have a pending shadow update of its own.
+ const parent=player.parent,visible=player.visible,shadows=renderer.shadowMap;
+ const pending=shadows.needsUpdate;
+ try{
+  player.visible=true;wardrobePreviewScene.attach(player);
+  if(shadows.enabled)shadows.needsUpdate=true;
+  renderer.setViewport(0,y,w,h);renderer.setScissor(0,y,w,h);renderer.setScissorTest(true);
+  renderer.render(wardrobePreviewScene,wardrobePreviewCamera);
+ }finally{
+  shadows.needsUpdate=pending;player.visible=visible;parent.attach(player);
+  renderer.setViewport(0,0,innerWidth,innerHeight);renderer.setScissorTest(false);
+ }
+ return true;
 }
 function wardrobePanel(message="",mode=wardrobeMode,tryingId=null,adjust=false){
  const here=atClothingShop(),own=mode==='owned';

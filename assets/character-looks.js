@@ -29,11 +29,31 @@ uniform sampler2D avatarMask;uniform vec3 avatarSkinRatio,avatarShirt,avatarPant
 uniform float avatarPantsEnabled,avatarTopPattern,avatarTail,avatarEyesEnabled,avatarHairMean,avatarStrandMean;
 `;
 const LUMA='dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))';
+// The hidden ponytail and hair cards must also disappear in the
+// light's depth pass when the wearer switches to a sculpted hairstyle.
+const tailCut='vMapUv.y>.6&&vMapUv.x>.5&&region.r<.5';
+const cardCut='!(vMapUv.x>.74&&vMapUv.y>.86)';
+export function avatarDepth(part,uniforms,mask){
+ const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+ depth.onBeforeCompile=shader=>{
+  shader.uniforms.avatarTail=uniforms.avatarTail;
+  if(part==='head')shader.uniforms.avatarMask={value:mask};
+  shader.fragmentShader='uniform float avatarTail; uniform sampler2D avatarMask;\n'+
+   shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    #ifdef USE_MAP
+     if(avatarTail<.5){
+      ${part==='head'?'vec3 region=texture2D(avatarMask,vMapUv).rgb;':''}
+      if(${part==='head'?tailCut:cardCut})discard;
+     }
+    #endif`);
+ };
+ depth.customProgramCacheKey=()=>'avatar-depth-'+part;
+ return depth;
+}
 const TINT={
  head:`
   vec3 region=texture2D(avatarMask,vMapUv).rgb;
-  bool besideNeck=vMapUv.y>.6&&vMapUv.x>.5;
-  if(avatarTail<.5){if(besideNeck&&region.r<.5)discard;if(vMapUv.y<.3&&region.r+region.g<.5)region.g=1.0;}
+  if(avatarTail<.5){if(${tailCut})discard;if(vMapUv.y<.3&&region.r+region.g<.5)region.g=1.0;}
   float shade=pow(clamp(${LUMA}/avatarHairMean,.08,2.6),.75);
   float iris=(1.0-smoothstep(.015,.0205,distance(vMapUv,vec2(.2625,.9325))))*avatarEyesEnabled;
   diffuseColor.rgb=mix(diffuseColor.rgb,avatarEyes*clamp(${LUMA}/.09,.1,2.4),iris);
@@ -47,7 +67,7 @@ const TINT={
  `,
  strands:`
   float shade=pow(clamp(${LUMA}/avatarStrandMean,.08,2.6),.75);
-  if(avatarTail<.5&&!(vMapUv.x>.74&&vMapUv.y>.86))discard; // keep the eyelashes
+  if(avatarTail<.5&&${cardCut})discard; // keep the eyelashes
   diffuseColor.rgb=avatarHair*shade;personHair=1.0;
  `,
  body:`

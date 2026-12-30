@@ -121,3 +121,24 @@ export function settleTulle(lining,veil,columns,rows){
   layer[i]+=shift*x;layer[i+2]+=shift*z;
  }
 }
+
+// A brooch or flower keeps its shape as the fabric stretches. Locate the
+// stitch in a specific triangle of the cut panel and carry its local frame
+// through the final pose, including contact with the wearer.
+export function surfacePin({widthSegments:w,heightSegments:h},start,u,v){
+ const x=min(w-1,floor(u*w)),y=min(h-1,floor(v*h));
+ const dx=u*w-x,dy=v*h-y,lower=dx+dy>1;
+ const origin=start+y*(w+1)+x;
+ const a=lower?origin+w+2:origin,b=origin+1,c=origin+w+1;
+ const wb=lower?1-dy:dx,wc=lower?1-dx:dy;
+ return (p,centre,across,down)=>{
+  const sign=lower?-1:1;
+  centre.fromBufferAttribute(p,a);
+  across.fromBufferAttribute(p,b).sub(centre);
+  down.fromBufferAttribute(p,c).sub(centre);
+  centre.addScaledVector(across,wb).addScaledVector(down,wc);
+  across.multiplyScalar(sign).normalize();
+  down.addScaledVector(across,-across.dot(down)).multiplyScalar(sign).normalize();
+  return across.lengthSq()>.99&&down.lengthSq()>.99;
+ };
+}

@@ -219,6 +219,11 @@ export function gownMotion(actor,data,joint,size){
   const read=(bone,v)=>v.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(inverse)
    .sub(root.position).applyQuaternion(tilt).divide(root.scale);
   read(arms[1].upper,socket);read(arms[1].elbow,elbow);
+  // A running backswing shortens the vertical distance to the elbow.
+  // Gather the sash above the bend instead of extending it down the
+  // forearm. Stay at the original height on a relaxed arm.
+  const span=max(.09,socket.y-elbow.y);
+  const gather=positive(.206-span,.012)/.206;
   const p=geometry.attributes.position,a=p.array;
   for(let i=0;i<cut.length;i+=3){
    const x=cut[i],y=cut[i+1],z=cut[i+2];
@@ -228,7 +233,9 @@ export function gownMotion(actor,data,joint,size){
     a[i]=x+tip*(.04*lag.x+.004*lag.twist);
     a[i+2]=z+tip*(.05*lag.z+.012*lag.twist);
    }else if(x<-.074){
-    const t=clamp((socket.y-y)/max(.09,socket.y-elbow.y),0,1);
+    const height=y+max(0,socket.y-y)*gather*fade(-x,.084,.164);
+    a[i+1]=height;
+    const t=clamp((socket.y-height)/span,0,1);
     const cx=lerp(socket.x,elbow.x,t),cz=lerp(socket.z,elbow.z,t);
     const weight=fade(-x,.074,.175);
     const side=fade(-x,.103,.17);
@@ -299,7 +306,8 @@ export function gownMotion(actor,data,joint,size){
   // applying the same shoe and hand constraints to the whole stack.
   const support=active.support??=new Float32Array(panels[0].cut.length);
   const lining=panels[0];
-  for(const {p,cut,drift,geometry,sheet,contact} of panels){
+  for(const {p,cut,drift,geometry,sheet,contact,attached} of panels){
+   if(attached)continue;
    const a=p.array;
    for(let i=0;i<a.length;i+=3){
     const x=cut[i],y=cut[i+1],z=cut[i+2];
@@ -343,6 +351,13 @@ export function gownMotion(actor,data,joint,size){
    }
    p.needsUpdate=true;
    if(geometry&&sheet!=='lining')updateNormals(geometry,sheet==='veil'?lining.patterns[0]:null);
+  }
+  if(active.followOrchids){
+   active.followOrchids();
+   for(const panel of panels)if(panel.attached){
+    panel.p.needsUpdate=true;
+    updateNormals(panel.geometry);
+   }
   }
   updateNormals(lining.geometry,lining.patterns[0]);
  }

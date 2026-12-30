@@ -152,3 +152,25 @@ test('The turn drags opposite sides of a grounded hem in opposite directions',()
  }
  assert.deepEqual(rotate(.04,-1),rotate(0,-1),'A lifted hem has no floor drag');
 });
+
+test('A tug at one flounce moves its free edge independently of the lining and other tiers',async()=>{
+ const {makeGown}=await import('../assets/gowns.js');
+ const {CLOTHES}=await import('../assets/wardrobe.js');
+ const gown=makeGown(CLOTHES.find(item=>item.gown==='ruby'));
+ const advance=drapeCloth(gown),tiers=gown.panels.find(p=>p.sheet==='flounce');
+ const {widthSegments:w,heightSegments:h}=tiers.patterns[0];
+ const span=(w+1)*(h+1)*3;
+ function move(pull){
+  advance(0,-.83,guide,true);
+  const edge=tiers.cut.subarray(span-3,span);
+  for(let k=0;k<6;k++)advance(1/60,-.83,(x,y,z,out,i)=>{
+   const moved=pull&&Math.hypot(x-edge[0],y-edge[1],z-edge[2])<.00001;
+   guide(x+(moved?.03:0),y,z,out,i);
+  });
+  return tiers.drift.slice();
+ }
+ const rest=move(false),pulled=move(true);
+ assert.deepEqual(rest.subarray(0,(w+1)*3),pulled.subarray(0,(w+1)*3));
+ assert.ok(rest.subarray(span-3,span).some((n,j)=>Math.abs(n-pulled[span-3+j])>.001));
+ assert.deepEqual(rest.subarray(span),pulled.subarray(span));
+});

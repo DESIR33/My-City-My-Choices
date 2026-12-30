@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {formalBody} from './formal-body.js';
-import {layerContact} from './gown-contact.js';
+import {layerContact,surfacePin} from './gown-contact.js';
 import {gownMotion} from './gown-motion.js';
 import {gownTrim} from './gown-trim.js';
 import {gownFabric} from './gown-fabric.js';
@@ -129,10 +129,19 @@ function sweep(style,a,t){
    *(cos(phi)-.6*cos(2*phi)+.25*cos(3*phi)):0;
  const fold=tuck+pull+amplitude*((crest+.31*sin(7*a+4*t))*pow(t,.78)+ripple*t
    +.28*sin(4*a+27*t)*t**4+.17*cos(17*a)*sin(PI*t));
+ // Let the lower folds break under their own weight. A soft return
+ // just above the ground carries excess fabric out along the train.
+ const soft=style==='ice'||style==='amethyst';
+ const breakLine=.82+.052*sin(3*a+.77)+.032*cos(5*a);
+ const roll=fade(t,breakLine,1);
+ const excess=(soft?.055:.038)*roll*(.72+.52*rear+.34*cos(phi+.5));
  const long=train*pow(t,6)*rear;
  const pool=fade(t,.85,1)*(.02+.026*cos(5*a)+.018*sin(phi+5*a)
    +rear*.036*sin(48*t+2*sin(6*a)+phi));
- return [(width+fold+.58*long+pool)*s,-.83*t+.004*t*sin(phi),(depth+fold+pool)*c-long];
+ const turn=excess-.019*sin(2*PI*roll)*roll;
+ const lift=.012*roll*(1-roll)*4*(.4+cos(phi+.5));
+ return [(width+fold+.58*long+pool+turn)*s,-.83*t+.004*t*sin(phi)+lift,
+  (depth+fold+pool+turn)*c-long];
 }
 
 function train(style){
@@ -147,11 +156,13 @@ function train(style){
 // the free edge and casts a shadow on the more fitted layer underneath.
 function drape(style,side,u,v){
   const bow=style==='black';
-  const edge=(bow?.64:-.67)*(1-v)+side*.29*v;
+  const edge=bow?.64*(1-v)+side*.29*v:
+   -.416-.57*sin(PI*v*.9)+side*(.22*v+.053*sin(PI*3*v));
   const a=lerp(edge,side*PI,u),s=sin(a),c=cos(a);
   const free=(1-u)**6;
   const t=v*(1-(bow?.26:.18)*free*(side===1?.82:1))+.03*free*sin(v*TAU);
-  const r=(bow?.262:.094)*pow(v,.85)+.068*v*cos(a*8+v*3)+.022*v*sin(15*a-5*v)
+  const cascade=bow?0:free*(.032+.048*sin(14*v+u*22))*sin(PI*v);
+  const r=(bow?.262:.089)*pow(v,.85)+.068*v*cos(a*8+v*3)+.022*v*sin(15*a-5*v)+cascade
     +(.038*sin(18*v)+.024*cos(u*71))*v*free+.008;
   const [x,y,z]=sweep(style,a,t);
   const turn=free*v*(.031+.028*cos(v*13+side));
@@ -230,10 +241,11 @@ function sashBow(){
  })];
  for(const side of [-1,1]){
   pieces.push(panel(48,22,(u,v)=>{
-   const t=sin(u*PI),w=(v-.5)*(.039+.164*pow(t,.73));
-   const pinch=.013*cos(4*PI*v+u*1.3)*(1-t)+.009*cos(TAU*v)*t;
-   return [.08+side*(.186*t-.23*w-.039*t*(2*v-1)**2),-.016+side*(.067*t)+w-.021*sin(PI*v)*t,
-     .118+.052*sin(TAU*u)+pinch+.024*t*t];
+   const t=sin(u*PI),w=(v-.5)*(.028+.192*pow(t,.76));
+   const pinch=.018*cos(4*PI*v+u*1.3)*(1-t)+.016*cos(TAU*v)*t;
+   const loop=.065*sin(TAU*u)*(.79+.39*sin(PI*v));
+   return [.08+side*(.177*t-.32*w-.028*t*(2*v-1)**2),-.016+side*(.067*t)+w-.021*sin(PI*v)*t,
+     .121+loop+pinch+.039*t*t];
   }));
   pieces.push(panel(12,26,(u,t)=>{
    const w=(u-.5)*(.048+.121*t);
@@ -247,42 +259,77 @@ function sashBow(){
  return pieces;
 }
 
-function orchids(){
- const petals=[],hearts=[];
- // Pin the lower blossoms to the rolling edge of the chiffon. Both
- // layers use the same pattern coordinates when the train opens.
- const blossoms=[[-.151,.279,.051,.071],[-.115,.246,.082,.058],[-.073,.222,.104,.038],
-  [-.024,.181,.113,.029],[.012,.141,.12,.022],[.049,.096,.107,.023],[.065,.052,.091,.016],
-  [-.073,-.023,.127,.062]];
- for(const [u,v,r] of [[.012,.09,.038],[.045,.17,.025],[.016,.25,.02],[.038,.31,.016],
-  [.004,.38,.023],[.01,.46,.027],[.041,.525,.021],[.009,.595,.014]]){
-  const [x,y,z]=drape('amethyst',1,u,v);
-  blossoms.push([x,y,z+.006,r]);
- }
- for(const [x,y,z,r] of blossoms){
-  for(let i=0;i<9;i++){
-   const a=i<5?i*TAU/5+6*x:i*PI/2+4*x,scale=i<5?1:.59;
-   petals.push(panel(7,7,(u,v)=>{
-    const w=(u-.5)*r*scale*.95*pow(sin(PI*v),.59)*(1+.09*cos(5*PI*v)),l=r*scale*(.06+v);
-    const cup=.016+.22*sin(PI*v)+.37*(2*u-1)**2*v+.09*cos(a*3)*v;
-    const tip=.19*v*v*sin(2*a+u*PI)+.018*sin(5*PI*u)*v;
-    return [x+cos(a)*l+sin(a)*w,y+sin(a)*l-cos(a)*w,z+r*(cup+tip+(i<5?0:.23))];
+// Phalaenopsis flowers have three narrow sepals behind two rounded
+// wings and a folded lip. Each is a separate cut, gathered at the throat.
+function orchids(skirt){
+ const petals=[],hearts=[],pins=[];
+ const corsage=[[-.153,.281,.057,.068],[-.117,.244,.087,.059],[-.067,.225,.111,.038],
+  [-.027,.192,.119,.024],[.005,.156,.12,.022],[.037,.119,.112,.021],[.056,.08,.098,.017]];
+ function bloom(x,y,z,r,angle,full=true){
+  const cuts=full?[[1.57,.89,.66],[-.74,.9,.62],[3.88,.91,.62],
+   [.24,1,1.06],[2.91,1,1.06],[-1.57,.55,.76]]:[[0,1,.99]];
+  cuts.forEach(([turn,length,width],i)=>{
+   const a=turn+angle,lip=i===5,wing=i===3||i===4;
+   petals.push(panel(9,8,(u,v)=>{
+    const side=2*u-1,bell=max(0,sin(PI*v));
+    const edge=bell**(wing?.47:.66)*(1+.09*cos(4*PI*v+u));
+    const w=.5*width*side*edge*(.72+.47*v);
+    const l=length*(.045+v-.085*side*side*bell);
+    const curl=.24*side*side*bell+.08*v*v*sin(a*3+u*PI);
+    const cup=lip?.21+.42*bell+.11*sin(PI*u):.125*bell+curl+(wing?.15:.028)*v;
+    return [x+r*(cos(a)*l+sin(a)*w),y+r*(sin(a)*l-cos(a)*w),z+r*cup];
    }));
-  }
-  hearts.push(new THREE.SphereGeometry(r*.168,8,6).translate(x,y,z+.39*r));
+  });
+  if(full)hearts.push(new THREE.SphereGeometry(r*.116,8,6).translate(x,y,z+.405*r));
  }
- return {petals,hearts};
+ corsage.forEach(([x,y,z,r],i)=>bloom(x,y,z,r,x*5+.27*sin(i*4)));
+ // Stitch the descending spray directly onto the right-hand front drape.
+ // Keep each throat and its petals together in a single moving frame.
+ const [first,second]=skirt.patterns;
+ const start=(first.widthSegments+1)*(first.heightSegments+1);
+ const base=V(),across=V(),down=V(),normal=V(),frame=new THREE.Matrix4();
+ function orient(pin){
+  if(!pin(skirt.p,base,across,down))return false;
+  frame.makeBasis(across,down,normal.crossVectors(across,down)).setPosition(base);
+  return true;
+ }
+ const count=pieces=>pieces.reduce((n,g)=>n+g.attributes.position.count,0);
+ const spray=[[.011,.047,.068],[.036,.113,.032],[.015,.174,.023],[.036,.224,.021],
+  [.007,.29,.029],[.04,.355,.025],[.021,.43,.024],[.032,.53,.02],[.013,.674,.016]];
+ for(const [u,v,r] of spray){
+  const pin=surfacePin(second,start,u,v);
+  if(!orient(pin))continue;
+  const a=count(petals),b=count(hearts);
+  bloom(base.x,base.y,base.z+.009,r,v<.17?-.33:-1.94+.75*cos(v*37),v<.17);
+  pins.push({pin,inverse:frame.clone().invert(),a,b,end:count(petals),stop:count(hearts)});
+ }
+ const point=V(),motion=new THREE.Matrix4();
+ function carry({cut,p},a,b){
+  for(let i=a;i<b;i++){
+   point.fromArray(cut,3*i).applyMatrix4(motion);
+   p.setXYZ(i,point.x,point.y,point.z);
+  }
+ }
+ function follow(flowers,centres){
+  for(const {pin,inverse,a,b,end,stop} of pins){
+   if(!orient(pin))continue;
+   motion.multiplyMatrices(frame,inverse);
+   carry(flowers,a,end);carry(centres,b,stop);
+  }
+ }
+ return {petals,hearts,follow};
 }
 
 function cape(){
  return [-1,1].map(side=>panel(54,36,(u,t)=>{
   const q=u-.5,ripple=sin(24*u+4*t+1.2*sin(8*u+4*t))+.31*cos(45*u-6*t);
-  const width=.085+.54*t+.129*t*t;
+  const width=.085+.61*t+.091*t*t;
   const pool=fade(t,.8,1);
-  const drift=.044*sin(8*t+side)*t+.019*t*ripple+.045*pool*sin(17*u+side);
+  const drift=.052*sin(8*t+side)*t+.024*t*ripple+.045*pool*sin(17*u+side);
+  const spill=pool*(.086+.034*cos(u*26+side));
   const anchor=1-fade(t,0,.19);
-  return [side*(.071+.122*t+.199*t*t+q*width+drift),.307-1.134*t+.009*pool*cos(21*u+side),
-    -.056+.042*anchor-.405*t-.171*pow(t,6)+(.008+.077*t)*ripple+q*.24*t];
+  return [side*(.071+.16*t+.139*t*t+q*width+drift+spill),.307-1.134*t+.016*pool*cos(21*u+side),
+    -.056+.042*anchor-.405*t-.171*pow(t,6)-spill+(.008+.077*t)*ripple+q*.24*t];
  }));
 }
 
@@ -332,7 +379,7 @@ function shapeYoke(g,model,strap,fan){
 
 export function makeGown(item,model){
  const root=new THREE.Group(),panels=[];
- let shoulder;
+ let shoulder,followOrchids;
  root.name=item.name;
  const style=item.gown;
  function sew(name,parts,mat,moving=false){
@@ -355,9 +402,10 @@ export function makeGown(item,model){
   if(moving){
    const p=g.attributes.position;p.setUsage(THREE.DynamicDrawUsage);
    const free=mat.transparent||name==='Draped overskirt'||name==='Velvet flounces';
-   const geometry=free||name==='Skirt and train'||name==='Satin bow'?g:null;
+   const geometry=free||name==='Skirt and train'||name==='Satin bow'||name.startsWith('Orchid')||
+    (name==='Hand-set trim'&&(style==='ice'||style==='ruby'))?g:null;
    if(geometry)g.attributes.normal.setUsage(THREE.DynamicDrawUsage);
-   const sheet={'Skirt and train':'lining','Draped overskirt':'drape','Chiffon cape':'cape','Tulle veil':'veil'}[name];
+   const sheet={'Skirt and train':'lining','Draped overskirt':'drape','Chiffon cape':'cape','Tulle veil':'veil','Velvet flounces':'flounce'}[name];
    const patterns=sheet?parts.map(part=>part.parameters):null;
    let contact;
    if(liningCoords.has(parts[0])){
@@ -371,6 +419,7 @@ export function makeGown(item,model){
     contact=layerContact(panels[0].patterns[0],coords);
    }
    panels.push({p,cut:p.array.slice(),geometry,sheet,patterns,contact});
+   return panels.at(-1);
   }
  }
  const bust=(u,v)=>bodice(style,u,v);
@@ -399,15 +448,17 @@ export function makeGown(item,model){
   return [x+extra*sin(a),y+scallop,z+extra*cos(a),a,t];
  })],gownFabric(item,'veil',item.trim,style==='ice'?.27:.19),true);
  if(style==='amethyst'){
-  const {petals,hearts}=orchids();
-  sew('Orchid petals',petals,gownFabric(item,'flowers',0xb16d9d),true);
-  sew('Orchid centres',hearts,new THREE.MeshStandardMaterial({color:0x67274d}),true);
+  const {petals,hearts,follow}=orchids(panels.find(p=>p.sheet==='drape'));
+  const blossoms=sew('Orchid petals',petals,gownFabric(item,'flowers',0xb16d9d),true);
+  const centres=sew('Orchid centres',hearts,new THREE.MeshStandardMaterial({color:0xe2ac72,metalness:.44,roughness:.29}),true);
+  blossoms.attached=centres.attached=true;
+  followOrchids=()=>follow(blossoms,centres);
  }
  const trim=gownTrim(style,bust,(a,t)=>sweep(style,a,t));
  sew('Hand-set trim',[trim],new THREE.MeshStandardMaterial({
   vertexColors:true,metalness:.46,roughness:.23,side:THREE.DoubleSide
  }),true);
- return {root,panels,style,shoulder};
+ return {root,panels,style,shoulder,followOrchids};
 }
 
 // Scale the common pattern to each Rocketbox rig. Work in actor space

@@ -68,3 +68,22 @@ for(let i=0;i<36;i++){
  }
 }
 context.endWardrobePreview();
+
+// The room refreshes its own shadows even when city shadows are cached,
+// and a failed frame must leave a pending city update intact.
+context.previewClothing('gown-gold');
+const shadows=context.renderer.shadowMap;
+for(const enabled of [true,false]){
+ shadows.enabled=enabled;
+ for(const pending of [true,false]){
+  shadows.needsUpdate=pending;
+  let observed;
+  context.renderer.render=()=>{observed=shadows.needsUpdate;shadows.needsUpdate=false;throw Error('interrupted');};
+  assert.throws(()=>context.renderWardrobePreview(),/interrupted/);
+  assert.equal(observed,enabled||pending);
+  assert.equal(shadows.enabled,enabled);
+  assert.equal(shadows.needsUpdate,pending);
+  assert.equal(player.parent,scene);
+ }
+}
+context.endWardrobePreview();

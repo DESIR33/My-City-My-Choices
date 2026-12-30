@@ -207,8 +207,11 @@ export function fittingRoom(scene){
  opal.material=new THREE.MeshStandardMaterial({
   color:0xffd691,emissive:0xffe3ad,emissiveIntensity:.47,roughness:.37,toneMapped:false
  });
+ // Only the wearer casts into the local key light. The room already
+ // has baked wall lighting and receives the shadow of the moving train.
+ surround.castShadow=opal.castShadow=false;
  room.add(surround,opal);
- // Radial contact shadow on the mat, without a shadow pass.
+ // Contact at the soles and hem also works with shadow maps disabled.
  const alpha=new Uint8Array(64*64*4);
  for(let i=0;i<4096;i++)alpha[4*i+3]=Math.round(162*Math.max(0,1-((i%64-31.5)**2+(Math.floor(i/64)-31.5)**2)/1024)**3);
  const tex=new THREE.DataTexture(alpha,64,64);tex.needsUpdate=true;
@@ -251,6 +254,14 @@ export function fittingRoom(scene){
  };
  const key=new THREE.DirectionalLight(0xffe4c7,2.65),rim=new THREE.DirectionalLight(0xd6e8ff,2.15);
  key.position.set(-3,4,3);rim.position.set(2,2,-3);
+ key.castShadow=true;
+ key.shadow.mapSize.set(1024,1024);
+ Object.assign(key.shadow.camera,{left:-1.38,right:1.38,top:1.58,bottom:-1.18,near:3.6,far:7.85});
+ key.shadow.camera.updateProjectionMatrix();
+ key.shadow.bias=-.00029;
+ key.shadow.normalBias=.004;
+ key.shadow.radius=3.2;
+ key.shadow.intensity=.68;
  room.add(new THREE.HemisphereLight(0xfff7ee,0x947b69,1.16),key,rim,key.target,rim.target);
  scene.environmentIntensity=.28;
  return room;

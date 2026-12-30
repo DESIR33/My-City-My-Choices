@@ -201,6 +201,14 @@ for(const wearer of [model,second]){
      const outside=x*(tulle.getX(i)-x)+z*(tulle.getZ(i)-z);
      assert.ok(outside>.0019*Math.sqrt(x*x+z*z),style+' tulle stays outside after contact');
     }
+    if(style==='emerald'){
+     // At the deepest backswing the bottom of the dropped sleeve used
+     // to pass the elbow and touch the returning forearm.
+     const elbow=train.parent.worldToLocal(at('R_Forearm'));
+     const wrap=train.parent.getObjectByName('Fan shoulder').geometry.attributes.position;
+     const cuff=28*117+29;
+     assert.ok(wrap.getY(cuff)>elbow.y,'The outer fold clears the elbow through the run');
+    }
     if(k%3)continue;
     for(const side of ['L_','R_']){
      clear(at(side+'Hand'),at(side+'Finger22'));
