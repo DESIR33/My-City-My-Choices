@@ -895,7 +895,7 @@ let partyPhoto=null,partyCityView=null,partyGown=null;
 function setParty(party){errand={...errand,party};syncJobGuide();saveGame();}
 function updateParty(){
  const hall=globalThis.partyHall,inside=hall.contains(player.position),gown=wearsGown(wardrobe);
- hall.update(player.position,{expected:errand.party.invited});partyMarker.visible=errand.party.invited&&!inside;
+ hall.update(player.position,{expected:errand.party.invited,player});partyMarker.visible=errand.party.invited&&!inside;
  // Nothing beyond the walls can be seen, so nothing beyond them is drawn.
  if(inside!==(partyCityView!=null)){if(inside){partyCityView=camera.far;camera.far=30;}else{camera.far=partyCityView;partyCityView=null;}camera.updateProjectionMatrix();}
  if(gown!==partyGown){partyGown=gown;syncJobGuide();}
@@ -914,8 +914,8 @@ window.leaveParty=function(){if(!partyHall.contains(player.position))return;move
 // Conversations keep the room in view: the panel sits low and the camera frames the two of them.
 window.partyTalk=null;
 function beginPartyTalk(id){const end=globalThis.partyHall?.talk?.(id,player);if(!end)return;window.partyTalk={id,end};modal.classList.add('party-talk');}
-window.endPartyTalk=function(){if(!window.partyTalk)return;window.partyTalk.end();window.partyTalk=null;modal.classList.remove('party-talk');};
-function partyCamera(){const v=partyHall.talkView(window.partyTalk.id,player,camera.aspect);camera.position.set(...v.position);camera.lookAt(...v.target);if(camera.fov!==v.fov){camera.fov=v.fov;camera.updateProjectionMatrix();}}
+window.endPartyTalk=function(){if(!window.partyTalk)return;window.partyTalk.end();window.partyTalk=null;cinema.setFocus?.(null);modal.classList.remove('party-talk');};
+function partyCamera(){const v=partyHall.talkView(window.partyTalk.id,player,camera.aspect);camera.position.set(...v.position);camera.lookAt(...v.target);const guest=partyHall.actor(window.partyTalk.id).position;cinema.setFocus?.({distance:Math.max(camera.position.distanceTo(guest),camera.position.distanceTo(player.position)),range:.5});if(camera.fov!==v.fov){camera.fov=v.fov;camera.updateProjectionMatrix();}}
 const partyResult=r=>r.pay?'<b>+'+storyMoney(partyPay(r))+'</b> in your party envelope':r.item?'<b>A rose satin hair ribbon</b> for you':'<b>Clara will remember that</b>';
 window.openPartyTalk=function(id){
  const talk=PARTY_TALKS.find(t=>t.id===id),chosen=talk?.replies.find(r=>r.id===errand.party.active?.choices[id]);if(!talk||!errand.party.active)return;
@@ -945,10 +945,14 @@ function photographParty(day){
  const back=partyHall.pose(player),view=partyHall.photoView,canvas=renderer.domElement,kept={position:camera.position.clone(),quaternion:camera.quaternion.clone(),fov:camera.fov};
  try{
   player.visible=true;for(let i=0;i<12;i++)characters.update(.05,player,0,null,visualKit.lamps());
-  // The largest 4:3 picture that fits the screen, whatever its shape.
-  const h=Math.min(canvas.height,canvas.width*.75),w=h/.75;camera.position.set(...view.position);camera.lookAt(...view.target);camera.fov=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(17.5))*canvas.height/h)*180/Math.PI;camera.updateProjectionMatrix();
-  renderer.shadowMap.needsUpdate=true;cinema.render(1/60);
-  const print=document.createElement('canvas');print.width=960;print.height=800;const c=print.getContext('2d');c.fillStyle='#f8f1e3';c.fillRect(0,0,960,800);c.drawImage(canvas,(canvas.width-w)/2,(canvas.height-h)/2,w,h,40,40,880,660);
+  camera.position.set(...view.position);camera.lookAt(...view.target);renderer.shadowMap.needsUpdate=true;
+  const print=document.createElement('canvas');print.width=1920;print.height=1600;const c=print.getContext('2d');c.fillStyle='#f8f1e3';c.fillRect(0,0,1920,1600);let taken=null;
+  try{camera.fov=35;const [width,height]=mobileGraphics?[1200,900]:[1760,1320],image=cinema.photograph({width,height,focus:{distance:camera.position.distanceTo(player.position),range:.75,blur:.008}});taken=document.createElement('canvas');taken.width=width;taken.height=height;taken.getContext('2d').putImageData(image,0,0);c.drawImage(taken,80,80,1760,1320);}
+  catch(error){
+   // Without the extra buffers, use the largest 4:3 part of the screen instead.
+   console.warn('Taking the party photo from the screen instead',error);const h=Math.min(canvas.height,canvas.width*.75),w=h/.75;camera.fov=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(17.5))*canvas.height/h)*180/Math.PI;camera.updateProjectionMatrix();cinema.render(1/60);c.drawImage(canvas,(canvas.width-w)/2,(canvas.height-h)/2,w,h,80,80,1760,1320);
+  }
+  c.scale(2,2);
   c.strokeStyle='#cf9f4c';c.lineWidth=5;c.strokeRect(34,34,892,672);c.fillStyle='#5b1739';c.font='600 38px Georgia, serif';c.textAlign='center';c.fillText('Maple School Dance · Day '+day,480,765);return print.toDataURL('image/jpeg',.9);
  }finally{back();camera.position.copy(kept.position);camera.quaternion.copy(kept.quaternion);camera.fov=kept.fov;camera.updateProjectionMatrix();}
 }

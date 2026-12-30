@@ -253,3 +253,10 @@ The four conversations on a tablet. The panel sits low, the camera frames both p
 at the player. Full game, software renders.
 
 ![Four conversations in the ballroom](school-dance-talks.webp)
+
+## Baked light in the ballroom
+
+Chandelier light traced through the room, surface detail, and background blur in conversations on
+computers. Top: tablet. Bottom: desktop. Full game, software renders.
+
+![Ballroom with baked light and conversations with background blur](school-dance-light.webp)
