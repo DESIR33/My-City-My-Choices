@@ -88,11 +88,20 @@ export function gownMotion(actor,data,joint,size){
  const arms=['L_','R_'].map((side,i)=>({
   upper:joint(side+'UpperArm'),elbow:joint(side+'Forearm'),hand:joint(side+'Hand'),tip:joint(side+'Finger22'),
   bend:new THREE.Quaternion(),joint:V(),shoulder:V(),sign:i===0?1:-1,original:new THREE.Quaternion(),palm:V(),finger:V(),foot:V(),toe:V(),
+  wristRotation:new THREE.Quaternion(),
+  fingers:[1,2,3,4].flatMap(digit=>['','1','2'].map((suffix,segment)=>({
+   bone:joint(side+'Finger'+digit+suffix),digit,segment,rest:new THREE.Quaternion()
+  }))).filter(f=>f.bone),
   ankle:joint(side+'Foot'),end:joint(side+'Toe0')
  }));
  let adjusted=false;
  function release(){
-  if(adjusted)for(const arm of arms){arm.upper.quaternion.copy(arm.original);arm.elbow.quaternion.copy(arm.bend);}
+  if(adjusted)for(const arm of arms){
+   arm.upper.quaternion.copy(arm.original);
+   arm.elbow.quaternion.copy(arm.bend);
+   arm.hand.quaternion.copy(arm.wristRotation);
+   for(const finger of arm.fingers)finger.bone.quaternion.copy(finger.rest);
+  }
   adjusted=false;
  }
  function pose(root,material,gesture){
@@ -129,6 +138,18 @@ export function gownMotion(actor,data,joint,size){
     to.set(sign*max(abs(x),sign*wrist.x,sign*wrist.x+sign*(x-tip.x)*.65),wrist.y,z).sub(joint);
     to.y=min(to.y,-.06*size);
     aim(elbow,from,to.normalize(),1-adjusting);
+    // Let the wrist follow the forearm swing. Relax the index finger
+    // first and curl the outer fingers progressively toward the palm.
+    arm.wristRotation.copy(arm.hand.quaternion);
+    const swing=clamp(forward*3,-.48,.48);
+    arm.hand.rotateZ(-.046-.065*swing-.052*adjusting);
+    arm.hand.rotateY(sign*(.042+.066*swing));
+    for(const {bone,digit,segment,rest} of arm.fingers){
+     rest.copy(bone.quaternion);
+     const curl=(digit-2.5)*.036+.036*running-.061*adjusting-.026*swing;
+     bone.rotateZ(curl*(segment===1?1:.58));
+     if(!segment)bone.rotateY(sign*(2.5-digit)*.017);
+    }
    }
    adjusted=true;actor.updateMatrixWorld(true);
   }

@@ -63,6 +63,63 @@ export function subdivideSkin(source){
  return g;
 }
 
+// Weld only the neighbourhood used for sculpting. The original UV seams,
+// materials and four bone weights per vertex remain independent.
+export function skinSurface(g){
+ const p=g.attributes.position,ix=g.index.array,vertices=new Map(),keys=[];
+ for(let i=0;i<p.count;i++){
+  const point=new THREE.Vector3().fromBufferAttribute(p,i);
+  const key=point.toArray().map(x=>Math.round(x*1e5)).join(',');
+  if(!vertices.has(key))vertices.set(key,{point,next:new THREE.Vector3(),normal:new THREE.Vector3(),neighbors:new Set(),faces:0});
+  keys.push(vertices.get(key));
+ }
+ for(let k=0;k<ix.length;k+=3)for(let j=0;j<3;j++){
+  const a=keys[ix[k+j]],b=keys[ix[k+(j+1)%3]];
+  a.neighbors.add(b);b.neighbors.add(a);a.faces++;
+ }
+ const surface=[...vertices.values()].filter(v=>v.faces);
+ // Boundary vertices have one fewer incident triangle than neighbours.
+ // Keep the open neck loop on the exact shared head/body bind positions.
+ for(const v of surface)v.boundary=v.faces!==v.neighbors.size;
+ function relax(passes){
+  const moving=surface.filter(v=>!v.boundary&&v.weight>0);
+  for(let pass=0;pass<passes;pass++){
+   for(const {point,next,weight,neighbors} of moving){
+    next.setScalar(0);
+    for(const v of neighbors)next.add(v.point);
+    next.divideScalar(neighbors.size).lerp(point,1-weight);
+   }
+   for(const v of moving)v.point.copy(v.next);
+  }
+ }
+ function finish(){
+  const n=g.attributes.normal,tmp=new THREE.Vector3(),original=n.array.slice();
+  keys.forEach(({point},i)=>p.setXYZ(i,point.x,point.y,point.z));
+  g.computeVertexNormals();
+  keys.forEach(({normal},i)=>normal.add(tmp.fromBufferAttribute(n,i)));
+  keys.forEach(({normal,boundary,weight},i)=>{
+   if(boundary||!weight)n.setXYZ(i,original[i*3],original[i*3+1],original[i*3+2]);
+   else if(normal.lengthSq()>1e-10){normal.normalize();n.setXYZ(i,normal.x,normal.y,normal.z);}
+  });
+ }
+ return {surface,keys,relax,finish};
+}
+
+const heads=new WeakMap();
+export function refinedHead(source){
+ if(heads.has(source))return heads.get(source);
+ const g=subdivideSkin(source),{surface,relax,finish}=skinSurface(g);
+ for(const v of surface){
+  // Limit relaxation on small features like the lip margin and eyelids.
+  let span=0;
+  for(const q of v.neighbors)span+=q.point.distanceTo(v.point);
+  v.weight=.42*THREE.MathUtils.smoothstep(span/v.neighbors.size,.003,.017);
+ }
+ relax(2);finish();
+ heads.set(source,g);
+ return g;
+}
+
 // Bind-space flutter at the lower edge. Keep the shoulders fixed. The
 // resulting surface is then skinned by Three's regular animation pipeline.
 const vertex=`

@@ -183,10 +183,12 @@ export function gownSleeves(shader){
   float arm=abs(gownRest.x);
   float glove=max(smoothstep(-.46,-.448,armLength),step(.57,arm));
   float elbow=1.-smoothstep(.0,.28,abs(armLength));
-  float collar=exp(-pow(abs(gownRest.z-.574+.15*arm)*62.,2.))*(1.-smoothstep(.04,.15,arm));
+  float ridge=gownRest.z-.611-.27*arm+.98*arm*arm;
+  float collar=(exp(-ridge*ridge*4400.)-.84*exp(-pow(abs(ridge-.022)*61.,2.)))
+    *smoothstep(.015,.068,arm)*(1.-smoothstep(.12,.18,arm))*(1.-smoothstep(-.046,.015,gownRest.y));
   float occlusion=1.-.15*smoothstep(.59,.68,gownRest.z)*(1.-smoothstep(.038,.12,arm));
-  vec3 skin=gownSkin*(occlusion+.057*collar)*mix(vec3(1.),vec3(1.,.88,.84),elbow);
-  if(arm>.58)skin=mix(skin,diffuseColor.rgb,personSkin*smoothstep(.58,.65,arm)*.62);
+  vec3 skin=gownSkin*(occlusion+.114*collar)*mix(vec3(1.),vec3(1.,.88,.84),elbow);
+  if(arm>.58)skin=mix(skin,diffuseColor.rgb,personSkin*smoothstep(.62,.683,arm)*.62);
   if(gownSleeve==2){
    float gather=cos(88.*armLength+12.*gownRest.y)*elbow;
    skin=mix(skin,vec3(.011,.009,.016)*(1.+.24*gather),glove);

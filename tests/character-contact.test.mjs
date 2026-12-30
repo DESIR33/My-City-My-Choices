@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
 import {freshWardrobe,buyClothes,wardrobeAppearance} from '../assets/wardrobe.js';
+import {refinedHead,skinSurface} from '../assets/tailoring.js';
 import {createCharacterSystem} from '../assets/characters.js';
 // Load the shipped skeletons/clips locally. Only bitmap decoding is mocked;
 // geometry, bone transforms, retargeting and animation mixers are real.
@@ -25,6 +26,21 @@ await characters.ready();
 THREE.TextureLoader.prototype.loadAsync=oldLoad;
 assert.deepEqual(errors,[]);
 const data=model.userData.character;
+// The refined head shares the open neck ring with the upper body.
+let head;
+data.source.traverse(mesh=>{if(mesh.isMesh&&/head/i.test(mesh.material.name))head=mesh.geometry;});
+const originalHead=head.attributes.position.array.slice();
+const fine=refinedHead(head);
+assert.equal(fine,refinedHead(head));
+assert.equal(fine.index.count,4*head.index.count);
+assert.deepEqual(head.attributes.position.array,originalHead);
+assert.ok(fine.attributes.normal.array.every(Number.isFinite));
+const neck=skinSurface(fine).surface.filter(v=>v.boundary&&v.point.z<.74);
+assert.equal(neck.length,44);
+for(let i=0;i<fine.attributes.skinWeight.count;i++){
+ const v=new THREE.Vector4().fromBufferAttribute(fine.attributes.skinWeight,i);
+ assert.ok(Math.abs(v.x+v.y+v.z+v.w-1)<.0001);
+}
 let tailored,original;
 for(const [actor,read] of [[model,g=>tailored=g],[player,g=>original=g]])actor.userData.character.source.traverse(m=>{if(m.isMesh&&/body/.test(m.material.name))read(m.geometry);});
 assert.equal(tailored.index.count,4*original.index.count);
@@ -84,9 +100,15 @@ assert.equal(data.detailRoot.getObjectByName('boot'),undefined);
 // Exercise every formal cut against two distinct shipped rigs, including
 // replacing a gown while walking and returning to the unmodified mesh.
 const details={emerald:'Fan shoulder',ruby:'Organza edges',ice:'Tulle veil',gold:'Chiffon cape',amethyst:'Orchid petals',black:'Satin bow'};
+const little=data.source.getObjectByName('Bip02_L_Finger41');
+const priorRotation=little.quaternion.clone();
+characters.setAppearance(model,wardrobeAppearance(buyClothes(freshWardrobe(),2000,['gown-ice']).state));
+assert.ok(little.quaternion.angleTo(priorRotation)>.01);
+characters.setAppearance(model,wardrobeAppearance(freshWardrobe()));
+assert.ok(little.quaternion.equals(priorRotation));
 for(const wearer of [model,second]){
  const rig=wearer.userData.character;
- let prior;
+ let prior,waistIndices;
  for(const [style,detail] of Object.entries(details)){
   const purchase=buyClothes(freshWardrobe(),2000,['gown-'+style,'heels-pearl']);
   assert.equal(purchase.ok,true);
@@ -96,11 +118,21 @@ for(const wearer of [model,second]){
    const surfaces=[];
    rig.source.traverse(mesh=>{if(mesh.geometry?.attributes.sleeve)surfaces.push(mesh);});
    assert.equal(surfaces.length,1);
+   if(wearer===model){
+    const {surface,keys}=skinSurface(surfaces[0].geometry);
+    const edges=surface.filter(v=>v.boundary);
+    const collar=edges.filter(v=>v.point.z>.48);
+    const waist=edges.filter(v=>v.point.z>.23&&v.point.z<.4);
+    waistIndices=waist.map(v=>keys.indexOf(v));
+    assert.ok(waistIndices.length);
+    for(const v of neck)assert.ok(collar.some(q=>q.point.distanceTo(v.point)<.00002),'Neck seam stays together');
+   }
    const {position,sleeve,skinWeight}=surfaces[0].geometry.attributes;
    // Check both remodeled wrists, including the blended hand weights.
    for(const side of [-1,1]){
     let wrist=0;
     for(let i=0;i<position.count;i++){
+     if(Math.abs(position.getX(i))>.56)assert.ok(sleeve.getX(i)>0,'The hand stays past the elbow on the sleeve map');
      if(side*position.getX(i)<0||Math.abs(sleeve.getX(i)-1)>.065)continue;
      const w=new THREE.Vector4().fromBufferAttribute(skinWeight,i);
      assert.ok(Math.abs(w.x+w.y+w.z+w.w-1)<1e-4);
@@ -125,6 +157,24 @@ for(const wearer of [model,second]){
   const hem=new THREE.Vector3().fromBufferAttribute(pos,144*30+30).applyMatrix4(train.parent.matrix);
   assert.ok(hem.y>=-.01&&hem.y<.1,'Hem reaches the floor');
   if(wearer===model){
+   if(style==='ice'){
+    // Test the animated cut shirt edge in garment coordinates. Every
+    // outward ray above the waistband should encounter the bodice.
+    const bodice=train.parent.getObjectByName('Bodice');
+    const ray=new THREE.Raycaster(),v=new THREE.Vector3(),end=v.clone();
+    wearer.updateMatrixWorld(true);
+    let checked=0;
+    for(const i of waistIndices){
+     bodice.worldToLocal(body.localToWorld(body.getVertexPosition(i,v)));
+     if(v.y<=0)continue;
+     end.set(v.x*2,v.y,v.z*2);
+     bodice.localToWorld(end);bodice.localToWorld(v);
+     ray.set(v,end.sub(v).normalize());
+     assert.ok(ray.intersectObject(bodice).length,'Shirt edge stays inside the bodice');
+     checked++;
+    }
+    assert.ok(checked>0);
+   }
    // Exercise both sides of a stride, a sharp turn and the transition
    // into a run. Cast segments through the animated fingers and shoes
    // against every layer, including the bow, cape and raised decoration.

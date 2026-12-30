@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {subdivideSkin} from './tailoring.js';
+import {subdivideSkin,skinSurface} from './tailoring.js';
 
 const {abs}=Math;
 const fade=THREE.MathUtils.smoothstep;
@@ -36,7 +36,7 @@ function armProfile(body,joint,side){
   const skin=radial.clone().addScaledVector(normal,-flatten).setLength(radius)
    .addScaledVector(normal,-flatten*.65);
   point.addScaledVector(radial,-blend).addScaledVector(skin,blend);
-  if(t>.77&&t<1.12)vertex.wrist={hand,arm,
+  if(t>.77&&t<1.12)vertex.wrist={hand,arm,outward:skin.normalize(),
    weight:fade(t,.86,1.12),mix:fade(t,.77,.91)*(1-fade(t,1.02,1.12))};
  };
 }
@@ -74,51 +74,55 @@ export function formalBody(source,body,joint,refined){
  }
  g.setIndex(visible);
  if(!refined)g=subdivideSkin(g);
- const p=g.attributes.position,ix=g.index.array;
+ const p=g.attributes.position;
  const sleeve=new THREE.BufferAttribute(new Float32Array(p.count).fill(-2),1);
  g.setAttribute('sleeve',sleeve);
- const vertices=new Map(),keys=[];
- for(let i=0;i<p.count;i++){
-  const point=V().fromBufferAttribute(p,i),key=point.toArray().map(x=>Math.round(x*1e5)).join(',');
-  if(!vertices.has(key)){
-   const x=abs(point.x),z=point.z;
-   const weight=fade(z,.045,.16)*(1-fade(x,.575,.69))*(1-fade(z,.614,.70)*(1-fade(x,.072,.17)));
-   vertices.set(key,{point,next:V(),normal:V(),weight,neighbors:new Set()});
-  }
-  keys.push(vertices.get(key));
+ const {surface,keys,relax,finish}=skinSurface(g);
+ for(const v of surface){
+  const x=abs(v.point.x),z=v.point.z;
+  v.weight=.55*fade(z,.045,.16)*(1-fade(x,.575,.69))*(1-fade(z,.614,.70)*(1-fade(x,.072,.17)));
  }
- for(let k=0;k<ix.length;k+=3)for(let j=0;j<3;j++){
-  const a=keys[ix[k+j]],b=keys[ix[k+(j+1)%3]];
-  a.neighbors.add(b);b.neighbors.add(a);
- }
- const moving=[...vertices.values()].filter(v=>v.weight&&v.neighbors.size);
- for(let pass=0;pass<12;pass++){
-  for(const {point,next,weight,neighbors} of moving){
-   next.setScalar(0);
-   for(const v of neighbors)next.add(v.point);
-   next.divideScalar(neighbors.size).lerp(point,1-weight*.55);
-  }
-  for(const v of moving)v.point.copy(v.next);
- }
- for(const vertex of moving){
+ relax(12);
+ for(const vertex of surface){
+  if(vertex.boundary&&vertex.point.z>.46)continue;
   const {point}=vertex;
+  if(abs(point.x)>.54){
+   // Round the phalanges lightly and soften the raised cuff after
+   // reshaping, without shrinking the tips of the fingers.
+   vertex.weight=.06*fade(point.z,-.055,.045);
+  }else if(!vertex.weight)continue;
   if(abs(point.x)>.12)arms[point.x>0?0:1](point,vertex);
   const torso=(1-fade(abs(point.x),.085,.18))*(1-fade(point.z,.48,.64))*fade(point.z,-.13,.14);
-  point.y*=1-.32*torso;point.x*=1-.23*torso;
+  const waist=(1-fade(point.z,.34,.46))*(1-fade(abs(point.x),.14,.215));
+  point.y*=1-.32*torso-.10*waist;point.x*=1-.23*torso-.086*waist;
   // Soften the neckline of the scan and model the ridge below the neck.
   const x=abs(point.x);
-  const ridge=point.z-.61+.42*x;
-  point.y-=.006*Math.exp(-ridge*ridge/.00029)*fade(x,.01,.06)
+  const ridge=point.z-.611-.27*x+.98*x*x;
+  const shoulder=fade(x,.09,.165)*(1-fade(x,.20,.295))*fade(point.z,.478,.625);
+  point.z+=.011*shoulder;
+  point.x+=Math.sign(point.x)*.005*shoulder;
+  point.y-=.008*Math.exp(-ridge*ridge/.00026)*fade(x,.01,.06)
     *(1-fade(x,.12,.19))*(1-fade(point.y,-.032,.015));
  }
- keys.forEach(({point,sleeve:t,wrist},i)=>{
-  p.setXYZ(i,point.x,point.y,point.z);
+ for(const v of surface){
+  v.weight=v.wrist?.41:v.weight;
+  if(abs(v.point.x)<.535)v.weight*=.08;
+ }
+ relax(3);
+ finish();
+ keys.forEach(({sleeve:t,wrist},i)=>{
+  // Beyond the wrist, keep the entire hand on the far side of the
+  // cuff. Interpolating back to the torso sentinel paints lace on thumbs.
   if(t!=null)sleeve.setX(i,t);
-  if(wrist)bindWrist(g.attributes,i,wrist);
+  else if(abs(p.getX(i))>.53)sleeve.setX(i,1.3);
+  if(wrist){
+   bindWrist(g.attributes,i,wrist);
+   // Use the oval wrist profile through the folded-back sleeve rim.
+   // Its original inward-facing triangles give a false line under light.
+   const n=g.attributes.normal;
+   const smooth=V().fromBufferAttribute(n,i).lerp(wrist.outward,wrist.mix).normalize();
+   n.setXYZ(i,smooth.x,smooth.y,smooth.z);
+  }
  });
- g.computeVertexNormals();
- const normals=g.attributes.normal,tmp=V();
- keys.forEach(({normal},i)=>normal.add(tmp.fromBufferAttribute(normals,i)));
- keys.forEach(({normal,weight},i)=>{if(weight)normals.setXYZ(i,...normal.normalize().toArray());});
  linings.set(source,g);return g;
 }
