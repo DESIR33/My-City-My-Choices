@@ -1,5 +1,6 @@
 import {dropEarrings} from './formal-jewels.js';
 import {createGaze} from './gaze.js';
+import {createPlantedFeet} from './planted-feet.js';
 import {gownFitter} from './gowns.js';
 import {makeDressLayers} from './dressmaking.js';
 import * as THREE from 'three';
@@ -305,6 +306,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         mesh.material=Array.isArray(mesh.material)?mesh.material.map(prepare):prepare(mesh.material);
       });
       actor.updateMatrixWorld(true);data.contacts=[];data.jumpBones=[];source.traverse(bone=>{if(bone.isBone&&/[ _](L|R)[ _](Thigh|Calf|UpperArm)$/.test(bone.name))data.jumpBones.push(bone);if(bone.isBone&&/[ _](L|R)[ _]Foot$/.test(bone.name)){const pos=bone.getWorldPosition(new THREE.Vector3());data.contacts.push({bone,soleDepth:pos.y-actor.position.y,toe:bone.children.find(b=>b.isBone&&/Toe0$/.test(b.name))||null});}});
+      if(!data.customizable&&data.contacts.length===2)data.stance=createPlantedFeet(visual,data.contacts.map(c=>c.bone),actor);
       if(data.uniforms)source.traverse(m=>{if(m.isMesh&&/body/i.test(m.material.name))data.uniforms.avatarCloth.value=clothScale(m.geometry,data.height);});
       data.mixer=new THREE.AnimationMixer(source);data.actions={};
       for(const {name,gltf:motion} of clips){const clip=retargetMotion(motion.animations[0],motion.scene,source);clip.name=name;data.actions[name]=data.mixer.clipAction(clip);}
@@ -333,7 +335,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       }
       fallback.visible=false;data.ready=true;residencyDirty=true;setMotion(data,'idle');if(data.seated)loadSeated(data);data.actions.idle.time=data.phase%data.actions.idle.getClip().duration;
       if(data.ambient)ambientMotions(MODELS[model].set).then(list=>{for(const {name,gltf:motion} of list){const clip=retargetMotion(motion.animations[0],motion.scene,source);clip.name=name;data.actions[name]=data.mixer.clipAction(clip);}const hand=source.getObjectByName((MODELS[model].bones||'Bip01')+'_R_Hand');if(hand){data.phone=phoneProp();hand.add(data.phone);const s=hand.getWorldScale(new THREE.Vector3()).x;data.phone.scale.setScalar(.8/Math.max(1e-6,s));data.phone.position.set(.09/s,.015/s,.025/s);data.phone.rotation.set(Math.PI/2,0,Math.PI/2);}data.ambientReady=true;}).catch(error=>onError('Townsperson gestures could not load.',error));
-      data.mixer.update(0);data.face=real?createFace(source,bones):null;actor.updateMatrixWorld(true);if(data.anchors)for(const frame of data.anchors)updateAnchor(actor,frame);
+      data.mixer.update(0);data.face=createFace(source,bones);actor.updateMatrixWorld(true);if(data.anchors)for(const frame of data.anchors)updateAnchor(actor,frame);
       return actor;
     }).catch(error=>{data.failed=true;data.ready=false;fallback.visible=true;if(data.visual)data.visual.visible=false;if(data.accessories){data.accessories.head.visible=false;data.accessories.torso.visible=false}onError('A detailed character could not load; a temporary character is being used.',error);return actor;});
     pending.add(loading);loading.finally(()=>{pending.delete(loading);detailActive--;});data.loading=loading;return loading;
@@ -511,6 +513,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         actor.updateMatrixWorld(true);
       }
       if(data.riding)ridingPose(actor,data);else if(!data.resting)activityPose(actor,data);
+      if(data.stance&&!data.seated&&!data.resting&&!data.riding){data.stance.release(0,0);data.visual.updateMatrixWorld(true);data.stance.pose(!!data.lively&&strideSpeed<.15,poseDt);}
       if(data.lookAt!==undefined&&!data.resting)data.gaze?.look(data.lookAt,poseDt);
       if(!data.riding&&!data.seated&&!data.resting){for(const bone of data.jumpBones||[])bone.rotation.x+=/Calf$/.test(bone.name)?jumping.calf:/Thigh$/.test(bone.name)?jumping.thigh:jumping.arm;if(data.visual)data.visual.position.y-=jumping.crouch;actor.updateMatrixWorld(true);}
       if(!data.riding&&!data.seated&&!data.resting&&actor.userData.vertical?.grounded!==false&&data.contacts?.length){actor.updateMatrixWorld(true);const points=data.contacts.map(({bone,soleDepth})=>({...bone.getWorldPosition(new THREE.Vector3()),soleDepth}));data.visual.position.y+=footContactLift(points,(x,z)=>groundHeight(x,z,actor.position.y));actor.updateMatrixWorld(true);}
@@ -522,7 +525,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         hair.curls.visible&&!data.resting&&!data.riding&&displacement<1);
       data.formal?.update(poseDt,fitting?gesture:null);
       data.dressLayers?.update();
-      if(data.face){if(real.value&&range<FACE_RANGE)data.face.update(poseDt,fitting?data.phase:data.life,{lead,seed:data.seed,talking:/^talk/.test(data.active),asleep:!!data.resting,target:player&&actor!==player&&range<5?eyeLevel.set(player.position.x,player.position.y+(player.userData.character?.height||1.4)*.92,player.position.z):null});else data.face.reset();}
+      if(data.face){if((real?.value||data.lively)&&range<FACE_RANGE)data.face.update(poseDt,fitting?data.phase:data.life,{lead,steady:data.lively==='photo',seed:data.seed,talking:/^talk/.test(data.active),asleep:!!data.resting,target:player&&actor!==player&&range<5?eyeLevel.set(player.position.x,player.position.y+(player.userData.character?.height||1.4)*.92,player.position.z):null});else data.face.reset();}
     }
     groundPeople(player,lights);
   }

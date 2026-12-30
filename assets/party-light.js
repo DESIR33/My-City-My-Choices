@@ -3,6 +3,7 @@
 // direction, and a fine map of the light and shadow on the marble. The room is lit from those alone, so it
 // looks the same in every graphics mode and costs a texture lookup instead of lights and shadow maps.
 import * as THREE from 'three';
+import {materialPart,skinGuess} from './character-looks.js';
 export const LIGHT_URL=new URL('./party/light.bin.gz',import.meta.url).href,FLOOR_URL=new URL('./party/floor.webp',import.meta.url).href;
 export const LIGHT_GRID=Object.freeze({lo:[-8,.1,-6.5],size:[16,5.3,13],cells:[80,27,65],max:14,floorMax:2});
 const HALL_ORIGIN=[2600,0,60],uniforms={roomA:{value:null},roomB:{value:null},roomFloor:{value:null},roomGrain:{value:null},roomBaked:{value:0}};
@@ -71,12 +72,23 @@ export function lightPeople(roots,inside){
  for(const root of roots)root?.traverse(mesh=>{if(!mesh.isMesh)return;for(const material of [].concat(mesh.material)){
   if(!material?.isMeshStandardMaterial||lit.has(material))continue;lit.add(material);const before=material.onBeforeCompile,key=material.customProgramCacheKey;
   material.onBeforeCompile=(shader,renderer)=>{before?.call(material,shader,renderer);Object.assign(shader.uniforms,{roomA:uniforms.roomA,roomB:uniforms.roomB,roomBaked:uniforms.roomBaked},people);
-   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float roomPerson;'+LOOKUP).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   const part=materialPart(material.name||''),known=/float personSkin=0\.0/.test(shader.fragmentShader);
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float roomPerson;float hallSkin=0.,hallEye=0.,hallHair=0.;'+LOOKUP).replace('#include <color_fragment>',`#include <color_fragment>
+#ifdef USE_MAP
+if(roomPerson>0.){${known?'hallSkin=personSkin;hallHair=personHair;':skinGuess(part)}${part==='head'?'hallEye=step(.8,vMapUv.y)*(1.-smoothstep(.078,.084,distance(vMapUv,vec2(.2625,.9325))));':''}}
+#endif`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
 if(roomPerson>0.){vec3 at=(inverse(viewMatrix)*vec4(-vViewPosition,1.)).xyz-${vec(HALL_ORIGIN)},wn=normalize((vec4(normal,0.)*viewMatrix).xyz);
+ // Below the floor is the reflection of what stands on it.
+ if(at.y<.1){at.y=.2-at.y;wn.y=-wn.y;}
  vec3 soft=roomLight(at,wn),round_=roomLight(at,normalize(wn+vec3(0.,.35,0.)));vec3 e=mix(soft,round_,.35);float level=clamp(dot(e,vec3(.3,.5,.2))*1.6,.15,1.2);
  float rim=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),4.);
- reflectedLight.directDiffuse=vec3(0.);reflectedLight.indirectDiffuse=diffuseColor.rgb*(1.-metalnessFactor)*e*(1.05+rim*.9);reflectedLight.directSpecular*=.25;reflectedLight.indirectSpecular*=level;}`);};
-  material.customProgramCacheKey=()=>'hall-person|'+(key?.call(material)??'');material.needsUpdate=true;}});
+ reflectedLight.directDiffuse=vec3(0.);reflectedLight.indirectDiffuse=diffuseColor.rgb*(1.-metalnessFactor)*e*(1.05+rim*.9);reflectedLight.directSpecular*=.25;reflectedLight.indirectSpecular*=level*(1.-.85*hallHair);
+ if(hallSkin+hallEye>.01){
+  // Light passes through skin, so shadows on a face are soft and warm. A little shine on skin, and the lamps in the eyes.
+  vec3 through=mix(e,roomLight(at,-wn),.5);reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*max(e,through)*1.05,hallSkin*vec3(.6,.28,.16));
+  vec3 lamp=texture(roomB,(at-${vec(LIGHT_GRID.lo)})/${vec(LIGHT_GRID.size)}).rgb*2.-1.,view=normalize((vec4(vViewPosition,0.)*viewMatrix).xyz);float shine_=max(0.,dot(wn,normalize(normalize(lamp+vec3(0.,.001,0.))+view)));
+  reflectedLight.directSpecular+=e*(hallSkin*.05*pow(shine_,12.)+hallEye*.9*pow(shine_,90.));}}`);};
+  material.customProgramCacheKey=()=>'hall-person|'+materialPart(material.name||'')+'|'+(key?.call(material)??'');material.needsUpdate=true;}});
 }
 // Changes whenever the room, its furniture or its lamps do, which means the light must be baked again.
 export function layoutKey(layout,lamps){

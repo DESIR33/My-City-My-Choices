@@ -10,7 +10,7 @@ export const FORMAL=Object.freeze({
  fp02:{zones:[[150,0,365,482,0x1b2a57]],under:[[0,256,158,512],[355,256,512,512]],skirt:{color:0x1b2a57,sash:0xe0b45c,shimmer:.5}},
  f04:{zones:[[165,30,348,425,0x621529,{skin:true}],[0,132,166,284,0x621529],[346,132,512,284,0x621529],[136,412,374,512,0x621529]],under:[[0,287,136,512],[136,287,166,411],[376,287,512,512],[347,287,376,411]],skirt:{color:0x621529,sash:0xe0b45c,shimmer:.12}},
  f02:{zones:[[160,0,350,402,0xcf9c98],[0,146,172,264,0xcf9c98],[340,146,512,264,0xcf9c98],[155,376,370,446,0xf4e4da]],under:[[0,265,140,512],[140,265,168,425],[372,265,512,512],[347,265,372,425],[140,447,372,512]],skirt:{color:0xcf9c98,sash:0xf1d9a0,shimmer:.25}},
- m03:{zones:[[0,15,166,224,BLACK],[354,15,512,224,BLACK],[164,0,347,462,BLACK],[0,218,166,430,BLACK],[348,218,512,430,BLACK],[226,232,288,330,SHIRT,{only:'red'}],[126,200,184,392,SHIRT,{only:'red'}],[20,424,132,446,SHIRT,{only:'red'}],[380,424,490,446,SHIRT,{only:'red'}],[100,350,410,512,0x121115,{skin:true}]],front:{x:257,top:246,shirt:0,lapel:0}},
+ m03:{strands:false,zones:[[0,15,166,224,BLACK],[354,15,512,224,BLACK],[164,0,347,462,BLACK],[0,218,166,430,BLACK],[348,218,512,430,BLACK],[226,232,288,330,SHIRT,{only:'red'}],[126,200,184,392,SHIRT,{only:'red'}],[20,424,132,446,SHIRT,{only:'red'}],[380,424,490,446,SHIRT,{only:'red'}],[100,350,410,512,0x121115,{skin:true}]],front:{x:257,top:246,shirt:0,lapel:0}},
  m04:{zones:[[0,0,512,428,BLACK],[104,426,404,512,BLACK]],front:{x:257,top:206,shirt:98,width:27,lapel:20,tie:240}},
  m08:{zones:[[0,0,152,234,BLACK],[358,0,512,234,BLACK],[150,0,362,470,BLACK],[0,222,152,378,SHIRT],[356,222,512,378,SHIRT],[186,448,304,512,SHIRT],[236,220,270,274,SHIRT]],front:{x:253,top:262,shirt:84,width:22,lapel:10,tie:289}},
  f15:{zones:[[158,8,358,392,0x54407c,{skin:true}],[0,142,170,256,0x54407c],[344,142,512,256,0x54407c],[160,398,352,512,0x54407c]],under:[[0,257,158,512],[359,257,512,512]],skirt:{color:0x54407c,sash:0xe0b45c,shimmer:.25}},
@@ -82,6 +82,8 @@ function figure(actor,body,from=1.05,low=.6){
 export function dressGuest(actor){
  const data=actor.userData.character;if(data.formalDance)return true;if(!data.ready||!data.source)return false;data.formalDance=true;
  const look=FORMAL[data.model];if(!look)return true;let body,pelvis;
+ // Loose brown strands that do not match his grey hair.
+ if(look.strands===false)data.source.traverse(o=>{if(o.isMesh&&/opacity/i.test([].concat(o.material)[0].name))o.visible=false;});
  data.source.traverse(o=>{if(o.isMesh&&/body/i.test((Array.isArray(o.material)?o.material[0]:o.material).name))body??=o;if(o.isBone&&/[ _]Pelvis$/.test(o.name))pelvis??=o;});if(!body)return true;
  const material=Array.isArray(body.material)?body.material[0]:body.material,old=material.map;
  if(old?.image?.width&&look.zones.length){const map=new THREE.CanvasTexture(paint(old.image,look));for(const key of ['colorSpace','flipY','wrapS','wrapT','anisotropy','channel'])map[key]=old[key];map.offset.copy(old.offset);map.repeat.copy(old.repeat);material.map=map;material.envMapIntensity=.45;if(look.under){material.alphaTest=.5;material.needsUpdate=true;}}
