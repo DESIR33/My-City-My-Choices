@@ -239,3 +239,10 @@ The invitation, Maple Hall with its guests, one conversation and the photo finis
 Full game, classic look, software renders.
 
 ![Invitation, hall, conversation and framed photo](school-dance.webp)
+
+## Maple Hall as a ballroom
+
+The same quest after the hall was rebuilt: from the door, towards the banquet, towards the piano, and on a
+tablet. Full game, classic look, software renders. The hall in the picture above is the earlier version.
+
+![Ballroom with chandeliers, marble floor, flower arch and piano](school-dance-ballroom.webp)

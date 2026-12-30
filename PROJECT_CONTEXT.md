@@ -256,7 +256,9 @@ Status: merged in PR #51 and included in private Site version 73. Owner decision
 
 ### The school dance (proposed)
 
-Owning any of the six ball gowns brings an invitation from Clara, delivered as a note from Thread & Sole and kept in the city menu. It names Maple Hall, whose door is on the building beside the shop, and says a gown is required. Without a gown on, the door sends the player to Thread & Sole; wearing it uses the existing wardrobe panel at the mirror. Inside are four conversations (Clara, Theo, Ivy, Mrs. Bell), each with two or three replies and one good outcome per reply: tip money, a hair ribbon or a kind word. When all four are done, a photo under the balloon arch closes the visit, pays everything in one step and shows a framed picture with a Save button, the rewards and what Clara remembers. A visit pays $0 to $2 at the Sprout level, scaled like courier pay and put straight into the wallet. The next invitation comes on a later business day. `ribbon-rose` is a wardrobe gift: no price, never in the shop, worn in place of a hat, given once.
+Owning any of the six ball gowns brings an invitation from Clara, delivered as a note from Thread & Sole and kept in the city menu. It names Maple Hall, whose door is on the building beside the shop, and says a gown is required. Without a gown on, the door sends the player to Thread & Sole; wearing it uses the existing wardrobe panel at the mirror. Inside are four conversations (Clara, Theo, Ivy, Mrs. Bell), each with two or three replies and one good outcome per reply: tip money, a hair ribbon or a kind word. When all four are done, a photo under the arch of roses closes the visit, pays everything in one step and shows a framed picture with a Save button, the rewards and what Clara remembers. A visit pays $0 to $2 at the Sprout level, scaled like courier pay and put straight into the wallet. The next invitation comes on a later business day. `ribbon-rose` is a wardrobe gift: no price, never in the shop, worn in place of a hat, given once.
+
+Maple Hall is a 16 by 13 m ballroom in ivory, gold and plum velvet: inlaid marble, panelled walls, fluted columns, three crystal chandeliers, arched evening windows, a rose arch, a grand piano and a banquet table. `party-decor.js` draws all of it from code, merged into one mesh per finish. Lamplight is computed per vertex, so no lights are added. On computers a mirrored copy of the room under a slightly clear floor gives the marble its reflection; phones skip it and use fewer pieces.
 
 The step card shows the dance while an invitation is open and the first job otherwise. Leaving early or reloading keeps the answers; the player returns to the door and can go back in.
 
@@ -458,7 +460,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `wardrobe.js`, `clothing-world.js`, `boutique.js`, `shop-gallery.js`, `shop-lighting.js`, `shop-type.js`, `shop-collection.js`, `shop-salon.js`, `tailoring.js`, `dressmaking.js`, `gowns.js`, `gown-fabric.js`, `gown-trim.js`, `gown-motion.js`, `gown-cloth.js`, `gown-contact.js`, `hem-shadow.js`, `formal-body.js`, `formal-jewels.js` | Catalogue and ownership, Thread & Sole, home closet, fitting room, skinned clothing detail and adjustment gestures. Covered by wardrobe, boutique, gown cloth, character and story tests |
 | `courier-jobs.js`, `courier-visuals.js`, `city-navigation.js` | Delivery state/receipts, parcel/markers, road/sidewalk routing; courier-jobs/courier-visuals/city-navigation tests |
 | `crowd-life.js` | Ambient and seated clip lists, loner/conversation/seated schedules, phone crowd limits; crowd-life and seated-life tests |
-| `party-quest.js`, `party-hall.js` | School dance rules, conversations and once-per-visit rewards; the hall room, guests, door decorations and photo pose; party-quest/party-hall/story-flow tests |
+| `party-quest.js`, `party-hall.js`, `party-decor.js` | School dance rules, conversations and once-per-visit rewards; the hall's bounds, guests and photo pose; the ballroom and door decorations; party-quest/party-hall/story-flow tests |
 | `sidewalk-walkers.js`, `town-figures.js` | Pavement network, walker pool, signals and avoidance; seated guests and shoppers; sidewalk-walkers/town-figures tests |
 | `character-roster.js`, `pets.js`, `assets/characters/crowd/`, `assets/pets/` | Model roster, crowd picks, specular-to-roughness curve; pet wandering/following, yard and lawn spots, model fitting; people-pets tests |
 | `civic-exteriors.js`, `facade-kit.js` | New-look cafe, bakery, clothing store and stations, and shared wall, window, awning and lettering tools; civic-exteriors tests |
@@ -678,6 +680,16 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-30: A ballroom for the school dance
+
+- Request / reason: owner asked for a better, more luxurious venue.
+- Result and status: implemented on branch `party-quest` (PR #119), proposed for merge. Not merged or published.
+- Affected files / systems: new `assets/party-decor.js` (the room and the street entrance, replacing the balloons, bunting and flat walls); `assets/party-hall.js` (16 by 13 by 5.4 m instead of 12 by 10 by 3.9, new guest places, built while the player approaches the door, posed guests no longer glance away in the photo); `assets/party-quest.js` (Theo is at a piano, Mrs. Bell at a banquet table); `index.html` (photo frame and wording); party-hall and story-flow tests.
+- State/save/migration or compatibility impact: none. Quest rules, rewards and saves are unchanged.
+- Validation actually run: `npm test` 336/336. The whole quest again in the running game by tap at 1024x768 and by mouse at 1120x630. Classic, New look and phone-profile views inspected as software renders.
+- Frame cost in the hall, before and after guests, software renderer: computer 152 to 198 draws and 4.25M to 4.39M triangles, script time 7.7 to 8.8 ms (the earlier hall: 144 to 190 draws, 3.77M to 3.91M). Phone profile 67 to 84 draws and 0.23M to 0.28M triangles (earlier: 64 to 81, 0.14M to 0.19M). The room is built once, as the player nears the door: about 0.4 s for the computer version and 0.2 s for the phone version in Node on this machine, so expect one short pause there. No GPU or device frame rate and no Site parity check.
+- Remaining work / decisions: guests are not reflected in the floor and still wear their everyday scanned clothes. Device checks on the M4, iPhone and iPad.
 
 ### 2026-12-30: The school dance
 

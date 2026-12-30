@@ -27,7 +27,7 @@ test('The hall is one closed room away from the city, with a real door in town',
  assert.ok(worldWalkable(PARTY_HALL.door.x,PARTY_HALL.door.z));assert.equal(worldWalkable(x,z),false);
  assert.ok(hall.contains({x,z}));assert.equal(hall.contains(PARTY_HALL.door),false);assert.ok(groundSurfaces.some(s=>x>s.minX&&x<s.maxX&&z>s.minZ&&z<s.maxZ));
  const room=hall.interior({x,z});assert.ok(room.ceiling>3);assert.equal(hall.interior(PARTY_HALL.door),null);
- for(const [dx,dz] of [[9,0],[-9,0],[0,9],[0,-9]])assert.equal(hall.blocked(PARTY_HALL.x+dx,PARTY_HALL.z+dz),true,'walls');
+ for(const [dx,dz] of [[7.8,0],[-7.8,0],[0,6.3],[0,-6.3]])assert.equal(hall.blocked(PARTY_HALL.x+dx,PARTY_HALL.z+dz),true,'walls');
 });
 
 test('She can walk from the door to every guest, the photo spot and back',()=>{
@@ -50,16 +50,16 @@ test('Guests appear only while she is inside, and nobody stands in the furniture
 
 test('For the photo the host and two guests stand beside her, then everyone goes back',()=>{
  const {hall}=make();hall.update(PARTY_HALL.inside);const before=hall.shown().map(a=>[a.position.x,a.position.z,!!a.userData.character.seated]),player=new THREE.Group();player.userData.character={last:new THREE.Vector2(),interactive:false};
- const back=hall.pose(player);assert.ok(Math.hypot(player.position.x-PARTY_HALL.photo.x,player.position.z-PARTY_HALL.photo.z)<.01);
+ for(const a of hall.shown())a.userData.character.ambientReady=true;const back=hall.pose(player);assert.ok(Math.hypot(player.position.x-PARTY_HALL.photo.x,player.position.z-PARTY_HALL.photo.z)<.01);
  const close=hall.shown().filter(a=>a.position.distanceTo(player.position)<1.7);assert.equal(close.length,3);assert.ok(close.some(a=>a.userData.character.model==='fp02'));
  for(const a of close){assert.equal(a.userData.character.seated,null);assert.ok(a.position.distanceTo(player.position)>.45);}
  // The character system turns people to face their last step, and hosts to face her. Neither may happen in the picture.
- for(const a of [...close,player]){const d=a.userData.character;if(d){assert.equal(d.last.x,a.position.x);assert.equal(d.last.y,a.position.z);assert.equal(d.interactive,false);}}
- back();assert.ok(hall.actor('clara').userData.character.interactive);assert.deepEqual(hall.shown().map(a=>[a.position.x,a.position.z,!!a.userData.character.seated]),before);
+ for(const a of [...close,player]){const d=a.userData.character;if(d){assert.equal(d.last.x,a.position.x);assert.equal(d.last.y,a.position.z);assert.equal(d.interactive,false);assert.ok(!d.ambientReady,'nobody looks away');}}
+ back();assert.ok(hall.actor('clara').userData.character.interactive);assert.ok(hall.actor('theo').userData.character.ambientReady);assert.deepEqual(hall.shown().map(a=>[a.position.x,a.position.z,!!a.userData.character.seated]),before);
 });
 
 test('The room is cheap to draw and adds no lights',()=>{
- const {scene,hall}=make();hall.update(PARTY_HALL.inside);let draws=0,lights=0;hall.root.traverse(o=>{if(o.isMesh)draws++;if(o.isLight)lights++;});assert.ok(draws<=10,draws+' draws');assert.equal(lights,0);assert.ok(hall.lampRoom().lamps.length);
+ const {scene,hall}=make();hall.update(PARTY_HALL.inside);let draws=0,lights=0;hall.root.traverse(o=>{if(o.isMesh)draws++;if(o.isLight)lights++;});assert.ok(draws<=13,draws+' draws');assert.equal(lights,0);let tris=0;hall.root.traverse(o=>{if(o.isMesh)tris+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});const phone=make(true);phone.hall.update(PARTY_HALL.inside);let few=0,phoneDraws=0;phone.hall.root.traverse(o=>{if(o.isMesh){phoneDraws++;few+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});console.log('hall triangles',Math.round(tris),'phone',Math.round(few));assert.ok(tris<420000);assert.ok(few<130000&&phoneDraws<=8,few+' '+phoneDraws);assert.ok(hall.lampRoom().lamps.length);
  hall.update(PARTY_HALL.door);assert.equal(hall.root.visible,false);assert.ok(scene.children.includes(hall.root));
 });
 

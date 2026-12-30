@@ -9,15 +9,15 @@ export const PARTY_TALKS=Object.freeze([
  {id:'clara',name:'Clara',role:'Your host',line:'You came! And look at that gown. What do you think of our hall?',replies:[
   {id:'lights',text:'The lights are beautiful!',answer:'Thank you! I hung every single one on a very tall ladder.',remember:'You noticed the lights I hung.'},
   {id:'help',text:'Can I help with anything?',answer:'Yes! You put the last chairs out. Helpers earn a tip here.',pay:50}]},
- {id:'theo',name:'Theo',role:'Music table',line:'Oh no, my song cards fell all over the floor!',replies:[
-  {id:'pick',text:'I’ll pick them up',answer:'Every card is back. That was real work, so here is your share.',pay:50},
+ {id:'theo',name:'Theo',role:'At the piano',line:'Oh no, my sheet music fell all over the floor!',replies:[
+  {id:'pick',text:'I’ll pick them up',answer:'Every page is back. That was real work, so here is your share.',pay:50},
   {id:'choose',text:'Let’s choose songs together',answer:'Good ear! The next song is your pick.',remember:'You helped Theo choose the songs.'}]},
  {id:'ivy',name:'Ivy',role:'First time here',line:'Hi. I came on my own. I don’t know anybody yet.',replies:[
   {id:'sit',text:'Can I sit with you?',answer:'Please do. It’s much nicer with two.',remember:'You kept Ivy company.'},
   {id:'walk',text:'Let’s look around together!',answer:'That was fun! I brought two ribbons. This one is for you.',item:PARTY_ITEM,
    again:{answer:'I wore my ribbon again so we could match!',remember:'You showed Ivy around, again.'}},
   {id:'meet',text:'Come and meet Clara!',answer:'She’s so nice! Now I know two people.',remember:'You introduced Ivy to me.'}]},
- {id:'bell',name:'Mrs. Bell',role:'Snack table',line:'Your ticket won the raffle! There is a small cash prize. What would you like to do?',replies:[
+ {id:'bell',name:'Mrs. Bell',role:'Banquet table',line:'Your ticket won the raffle! There is a small cash prize. What would you like to do?',replies:[
   {id:'keep',text:'Save all of it',answer:'A saver! It goes in your envelope.',pay:100},
   {id:'split',text:'Keep half, give half',answer:'Half for you and half for the class trip. Nicely split.',pay:50},
   {id:'give',text:'Give it to the class trip',answer:'The whole class will thank you on the bus.',remember:'You gave your prize to the class trip.'}]}

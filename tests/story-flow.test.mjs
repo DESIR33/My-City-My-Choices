@@ -35,7 +35,7 @@ const c={scene:{},mobileGraphics:true,createMetroWorld:()=>({boardable:()=>null,
 for(const key of ['standMarker','restaurantMarker','goodsMarker','serviceMarker','upgradeSign','restaurantUpgradeSign','storeUpgradeSign','serviceUpgradeSign','clothingMarker','homeListingsMarker','garageMarker'])c[key]={visible:false};
 Object.assign(c,houseGuideRules,firstStepRules);
 const partyRules=await import('../assets/party-quest.js'),{PARTY_HALL,partyGuests}=await import('../assets/party-hall.js');
-Object.assign(c,partyRules,{PARTY_HALL,partyMarker:{visible:false},partyHall:{guests:partyGuests(false).map(g=>({...g,x:PARTY_HALL.x+g.x,z:PARTY_HALL.z+g.z})),contains:p=>Math.abs(p.x-PARTY_HALL.x)<6&&Math.abs(p.z-PARTY_HALL.z)<5,interior:()=>null,blocked:()=>false,update(){},safePoint(p){return this.contains(p)?{...PARTY_HALL.door}:null;}}});
+Object.assign(c,partyRules,{PARTY_HALL,partyMarker:{visible:false},partyHall:{guests:partyGuests(false).map(g=>({...g,x:PARTY_HALL.x+g.x,z:PARTY_HALL.z+g.z})),contains:p=>Math.abs(p.x-PARTY_HALL.x)<8&&Math.abs(p.z-PARTY_HALL.z)<6.5,interior:()=>null,blocked:()=>false,update(){},safePoint(p){return this.contains(p)?{...PARTY_HALL.door}:null;}}});
 c.window=c;c.mom=actor(-83,-27);c.maya=actor(10,-11);vm.createContext(c);vm.runInContext(html.split("\n").find(line=>line.startsWith("function parkedObstacle(")),c);
 const script=html.slice(html.indexOf('const player=person('),html.indexOf('const mapCtx='));vm.runInContext('(()=>{'+script+';window.__storyEval=(s)=>eval(s)})()',c);
 const run=s=>c.__storyEval(s);
