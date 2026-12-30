@@ -113,6 +113,51 @@ export function curlPaths(roots,{segments=20,seed=11,length=.09,coil=.0078,radiu
  });
 }
 
+// Comb the front hair into the bun. Work on a unit ellipsoid so the
+// locks follow the individual scalp and clear the forehead and ears.
+export function sweptHair(roots,join,top,detail){
+ if(!roots.length)return [];
+ const {sin,cos,PI,max}=Math,{smoothstep,lerp}=THREE.MathUtils;
+ const size=top/.177;
+ const radii=new THREE.Vector3(.07,.084,.093).multiplyScalar(size);
+ const centre=new THREE.Vector3(0,top-radii.y,.012*size);
+ const samples=roots.map(r=>r.position.clone().sub(centre).divide(radii));
+ const random=hairRandom(141),paths=[];
+ const count=detail?46:19,steps=detail?22:13;
+ for(const side of [-1,1])for(let j=0;j<count;j++){
+  const q=(j+.25*random())/count;
+  const angle=lerp(.31,side*1.57,q);
+  // Find the hairline in this section of the existing colour mask.
+  let start=.89;
+  for(const p of samples){
+   const along=p.x*sin(angle)+p.y*cos(angle);
+   const across=p.x*cos(angle)-p.y*sin(angle);
+   if(along>0&&Math.abs(across)<.13)start=Math.min(start,Math.atan2(along,p.z));
+  }
+  start=max(start,.39+.41*q*q);
+  const points=[],fine=[];
+  const phase=.8*sin(q*22)+random()*.22;
+  for(let i=0;i<=steps;i++){
+   const t=i/steps,bend=sin(PI*t),gather=smoothstep(t,.68,1);
+   const a=angle+side*bend*(.22+.16*sin(PI*q)+.03*phase);
+   const v=lerp(start,2.76,t);
+   const dir=new THREE.Vector3(sin(a)*sin(v),cos(a)*sin(v),cos(v));
+   // Support distance absorbs the scan's uneven crown and part.
+   let reach=.9;
+   for(const p of samples)reach=max(reach,dir.dot(p));
+   const lift=(.076+.025*phase)*sin(PI*Math.sqrt(t))*(1-.45*q);
+   const point=dir.clone().multiplyScalar(reach+lift-.124*(1-smoothstep(t,0,.22)))
+    .multiply(radii).add(centre).lerp(join,gather);
+   points.push(point);
+   if(detail)fine.push(point.clone().addScaledVector(dir,size*(.0043+.0011*sin(7*t+phase*3))*(1-gather)));
+  }
+  const shade=.84+.27*random();
+  paths.push({points,radius:size*(detail?.0047:.008),shade});
+  if(detail)paths.push({points:fine,radius:size*.00072,shade:shade*1.28});
+ }
+ return paths;
+}
+
 // A wound bun: ropes of hair spiralling over a flattened ball behind the crown.
 export function bunPaths(centre,{size=.042,strands=30,segments=26,seed=5}={}){
  const random=hairRandom(seed),axis=new THREE.Vector3(0,.45,-1).normalize(),x=new THREE.Vector3(1,0,0),y=new THREE.Vector3().crossVectors(axis,x),paths=[];

@@ -14,6 +14,7 @@ const fabrics={
 
 export function clothSheet(style,cut,columns,rows,closed){
  const [spring,drag,shear,bend]=fabrics[style];
+ const friction={emerald:.48,black:.49,ruby:.54,gold:.28,ice:.33,amethyst:.4,cape:.26,veil:.31,drape:.37}[style];
  const stride=closed?columns:columns+1;
  const count=stride*(rows+1),n=count*3;
  const rest=new Float32Array(n),weight=new Float32Array(count);
@@ -57,7 +58,7 @@ export function clothSheet(style,cut,columns,rows,closed){
   }
  }
 
- function advance(dt,floor,sample,reset=false){
+ function advance(dt,floor,sample,reset=false,motion){
   if(ready&&!reset&&dt<=0)return;
   for(let i=0;i<n;i+=3)sample(rest[i],rest[i+1],rest[i+2],goal,i,style==='cape');
   if(!ready||reset||dt>.2){
@@ -68,6 +69,11 @@ export function clothSheet(style,cut,columns,rows,closed){
   // Verlet prediction, with rate-corrected velocity for variable render
   // intervals. The guide represents the cut supported by the petticoat.
   const steps=Math.ceil(dt*90),h=dt/steps,stiffness=(h*spring)**2;
+  // In garment coordinates the ground moves opposite to the wearer's
+  // step and rotation. Resolve tangential slip relative to that ground.
+  const angle=(motion?.turn??0)/steps;
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const dx=(motion?.dx??0)/steps,dz=(motion?.dz??0)/steps;
   for(let step=1;step<=steps;step++){
    const alpha=step/steps,decay=Math.exp(-drag*h)*h/(lastStep||h);
    lastStep=h;
@@ -83,10 +89,16 @@ export function clothSheet(style,cut,columns,rows,closed){
     if(pass===2)separate(position,previous);
     for(let i=stride*3;i<n;i+=3){
      if(position[i+1]>floor)continue;
+     const pressure=floor-position[i+1];
      position[i+1]=floor;
-     // Floor friction dissipates the train's horizontal momentum.
-     previous[i]+=(position[i]-previous[i])*.21;
-     previous[i+2]+=(position[i+2]-previous[i+2])*.21;
+     if(pass<2)continue;
+     const x=previous[i],z=previous[i+2];
+     const slipX=position[i]-(c*x-s*z-dx),slipZ=position[i+2]-(s*x+c*z-dz);
+     // A resting fold sticks until tension exceeds friction. A sliding
+     // train sheds momentum in proportion to its normal correction.
+     const slip=sqrt(slipX*slipX+slipZ*slipZ);
+     const grip=min(1,friction*min(pressure,.003)/max(1e-8,slip));
+     position[i]-=grip*slipX;position[i+2]-=grip*slipZ;
     }
    }
   }
@@ -157,9 +169,9 @@ export function drapeCloth({panels,style}){
    }
   }
  }
- return (dt,floor,sample,reset)=>{
+ return (dt,floor,sample,reset,motion)=>{
   if(!reset&&dt<=0)return;
-  for(const s of sheets)s.advance(dt,floor,sample,reset);
+  for(const s of sheets)s.advance(dt,floor,sample,reset,motion);
   for(const {index,weights,start,end,grid,out,blend} of bindings){
    const d=grid.offset;
    for(let i=start,k=0;i<end;i++,k+=4){

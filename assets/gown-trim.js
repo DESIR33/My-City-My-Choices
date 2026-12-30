@@ -150,7 +150,11 @@ export function gownTrim(style,bust,sweep){
    const a=TAU*t;
    return top(.35*radius*sin(a),.88-.11*radius*cos(a),.011);
   },4,pearl,.0023);
-  edge(.026,gold,.0022);
+  // Finish the halter without drawing a cord across the open sides.
+  for(const face of [0,PI]){
+   cord(u=>top(face+(u-.5)*(PI-.002),.026),76,gold,.0022);
+   for(const side of [-1,1])cord(t=>top(face+side*(PI*.5-.025),.018+.45*t),36,pearl,.0017);
+  }
  }else if(style==='amethyst'){
   // Buds and trailing bead strands, gathered below the hip corsage.
   for(let k=0;k<4;k++){
@@ -162,7 +166,7 @@ export function gownTrim(style,bust,sweep){
   }
   for(let i=0;i<20;i++){
    const t=i/19;
-   gem(front(-.137+.2*t,.245-.186*t+.022*sin(t*PI*5),.146-.029*t*t),0xf0cbff,.0068,t*17);
+   gem(front(-.137+.2*t,.245-.186*t+.022*sin(t*PI*5),.088+.039*sin(t*PI)-.002*t),0xf0cbff,.0068,t*17);
   }
   edge(.029,0x9958bb,.0032);
  }else if(style==='black'){

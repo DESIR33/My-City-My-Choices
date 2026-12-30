@@ -213,13 +213,30 @@ for(const wearer of [model,second]){
     const walk={slot:'walk',time:0,turn:0,playing:true};
     const origin=model.position.clone(),yaw=model.rotation.y,life=rig.life,speed=rig.speed;
     const standing=pos.array.slice();
+    const sash=train.parent.getObjectByName('Fan shoulder').geometry.attributes.position;
+    const still=sash.array.slice();
     for(let k=0;k<50;k++)characters.update(0,model,.05,walk);
     assert.equal(rig.active,'walk');
+    assert.ok(sash.array.some((v,i)=>Math.abs(v-still[i])>.002),'Dropped shoulder follows the arm');
+    const normal=train.geometry.attributes.normal;
+    for(let j=0;j<=30;j++){
+     const row=j*145;
+     assert.ok(new THREE.Vector3().fromBufferAttribute(normal,row)
+       .equals(new THREE.Vector3().fromBufferAttribute(normal,row+144)),'Both sides of the seam shade together');
+    }
+    const head=rig.anchors[0].bone;
+    const leadAngle=()=>{
+     const posed=head.quaternion.clone();
+     rig.turnLead.release();
+     return posed.angleTo(head.quaternion);
+    };
+    assert.ok(leadAngle()>.16,'Head turns toward the new heading');
     assert.ok(walk.turn>2&&walk.turn<Math.PI);
     assert.ok(pos.array.some((v,i)=>Math.abs(v-standing[i])>.02));
     const held={...walk};walk.playing=false;
     for(let k=0;k<7;k++)characters.update(0,model,.05,walk);
     assert.equal(rig.active,'idle');
+    assert.ok(leadAngle()<.02,'Stopping releases the pivot without leaving the head twisted');
     assert.equal(walk.turn,held.turn);
     assert.equal(walk.time,held.time);
     assert.equal(rig.life,life);

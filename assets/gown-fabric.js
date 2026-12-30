@@ -49,7 +49,15 @@ const finish=/* glsl */`
  // ridges once their projected period falls below two pixels.
  float thread=6.283*(u*89.+.47*sin(v*13.+u*31.416)+.2*cos(u*62.832+v*7.));
  float pitch=sin(thread)*(1.-smoothstep(1.25,3.14,fwidth(thread)));
- float tension=.036*pitch+.021*sin(188.496*u+4.*v);
+ // Long, irregular pressure lines break up a continuous highlight on
+ // smooth satin. They stay in fabric space as the panel twists.
+ float pull=113.097*u+2.1*sin(31.416*u+4.*v)+1.2*sin(16.*v+12.566*u);
+ float relief=sin(pull)*(1.-smoothstep(.9,3.,fwidth(pull)));
+ float tension=.024*pitch+.018*relief;
+ #if defined(GOWN_SKIRT) || defined(GOWN_DRAPE)
+  float slack=sin(v*51.+2.1*sin(43.982*u+v*6.)+18.85*u);
+  tension+=.044*relief*slack*smoothstep(.71,1.,v);
+ #endif
 
  #if NUM_DIR_LIGHTS > 0
   for(int i=0;i<NUM_DIR_LIGHTS;i++){
@@ -71,7 +79,10 @@ const finish=/* glsl */`
  float grain=sin(6.283*yarn.x)*(1.-smoothstep(.19,.56,fwidth(yarn.x)));
  vec2 cell=uvG*vec2(170.,106.);
  float bead=sequin(cell);
- float glint=smoothstep(.83,.999,bead)*facets(cell)*(.38+3.5*satin+grazing);
+ // Different crystal orientations return light at different angles.
+ float flash=dot(eye,normalize(vec3(bead-.5,sequin(cell.yx)-.5,.69)));
+ float sparkle=pow(max(0.,flash),48.);
+ float glint=smoothstep(.76,.999,bead)*facets(cell)*(.28+2.8*satin+grazing+3.1*sparkle);
  // A rolled hem catches a fine highlight next to its stitch shadow.
  float binding=threadLine(v-.991,.0018)-.6*threadLine(v-.985,.002);
  float edge=threadLine(v-.979,.0032)+.62*threadLine(v-.989,.0017);
@@ -88,7 +99,8 @@ const finish=/* glsl */`
  #if defined(ICE)
   #ifdef GOWN_SKIRT
    float coverage=1.-smoothstep(.07,.75,v+.14*sin(u*69.)+.079*cos(u*145.));
-   float frost=vine(vec2(u+.007*sin(v*19.),v*.51));
+   float tendril=u+.012*sin(v*7.+u*31.416)+.008*sin(v*17.-u*43.982);
+   float frost=vine(vec2(tendril,v*.51));
    frost+=.58*vine(vec2(1.5*u+.008*sin(v*14.+u*37.),v*.79));
    outgoingLight*=vec3(.74,.86,.97);
    outgoingLight+=coverage*(frost*.62+.67*glint)+glint*.16;
@@ -100,7 +112,9 @@ const finish=/* glsl */`
    outgoingLight+=vec3(.42,.56,.77)*hem;
    outgoingLight+=.92*lace+glint;
   #else
-   outgoingLight+=.46*vine(vec2(u,v*.38))+.76*glint;
+   float branch=u+.012*sin(v*6.+u*25.133)+.026*(v-.5)*sin(u*18.85);
+   float spray=vine(vec2(branch,v*.43))+.64*vine(vec2(1.5*branch-.013*sin(v*7.),v*.54));
+   outgoingLight+=.53*spray+.95*glint;
   #endif
   outgoingLight+=vec3(.22,.29,.36)*(grazing*grazing+.69*satin);
  #elif defined(RUBY)
@@ -115,6 +129,8 @@ const finish=/* glsl */`
    float brocade=vine(vec2(u+.026*sin(8.*v+12.566*u),v*.45));
    outgoingLight+=vec3(.36,.009,.021)*(leaf*.38+brocade*.24+glint*.56);
    outgoingLight+=vec3(.053,.002,.004)*silk;
+   outgoingLight*=.86+.14*light;
+   outgoingLight+=vec3(.071,.001,.005)*pow(grazing,.7)*leaf;
    #ifdef GOWN_SKIRT
     outgoingLight*=1.-.52*smoothstep(.32,.46,v);
    #endif
@@ -133,7 +149,7 @@ const finish=/* glsl */`
    #ifdef GOWN_DRAPE
     fold=246.*v-127.*u+33.*u*u;
    #endif
-   float flute=cos(fold);
+   float flute=cos(fold)*(1.-smoothstep(1.,3.,fwidth(fold)));
    outgoingLight*=.91+.09*flute;
    outgoingLight+=vec3(.96,.71,.33)*(.24*satin+.33*silk+.25*glint+.16*grazing*grazing);
 
@@ -146,7 +162,7 @@ const finish=/* glsl */`
    outgoingLight*=.56;
    outgoingLight+=vec3(.032,.026,.041)*grazing;
   #else
-   outgoingLight+=vec3(.072,.07,.085)*(.63*satin+.46*silk+.37*grazing*grazing);
+   outgoingLight+=vec3(.088,.083,.097)*(.73*satin+.38*silk+.36*grazing*grazing);
    #ifdef GOWN_DRAPE
     float piping=threadLine(u-.008,.0022)+.6*threadLine(u-.016,.0013);
     outgoingLight+=vec3(.095,.083,.11)*(.48*piping+.14*edge);
@@ -158,7 +174,8 @@ const finish=/* glsl */`
    float lip=threadLine(v-.956,.024)+.4*threadLine(min(u,1.-u)-.07,.04);
    outgoingLight+=lip*vec3(.12,.044,.085);
    outgoingLight*=.48+.8*v+.09*veins;
-   outgoingLight+=vec3(.38,.14,.29)*pow(v,4.);
+   outgoingLight+=vec3(.28,.096,.18)*pow(v,4.);
+   outgoingLight+=vec3(.127,.035,.069)*pow(abs(2.*u-1.),3.);
   #elif defined(GOWN_DRAPE)
    outgoingLight*=.61+.4*smoothstep(.1,.93,v);
    outgoingLight+=vec3(.37,.17,.42)*(.38*edge+.67*threadLine(u-.014,.004));
@@ -167,7 +184,7 @@ const finish=/* glsl */`
   #endif
   outgoingLight+=vec3(.19,.079,.176)*(.36*satin+.21*silk+.46*grazing*grazing);
  #else
-  outgoingLight+=vec3(.012,.195,.092)*(.51*satin+.17*grazing*grazing);
+  outgoingLight+=vec3(.011,.203,.102)*(.58*satin+.15*grazing*grazing);
   outgoingLight+=vec3(.036,.118,.079)*silk;
   #ifdef GOWN_FOLD
    outgoingLight=min(outgoingLight,vec3(.036,.36,.195));
@@ -185,7 +202,8 @@ const finish=/* glsl */`
   outgoingLight*=.89+.11*smoothstep(.06,.46,v);
   outgoingLight*=1.-.28*smoothstep(.964,1.,v);
  #endif
- outgoingLight*=foldLight*(.72+.28*light);
+ // Occlusion drops most sharply at the foot of a pressed pleat.
+ outgoingLight*=foldLight*(.83+.17*foldLight)*(.64+.36*light);
 `;
 
 export function gownFabric(item,part='skirt',color=item.color,opacity=1){

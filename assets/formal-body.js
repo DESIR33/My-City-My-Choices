@@ -30,9 +30,13 @@ function armProfile(body,joint,side){
   if(!blend)return;
   // A gradual deltoid, a small elbow and an oval cross-section tapering
   // from the forearm muscle to the wrist. Keep the fingers fully rigged.
-  const radius=.037+.015*fade(-t,.05,.93)+.004*Math.exp(-((t-.25)**2)/.042)
-    -.012*fade(t,.25,.96);
-  const flatten=radial.dot(normal)*fade(t,.27,1)*.19;
+  // Keep a slight hollow below the deltoid and the bony edge of the
+  // elbow. A uniform radius here reads as a sharp cylinder when bent.
+  const upperArm=fade(-t,.04,.56);
+  const deltoid=Math.exp(-((t+.79)**2)/.026);
+  const forearmMuscle=Math.exp(-((t-.26)**2)/.052);
+  const radius=.035+.011*upperArm+.006*deltoid+.005*forearmMuscle-.010*fade(t,.27,.96);
+  const flatten=radial.dot(normal)*(.095*upperArm+.19*fade(t,.27,1));
   const skin=radial.clone().addScaledVector(normal,-flatten).setLength(radius)
    .addScaledVector(normal,-flatten*.65);
   point.addScaledVector(radial,-blend).addScaledVector(skin,blend);

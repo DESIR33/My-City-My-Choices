@@ -52,7 +52,7 @@ function creaseLighting(g){
  g.setAttribute('crevice',new THREE.BufferAttribute(light,1));
 }
 
-function bodice(style,u,t){
+function bodice(style,u,t,side){
   const a=angle(u),s=sin(a),c=cos(a);
   let neck=.21+.022*c,waist=-.009;
   if(style==='emerald'){
@@ -69,13 +69,25 @@ function bodice(style,u,t){
   if(style==='gold')gather=.003*cos(a*46+.12*sin(a*6));
   if(style==='emerald')gather=.00085*cos(14*a)*sin(PI*t);
   if(style==='ruby')gather+=.003*sin(6*s-y*98)*sin(PI*t);
-  const halter=style==='gold'?fade(y,.18,.34):0;
+  // Split the halter at the underarms. Above that line, two separate
+  // bibs narrow to the neck with a turned edge along each armhole.
+  if(style==='gold'&&y>.165){
+   const f=(y-.165)/.158,open=fade(f,0,.55);
+   const face=side??(c>=0?1:-1);
+   const chest=sin(PI*f),rim=fade(abs(s),.94,1)*open;
+   const width=lerp(.132,.046,f**1.68)+gather;
+   const depth=lerp(.086,.073,f)+.012*chest+gather;
+   const across=lerp(abs(c)*(1+.21*s*s),1-(.07+.24*f)*s*s,open);
+   return [(width+.002*rim)*s,y,.035+face*(depth*across+.003*rim)];
+  }
   const point=style==='emerald'?max(0,-y)/.113:0;
-  const width=lerp(.111+.021*h-.006*sin(PI*h),.055,halter)+gather+.104*point;
-  const depth=lerp(.094-.008*h,.082,halter)+gather+.077*point;
+  const width=.111+.021*h-.006*sin(PI*h)+gather+.104*point;
+  const depth=.094-.008*h+gather+.077*point;
   // Turn the upper binding inward against the yoke.
-  const roll=(style==='gold'?.015:.006)*(1-fade(t,0,.06));
-  return [(width-roll)*s,y,(depth-roll)*c+.005+.03*h];
+  const roll=.004*(1-fade(t,0,.06));
+  // Ease across the shoulder blades, with a softer transition into the side seam.
+  const ease=1+.21*s*s*h;
+  return [(width-roll)*s,y,(depth-roll)*c*ease+.005+.03*h];
 }
 
 // The six cuts have different sweep, train, pleat count and flare point.
@@ -186,14 +198,18 @@ function shoulderFold(){
  const band=panel(116,28,(u,t)=>{
   const a=angle(u);
   const fold=.009*sin(PI*t)-.004*cos(4*PI*t+sin(a*2)*t);
-  return [(.174+fold+.025*t)*sin(a),.248+.047*sin(a)-(.083-.023*sin(a))*t,(.112+fold)*cos(a)+.027];
+  const s=sin(a),c=cos(a);
+  // Leave room for the arm inside a rolled cuff at the dropped shoulder.
+  const sleeve=fade(-s,.48,1);
+  return [(.17+fold+.012*t+.016*sleeve*t)*s,.248+.047*s-(.077-.012*s)*t,
+   (.099+fold+.046*s*s)*c+.026];
  });
  const fan=panel(96,28,(u,v)=>{
   // A continuous turned lip, with a short shaded return on the back.
   const bend=fade(v,.78,1)*PI;
   const t=min(1,v/.82)-.067*(1-cos(bend));
   const a=lerp(-.49,1.94,u),r=t*(.123+.081*sin(u*PI)+.008*cos(12*PI*u));
-  return [.084+r*sin(a),.226+r*cos(a),.129-.061*t+.026*t*cos(u*10*PI)+.009*t*sin(u*20*PI)-.009*(1-cos(bend))];
+  return [.084+r*sin(a),.226+r*cos(a),.118-.043*t+.026*t*cos(u*10*PI)+.009*t*sin(u*20*PI)-.009*(1-cos(bend))];
  });
  // A second bias band sweeps across the front, turning into
  // the narrow gather that holds the standing fan.
@@ -201,8 +217,8 @@ function shoulderFold(){
   const a=lerp(-1.24,.53,u),s=sin(a),c=cos(a);
   const t=lerp(.38+.61*(1-u),.69+.51*(1-u),v);
   const pinch=.024*(1-u)+.005*sin(PI*v)+.002*sin(6*PI*v)*u;
-  return [(.174+.025*t)*s,.248+.047*s-(.083-.023*s)*t,
-    (.125+pinch)*c+.022];
+  return [(.168+.025*t)*s,.248+.047*s-(.077-.012*s)*t,
+    (.107+pinch+.046*s*s)*c+.024];
  });
  return [band,fan,pleat];
 }
@@ -210,14 +226,14 @@ function shoulderFold(){
 function sashBow(){
  const pieces=[panel(32,18,(u,v)=>{
   const a=angle(u),r=.032+.005*sin(5*PI*v);
-  return [.087+r*sin(a)-.016*v,.021-.065*v,.143+r*cos(a)];
+  return [.087+r*sin(a)-.016*v,.021-.065*v,.109+r*cos(a)];
  })];
  for(const side of [-1,1]){
   pieces.push(panel(48,22,(u,v)=>{
    const t=sin(u*PI),w=(v-.5)*(.039+.164*pow(t,.73));
    const pinch=.013*cos(4*PI*v+u*1.3)*(1-t)+.009*cos(TAU*v)*t;
    return [.08+side*(.186*t-.23*w-.039*t*(2*v-1)**2),-.016+side*(.067*t)+w-.021*sin(PI*v)*t,
-     .151+.059*sin(TAU*u)+pinch+.017*t*t];
+     .118+.052*sin(TAU*u)+pinch+.024*t*t];
   }));
   pieces.push(panel(12,26,(u,t)=>{
    const w=(u-.5)*(.048+.121*t);
@@ -235,8 +251,8 @@ function orchids(){
  const petals=[],hearts=[];
  // Pin the lower blossoms to the rolling edge of the chiffon. Both
  // layers use the same pattern coordinates when the train opens.
- const blossoms=[[-.163,.279,.052,.078],[-.126,.244,.109,.053],[-.073,.222,.13,.038],
-  [-.024,.181,.135,.029],[.012,.141,.124,.022],[.049,.096,.116,.023],[.065,.052,.106,.016],
+ const blossoms=[[-.151,.279,.051,.071],[-.115,.246,.082,.058],[-.073,.222,.104,.038],
+  [-.024,.181,.113,.029],[.012,.141,.12,.022],[.049,.096,.107,.023],[.065,.052,.091,.016],
   [-.073,-.023,.127,.062]];
  for(const [u,v,r] of [[.012,.09,.038],[.045,.17,.025],[.016,.25,.02],[.038,.31,.016],
   [.004,.38,.023],[.01,.46,.027],[.041,.525,.021],[.009,.595,.014]]){
@@ -248,12 +264,12 @@ function orchids(){
    const a=i<5?i*TAU/5+6*x:i*PI/2+4*x,scale=i<5?1:.59;
    petals.push(panel(7,7,(u,v)=>{
     const w=(u-.5)*r*scale*.95*pow(sin(PI*v),.59)*(1+.09*cos(5*PI*v)),l=r*scale*(.06+v);
-    const cup=.17+.27*sin(PI*v)+.21*(2*u-1)**2*v+.064*cos(a*3)*v;
-    const tip=.18*v*v*sin(2*a+u*PI)+.055*sin(5*PI*u)*v;
+    const cup=.016+.22*sin(PI*v)+.37*(2*u-1)**2*v+.09*cos(a*3)*v;
+    const tip=.19*v*v*sin(2*a+u*PI)+.018*sin(5*PI*u)*v;
     return [x+cos(a)*l+sin(a)*w,y+sin(a)*l-cos(a)*w,z+r*(cup+tip+(i<5?0:.23))];
    }));
   }
-  hearts.push(new THREE.SphereGeometry(r*.168,8,6).translate(x,y,z+.68*r));
+  hearts.push(new THREE.SphereGeometry(r*.168,8,6).translate(x,y,z+.39*r));
  }
  return {petals,hearts};
 }
@@ -275,51 +291,67 @@ function collar(style){
  if(style==='gold'||style==='ice'||style==='amethyst'){
   const height=style==='gold'?.32:0;
   pieces.push(panel(80,5,(u,t)=>{
-   const a=angle(u),r=height?.061:.121;
-   return [(r+.002*sin(t*PI))*sin(a),height+.011-.021*t,(r+(height?.012:-.02))*cos(a)+(height?.033:.004)];
+   const a=angle(u),r=height?.058:.121;
+   return [(r+.002*sin(t*PI))*sin(a),height+.011-.021*t,(r+(height?.009:-.02))*cos(a)+(height?.033:.004)];
   }));
  }
  if(style==='ruby')for(const side of [-1,1])pieces.push(panel(6,32,(u,t)=>{
-  const a=lerp(-.49,PI+.59,t);
-  const lift=sin(PI*t);
-  return [side*(.082+.012*(u-.5)),.214+.122*sin(a),(.079+.019*lift)*cos(a)+.029];
+  // Follow the shoulder from the sweetheart binding to the lower back.
+  // A rounded rectangular arc keeps the rise close to the shoulder blade.
+  const a=lerp(-.08,PI+.31,t),w=u-.5;
+  const arc=q=>Math.sign(q)*pow(abs(q),.68);
+  return [side*(.079+.013*w+.004*sin(a)),.222+.127*arc(sin(a))-.012*t,
+   .031+(.072+.002*cos(2*PI*w)-.012*fade(sin(a),.35,1))*arc(cos(a))];
  }));
  return pieces;
 }
 
-// Centre-front and centre-back depths measured on the skinned rigs at
-// shoulder height in pattern coordinates. Taper the entire assembly,
-// including straps, piping and beadwork, as one piece above the waist.
+// Pattern depths at the top of the bodice and the base of the neck,
+// then the height of the shoulder at the strap. Measurements are in
+// garment space so the shoulder span and wearer height scale separately.
 const yokes={
- child:[.101,.052],mom:[.128,.052],maya:[.102,.068],
- boy:[.082,.056],neighbor:[.092,.063],casual:[.085,.062]
+ child:[.098,.041,.09,.035,.341],mom:[.121,.045,.123,.041,.359],
+ maya:[.099,.057,.103,.058,.377],boy:[.079,.046,.072,.041,.347],
+ neighbor:[.089,.054,.085,.061,.359],casual:[.077,.053,.078,.052,.347]
 };
-function shapeYoke(g,model,halter){
- const [front,back]=halter?[.126,.061]:yokes[model],p=g.attributes.position;
+function shapeYoke(g,model,strap,fan){
+ const [front,back,neck,nape,rise]=yokes[model],p=g.attributes.position;
  for(let i=0;i<p.count;i++){
-  const y=p.getY(i),z=p.getZ(i);
-  if(y<=.065)continue;
-  const fit=fade(y,.065,.193);
-  const correction=lerp(.051-back,front-.121,fade(z,-.05,.118));
-  p.setZ(i,z+fit*correction);
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  if(y<=.018)continue;
+  const fit=fade(y,.018,.18),high=fade(y,.236,.323);
+  const face=fade(z,-.044,.11);
+  const depth=lerp(.051-back,front-.121,face);
+  const collar=lerp(.037-nape,neck-.107,face);
+  const bias=fan?1-.8*fade(abs(x),.085,.18):1;
+  p.setZ(i,z+fit*bias*lerp(depth,collar,high));
+  if(strap)p.setY(i,y+(rise-.343)*fade(y,.228,.343));
  }
  g.computeVertexNormals();
 }
 
 export function makeGown(item,model){
  const root=new THREE.Group(),panels=[];
+ let shoulder;
  root.name=item.name;
  const style=item.gown;
  function sew(name,parts,mat,moving=false){
   if(!parts.length)return;
-  if(model&&name!=='Fan shoulder'&&name!=='Chiffon cape'){
-   for(const g of parts)shapeYoke(g,model,style==='gold');
+  if(model&&name!=='Chiffon cape'){
+   for(const g of parts)shapeYoke(g,model,name==='Binding'&&style==='ruby',name==='Fan shoulder');
   }
   if(mat.userData.woven)parts.forEach(creaseLighting);
   const g=parts.length===1?parts[0]:mergeGeometries(parts);
   const mesh=new THREE.Mesh(g,mat);mesh.name=name;
   mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=!mat.transparent;
   root.add(mesh);
+  if(name==='Fan shoulder'){
+   const {position,normal}=g.attributes;
+   position.setUsage(THREE.DynamicDrawUsage);
+   normal.setUsage(THREE.DynamicDrawUsage);
+   shoulder={geometry:g,cut:position.array.slice(),band:parts[0].attributes.position.count,
+    fan:parts[1].attributes.position.count};
+  }
   if(moving){
    const p=g.attributes.position;p.setUsage(THREE.DynamicDrawUsage);
    const free=mat.transparent||name==='Draped overskirt'||name==='Velvet flounces';
@@ -342,7 +374,9 @@ export function makeGown(item,model){
   }
  }
  const bust=(u,v)=>bodice(style,u,v);
- sew('Bodice',[panel(144,32,bust)],gownFabric(item,'bodice'));
+ const upper=style==='gold'?[1,-1].map(side=>panel(72,40,(u,t)=>
+  bodice(style,(side===1?.25:.75)+.5*u,t,side))):[panel(144,32,bust)];
+ sew('Bodice',upper,gownFabric(item,'bodice'));
  sew('Skirt and train',train(style),gownFabric(item),true);
  const binding=collar(style);
  if(binding.length)sew('Binding',binding,new THREE.MeshStandardMaterial({color:item.trim,side:THREE.DoubleSide,roughness:.32,metalness:.34}));
@@ -373,7 +407,7 @@ export function makeGown(item,model){
  sew('Hand-set trim',[trim],new THREE.MeshStandardMaterial({
   vertexColors:true,metalness:.46,roughness:.23,side:THREE.DoubleSide
  }),true);
- return {root,panels,style};
+ return {root,panels,style,shoulder};
 }
 
 // Scale the common pattern to each Rocketbox rig. Work in actor space

@@ -9,7 +9,7 @@ import { characterFacingYaw } from './character-controls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MODELS, crowdModel } from './character-roster.js';
 import { CHARACTER_TONES, avatarUniforms, eyeColor, hairstyle, makeAvatarMaterial, makeCrowdMaterial, makeHairMaterial, maskFile, materialPart } from './character-looks.js';
-import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, curlMotion, ringlets, curlPaths, bunPaths } from './character-hair.js';
+import { tailCap, capRoots, headTop, scalpRoots, strandGeometry, curlMotion, ringlets, curlPaths, sweptHair, bunPaths } from './character-hair.js';
 import { createFace, FACE_RANGE } from './character-face.js';
 import { AMBIENT_MOTIONS, PHONE_MOTIONS, ambientMotion, SEATED_MOTIONS, seatedMotion } from './crowd-life.js';
 export { MODELS, CROWD_ADULTS, CROWD_CHILDREN, crowdModel } from './character-roster.js';
@@ -37,7 +37,15 @@ function growHair(hair,styles,{mesh,actor,origin,isHair,detail}) {
   const make={};
   if(styles.includes('curls')){const roots=rooted(detail?376:168);make.curls=()=>layer(hair.curls,ringlets(roots,detail),3);}
   if(styles.includes('short')){const roots=rooted(detail?2600:260);make.short=()=>layer(hair.short,curlPaths(roots,detail?{length:.03,segments:6,coil:.0032,radius:.0022,turns:.5}:{length:.036,segments:5,coil:.004,radius:.0075,turns:.4}));}
-  if(styles.includes('bun'))make.bun=()=>add(hair.bun,bunPaths(join.add(new THREE.Vector3(0,.018,-.016)),detail?{size:.05,strands:48,segments:33}:{size:.048,strands:22,segments:15}),detail?5:3,'Bun');
+  if(styles.includes('bun')){
+    const scalp=scalpRoots(mesh,actor,origin,isHair,detail?760:300);
+    make.bun=()=>{
+      const knot=join.clone().add(new THREE.Vector3(0,.043,-.011));
+      const swept=sweptHair(scalp,knot,hair.hatLine+.072,detail);
+      if(swept.length)add(hair.bun,swept,detail?5:3,'Crown hair');
+      add(hair.bun,bunPaths(knot,detail?{size:.05,strands:48,segments:33}:{size:.048,strands:22,segments:15}),detail?5:3,'Bun');
+    };
+  }
   hair.grow=style=>{const build=make[style];if(build){delete make[style];build();}};
 }
 
@@ -172,6 +180,32 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     const rest = rootInverse.clone().multiply(bone.getWorldQuaternion(new THREE.Quaternion())).invert();
     return { bone, anchor, rest };
   }
+  // Lead the fitting-room pivot with the eyes and head. Save the sampled
+  // clip before posing so stopping, changing clothes and pausing cannot
+  // accumulate a rotation on rigs with an unkeyed head.
+  function turnLead(frame){
+    const up=new THREE.Vector3(0,1,0).applyQuaternion(frame.rest);
+    const saved=new THREE.Quaternion();
+    let applied=false,yaw=0;
+    return {
+      release(){
+        if(applied)frame.bone.quaternion.copy(saved);
+        applied=false;
+      },
+      pose(walk,dt){
+        if(!walk){yaw=0;return 0;}
+        const {smoothstep,damp}=THREE.MathUtils;
+        const t=walk.time;
+        const look=walk.playing?smoothstep(t,.71,1.24)*(1-smoothstep(t,3.52,4.23)):0;
+        yaw=damp(yaw,look*.21,9,dt);
+        saved.copy(frame.bone.quaternion);
+        frame.bone.rotateOnAxis(up,yaw);
+        frame.bone.updateWorldMatrix(false,true);
+        applied=true;
+        return look*.24-yaw*.72;
+      }
+    };
+  }
   function updateAnchor(actor,frame) {
     actor.worldToLocal(frame.bone.getWorldPosition(tempPosition)); frame.anchor.position.copy(tempPosition);
     rootInverse.copy(actor.getWorldQuaternion(tempQuaternion)).invert();
@@ -205,7 +239,7 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     data.accessories.hair.curls.visible=style==='curls'; data.accessories.hair.bun.visible=style==='bun';if(data.accessories.hair.cap){data.accessories.hair.cap.visible=!!style;data.accessories.hair.short.visible=style==='short';}
     data.accessories.hair.material.color.setHex(a.hair??0x483c35);
     if(data.accessories.rideHelmet){data.accessories.rideHelmet.visible=!!data.riding;data.accessories.cycleHelmet.visible=data.riding?.kind==='bicycle';data.accessories.motorHelmet.visible=data.riding?.kind==='motorcycle';if(data.riding)for(const name of ['curls','short','bun'])if(data.accessories.hair[name])data.accessories.hair[name].visible=false;}
-    data.accessories.hat.visible=!!a.wardrobe?.hat&&!data.riding;for(const strands of [data.accessories.hair.curls,data.accessories.hair.short])for(const part of strands?.children||[])part.visible=part.name!=='Crown hair'||!(data.accessories.hat.visible||data.police||data.firefighter);data.accessories.backpack.visible=!!a.wardrobe?.backpack;
+    data.accessories.hat.visible=!!a.wardrobe?.hat&&!data.riding;for(const strands of [data.accessories.hair.curls,data.accessories.hair.short,data.accessories.hair.bun])for(const part of strands?.children||[])part.visible=part.name!=='Crown hair'||!(data.accessories.hat.visible||data.police||data.firefighter);data.accessories.backpack.visible=!!a.wardrobe?.backpack;
   }
   function create({ x,z,model='neighbor',scale=1,shirt=0x6b8077,customizable=false,interactive=false,police=false,firefighter=false,seed,ambient,turn=0,ambientSeed }) {
     // Background townspeople ask for 'crowd' (or 'crowd-child'); outfit masks only fit the original six.
@@ -264,6 +298,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
           if(data.tone.styles.length&&!maps.head.isDataTexture)growHair(fit.hair,data.tone.styles,{mesh:headMesh,actor,origin,isHair:hairReader(maps.head),detail:realistic});
         }
         data.anchors=[rememberAnchor(actor,head,data.accessories.head),rememberAnchor(actor,spine,data.accessories.torso)];
+        data.turnLead=turnLead(data.anchors[0]);
         let body;source.traverse(m=>{if(m.isMesh&&materialPart(m.material.name)==='body')body=m;});
         if(model==='child'){
           data.dressLayers=makeDressLayers(actor,data,body,rememberAnchor);
@@ -414,6 +449,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         pack.rotation.z=.046*motion.y*Math.sin(motion.x*.5);
         pack.position.y=.006*motion.y*Math.sin(motion.x-.7);
       }
+      data.turnLead?.release();
       data.formal?.release();
       data.phase+=poseDt;data.mixer.update(poseDt);if(data.resting)restingPose(actor,data);else if(data.seated)seatedPose(actor,data);else if(data.visual)data.visual.position.y=0;actor.updateMatrixWorld(true);
       if(fitting&&gesture&&!walk&&gesture.slot!=='walk'){
@@ -424,13 +460,14 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(data.riding)ridingPose(actor,data);else if(!data.resting)activityPose(actor,data);
       if(!data.riding&&!data.seated&&!data.resting){for(const bone of data.jumpBones||[])bone.rotation.x+=/Calf$/.test(bone.name)?jumping.calf:/Thigh$/.test(bone.name)?jumping.thigh:jumping.arm;if(data.visual)data.visual.position.y-=jumping.crouch;actor.updateMatrixWorld(true);}
       if(!data.riding&&!data.seated&&!data.resting&&actor.userData.vertical?.grounded!==false&&data.contacts?.length){actor.updateMatrixWorld(true);const points=data.contacts.map(({bone,soleDepth})=>({...bone.getWorldPosition(new THREE.Vector3()),soleDepth}));data.visual.position.y+=footContactLift(points,(x,z)=>groundHeight(x,z,actor.position.y));actor.updateMatrixWorld(true);}
+      const lead=data.turnLead?.pose(walk?gesture:null,poseDt);
       if(data.anchors)for(const frame of data.anchors)updateAnchor(actor,frame);
       const hair=data.accessories?.hair;
       if(hair?.sway)hair.sway(poseDt,actor.rotation.y+(walk?gesture.turn:0),data.accessories.head.position.y,strideSpeed,
         hair.curls.visible&&!data.resting&&!data.riding&&displacement<1);
       data.formal?.update(poseDt,fitting?gesture:null);
       data.dressLayers?.update();
-      if(data.face){if(real.value&&range<FACE_RANGE)data.face.update(poseDt,fitting?data.phase:data.life,{seed:data.seed,talking:/^talk/.test(data.active),asleep:!!data.resting,target:player&&actor!==player&&range<5?eyeLevel.set(player.position.x,player.position.y+(player.userData.character?.height||1.4)*.92,player.position.z):null});else data.face.reset();}
+      if(data.face){if(real.value&&range<FACE_RANGE)data.face.update(poseDt,fitting?data.phase:data.life,{lead,seed:data.seed,talking:/^talk/.test(data.active),asleep:!!data.resting,target:player&&actor!==player&&range<5?eyeLevel.set(player.position.x,player.position.y+(player.userData.character?.height||1.4)*.92,player.position.z):null});else data.face.reset();}
     }
   }
   // Skin, eyes, hair shine and moving faces. `smooth` softens hair edges when the picture is multisampled.

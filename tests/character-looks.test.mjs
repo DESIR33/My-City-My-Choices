@@ -3,7 +3,7 @@ import test from 'node:test';
 import {readFileSync,existsSync} from 'node:fs';
 import * as THREE from 'three';
 import {CHARACTER_TONES,maskFile,materialPart,eyeColor,hairstyle,avatarUniforms,makeAvatarMaterial,makeCrowdMaterial,lightPeople} from '../assets/character-looks.js';
-import {scalpRoots,strandGeometry,curlPaths,bunPaths,ringlets,curlMotion} from '../assets/character-hair.js';
+import {scalpRoots,strandGeometry,curlPaths,bunPaths,sweptHair,ringlets,curlMotion} from '../assets/character-hair.js';
 import {blinkAmount,speech,createFace,FACE} from '../assets/character-face.js';
 import {MODELS} from '../assets/character-roster.js';
 const compile=(material)=>{const shader={uniforms:{},fragmentShader:THREE.ShaderLib.standard.fragmentShader,vertexShader:''};material.onBeforeCompile(shader);return shader;};
@@ -87,4 +87,22 @@ test('Layered curls have anchored roots, tapered tips and bounded turn lag',()=>
  update(.016,0,1,4,true);
  update(.016,0,1,0,false);
  assert.equal(offset.length(),0);
+});
+
+test('Swept locks fit the measured crown and gather into the bun',()=>{
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,24,16)),actor=new THREE.Group();
+ mesh.scale.set(.07,.084,.093);mesh.position.set(0,.093,.012);
+ actor.add(mesh);actor.updateMatrixWorld(true);
+ const roots=scalpRoots(mesh,actor,new THREE.Vector3(),(u,v)=>v>.5,600);
+ const join=new THREE.Vector3(0,.13,-.085);
+ const locks=sweptHair(roots,join,.177,true);
+ assert.ok(locks.length>sweptHair(roots,join,.177,false).length);
+ assert.deepEqual(locks[0],sweptHair(roots,join,.177,true)[0]);
+ for(const lock of locks){
+  assert.ok(lock.points.at(-1).distanceTo(join)<.008);
+  assert.ok(lock.points.every(p=>p.y<.207&&p.length()<.24));
+ }
+ const g=strandGeometry(locks,5);
+ assert.ok(g.attributes.normal.array.every(Number.isFinite));
+ assert.ok(g.index.count/3<45000);
 });

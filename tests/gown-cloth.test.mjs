@@ -136,3 +136,19 @@ test('An open overskirt can move at its free edge while its waist and lining sta
  assert.ok(drape.drift.slice(0,3*(w+1)).every(x=>x===0));
  assert.ok(Math.abs(drape.drift[edge+2]-before[edge+2])>.003);
 });
+
+test('The turn drags opposite sides of a grounded hem in opposite directions',()=>{
+ const tube=(x,y)=>[.3*Math.sin(x*Math.PI/6),-y*.1,.3*Math.cos(x*Math.PI/6)];
+ function rotate(turn,floor){
+  const {offset,at,advance}=clothSheet('emerald',tube,12,8,true);
+  advance(0,floor,guide);
+  for(let k=0;k<12;k++)advance(1/60,floor,guide,false,{turn});
+  assert.ok(offset.subarray(0,36).every(x=>x===0));
+  return [offset[3*at(0,8)],offset[3*at(6,8)]];
+ }
+ for(const direction of [-1,1]){
+  const [front,back]=rotate(.04*direction,-.8);
+  assert.ok(front*direction<-.0005&&back*direction>.0005);
+ }
+ assert.deepEqual(rotate(.04,-1),rotate(0,-1),'A lifted hem has no floor drag');
+});

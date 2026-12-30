@@ -21,11 +21,11 @@ const cloth={
 // Independent of camera orbit. Track the wearer's heading and translation
 // even across +/- pi. Spring displacement is relative to the pinned waist.
 function inertia(actor){
- let fittingWalk=false,yaw=0,twist=0,spin=0,dx=0,dz=0,vx=0,vz=0;
- const previous=V(),state={};
+ let fittingWalk=false,yaw=0,twist=0,spin=0,trail=0,trailSpin=0,dx=0,dz=0,vx=0,vz=0;
+ const previous=V(),state={floor:{}};
  function reset(){
   yaw=actor.rotation.y;previous.copy(actor.position);
-  twist=spin=dx=dz=vx=vz=0;state.reset=true;
+  twist=spin=trail=trailSpin=dx=dz=vx=vz=0;state.reset=true;
  }
  function advance(dt,material,suspended,walk){
   // In the fitting room the walk clip is in place. Reconstruct only
@@ -36,14 +36,25 @@ function inertia(actor){
   const x=walk?distance*sin(heading):actor.position.x-previous.x;
   const z=walk?distance*cos(heading):actor.position.z-previous.z;
   const delta=heading-yaw;
+  const floor=state.floor;
+  floor.dx=floor.dz=floor.turn=0;
   if(suspended||hypot(x,z)>=1||dt>.2)reset();
   else if(dt>0){
    previous.copy(actor.position);yaw=heading;
-   twist=clamp(twist-Math.atan2(sin(delta),cos(delta)),-1.12,1.12);
+   floor.turn=Math.atan2(sin(delta),cos(delta));
+   floor.dx=x*cos(yaw)-z*sin(yaw);
+   floor.dz=x*sin(yaw)+z*cos(yaw);
+   twist=clamp(twist-floor.turn,-1.12,1.12);
+   trail=clamp(trail-floor.turn,-1.24,1.24);
    dx-=x*.32;dz-=z*.32;
    const steps=Math.ceil(dt*120),step=dt/steps,w=material.frequency;
    // Substep sudden turns so slower devices get the same settling time.
    for(let j=0;j<steps;j++){
+    // More cloth is carried behind the wearer. The long train takes
+    // longer to change angular velocity than the front of the hem.
+    const tail=w*.71;
+    trailSpin-=step*tail*(tail*trail+1.56*trailSpin);
+    trail+=trailSpin*step;
     spin-=step*w*(w*twist+1.37*spin);
     vx-=step*w*(w*dx+1.54*vx);vz-=step*w*(w*dz+1.54*vz);
     twist+=spin*step;dx+=vx*step;dz+=vz*step;
@@ -52,7 +63,7 @@ function inertia(actor){
   const limit=min(1,.16/max(.001,hypot(dx,dz)));
   state.x=(dx*cos(yaw)-dz*sin(yaw))*limit;
   state.z=(dx*sin(yaw)+dz*cos(yaw))*limit;
-  state.twist=twist;state.spin=spin;
+  state.twist=twist;state.spin=spin;state.trail=clamp(trail-twist,-.38,.38);
   return state;
  }
  return {reset,advance};
@@ -68,7 +79,7 @@ function positive(x,band){
 
 // Area-weighted normals for indexed moving panels. Use the existing
 // buffers so a stride never needs temporary vectors or a new geometry.
-function updateNormals(geometry){
+function updateNormals(geometry,seam){
  const {position,normal}=geometry.attributes,p=position.array,n=normal.array,ix=geometry.index.array;
  n.fill(0);
  for(let i=0;i<ix.length;i+=3){
@@ -79,6 +90,14 @@ function updateNormals(geometry){
   n[a]+=x;n[a+1]+=y;n[a+2]+=z;
   n[b]+=x;n[b+1]+=y;n[b+2]+=z;
   n[c]+=x;n[c+1]+=y;n[c+2]+=z;
+ }
+ // The pattern needs two UVs along the zip but a single surface normal.
+ if(seam){
+  const {widthSegments:w,heightSegments:h}=seam;
+  for(let j=0;j<=h;j++){
+   const a=j*(w+1)*3,b=a+w*3;
+   for(let i=0;i<3;i++)n[a+i]=n[b+i]=n[a+i]+n[b+i];
+  }
  }
  for(let i=0;i<n.length;i+=3){
   const x=n[i],y=n[i+1],z=n[i+2],inv=1/(Math.sqrt(x*x+y*y+z*z)||1);
@@ -193,6 +212,36 @@ export function gownMotion(actor,data,joint,size){
   return x-sign*positive(sign*x-limit,.048*size);
  }
 
+ // The low side of the sash wraps around the upper arm. Fit a rounded
+ // sleeve around the animated arm axis in the same frame as the cut.
+ const socket=V(),elbow=V();
+ function fitSash({geometry,cut,band,fan},root,lag){
+  const read=(bone,v)=>v.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(inverse)
+   .sub(root.position).applyQuaternion(tilt).divide(root.scale);
+  read(arms[1].upper,socket);read(arms[1].elbow,elbow);
+  const p=geometry.attributes.position,a=p.array;
+  for(let i=0;i<cut.length;i+=3){
+   const x=cut[i],y=cut[i+1],z=cut[i+2];
+   if(i>=3*band&&i<3*(band+fan)){
+    // Only the free edge can flex. The gathered base stays attached.
+    const tip=fade(hypot(x-.084,y-.226),.014,.2);
+    a[i]=x+tip*(.04*lag.x+.004*lag.twist);
+    a[i+2]=z+tip*(.05*lag.z+.012*lag.twist);
+   }else if(x<-.074){
+    const t=clamp((socket.y-y)/max(.09,socket.y-elbow.y),0,1);
+    const cx=lerp(socket.x,elbow.x,t),cz=lerp(socket.z,elbow.z,t);
+    const weight=fade(-x,.074,.175);
+    const side=fade(-x,.103,.17);
+    const left=x+side*(cx+.135),front=z+weight*(cz-.026);
+    const dx=left-cx,dz=front-cz,r=max(.0001,hypot(dx,dz));
+    const lift=positive(.064-r,.012)*weight/r;
+    a[i]=left+lift*dx;a[i+2]=front+lift*dz;
+   }
+  }
+  p.needsUpdate=true;
+  updateNormals(geometry);
+ }
+
  function update(active,dt,gesture,waist,kneeL,kneeR){
   const {root,panels,style}=active,material=cloth[style];
   const seated=data.seated||data.riding,rest=data.resting;
@@ -207,6 +256,7 @@ export function gownMotion(actor,data,joint,size){
   const stepOut=wide?0:max(0,max(arms[0].toe.z,arms[1].toe.z)-.19*size);
   const stepBack=wide?0:max(0,-min(arms[0].foot.z,arms[1].foot.z)-.126*size);
   tilt.copy(root.quaternion).invert();
+  if(active.shoulder)fitSash(active.shoulder,root,lag);
   // Sample a continuum of twists from the fixed waist to the trailing
   // hem. These support the cloth solver through large steps and turns.
   for(let j=0;j<=bands;j++){
@@ -214,6 +264,8 @@ export function gownMotion(actor,data,joint,size){
    const lagAngle=(lag.twist-.068*lag.spin*(1-t))*t*t;
    const a=lagAngle+stride*.24*sin(t*2.4);
    row.c=cos(a);row.s=sin(a);
+   const train=a+lag.trail*t*t*t;
+   row.tc=cos(train);row.ts=sin(train);
    row.dx=lag.x*t*t+stride*.046*sin(t*3.1)*size;
    row.dz=lag.z*t*t-material.drag*abs(stride)*t;
    row.lift=min(.054,(abs(lagAngle)*.032+abs(stride)*.041))*sin(t*Math.PI);
@@ -226,7 +278,9 @@ export function gownMotion(actor,data,joint,size){
    if(y>=0){out[i]=x;out[i+1]=y;out[i+2]=z;return;}
    const t=min(1,-y/.83),k=t*bands,j=min(bands-1,k|0),f=k-j;
    const row=rings[j],next=rings[j+1];
-   const c=lerp(row.c,next.c,f),s=lerp(row.s,next.s,f);
+   const sweep=fade(-z,.035,.61);
+   const c=lerp(lerp(row.c,next.c,f),lerp(row.tc,next.tc,f),sweep);
+   const s=lerp(lerp(row.s,next.s,f),lerp(row.ts,next.ts,f),sweep);
    const scale=lerp(row.billow,next.billow,f);
    out[i]=(c*x+s*z)*scale+lerp(row.dx,next.dx,f)/size;
    out[i+1]=(-drop*t+lerp(row.lift,next.lift,f))/size;
@@ -238,7 +292,8 @@ export function gownMotion(actor,data,joint,size){
    out[i+2]=(c*z-s*x)*scale+(lerp(row.dz,next.dz,f)+advance+reach)/size;
   }
   active.simulate??=drapeCloth(active);
-  active.simulate(dt,-drop/size,guide,lag.reset);
+  lag.floor.dx/=size;lag.floor.dz/=size;
+  active.simulate(dt,-drop/size,guide,lag.reset,lag.floor);
   lag.reset=false;
   // The lining is sewn first. Save its pose in pattern metres before
   // applying the same shoe and hand constraints to the whole stack.
@@ -287,9 +342,9 @@ export function gownMotion(actor,data,joint,size){
     settleTulle(lining.p.array,a,widthSegments,heightSegments);
    }
    p.needsUpdate=true;
-   if(geometry&&sheet!=='lining')updateNormals(geometry);
+   if(geometry&&sheet!=='lining')updateNormals(geometry,sheet==='veil'?lining.patterns[0]:null);
   }
-  updateNormals(lining.geometry);
+  updateNormals(lining.geometry,lining.patterns[0]);
  }
  return {update,release,reset:spring.reset};
 }
