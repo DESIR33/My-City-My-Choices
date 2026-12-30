@@ -1348,7 +1348,7 @@ const townWalkers=(()=>{
 const viewDirection=new THREE.Vector3();
 function walkerScene(){camera.getWorldDirection(viewDirection);const flat=Math.hypot(viewDirection.x,viewDirection.z)||1;return {player:player.position,view:{x:camera.position.x,z:camera.position.z,dx:viewDirection.x/flat,dz:viewDirection.z/flat},signalClock,afoot:!driving&&!riding,vehicles:vehicleRefs.map(({group:g})=>({x:g.position.x,y:g.position.y,z:g.position.z,heading:g.rotation.y})).concat(twoWheelWorld.vehicles.map(g=>({x:g.position.x,y:g.position.y,z:g.position.z,heading:g.rotation.y,width:.8,length:2.1})))};}
 // Parked cars, hydrants, bins, signs and wires. Spots that errands, people, doors and other vehicles need stay clear.
-const streetLife=mobileGraphics?null:createStreetLife({scene,obstacles,groundHeight,document,contactShadow:visualKit.contactShadow,
+const streetLife=mobileGraphics?null:createStreetLife({scene,obstacles,groundHeight,document,contactShadow:visualKit.contactShadow,onCarMaterial:m=>visualKit.atmosphere.addVehicleMaterial(m),
  occupied:()=>[{x:player.position.x,z:player.position.z,r:1},...vehicleRefs.map(({group:g})=>({x:g.position.x,z:g.position.z,r:2.2})),...twoWheelWorld.vehicles.map(g=>({x:g.position.x,z:g.position.z,r:1}))],onChange:()=>cityNavigation.refreshObstacles(obstacles),
  plan:()=>{const trees=[];scene.traverse(o=>{if(o.userData.tree)trees.push({x:o.position.x,z:o.position.z});});
   const errands=[...Object.values(destinations).flatMap(d=>[d,d.parking]),...COURIER_JOBS.flatMap(j=>[j.pickup,j.dropoff,j.pickup.parking,j.dropoff.parking])].filter(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)).map(p=>({x:p.x,z:p.z,r:4}));

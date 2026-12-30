@@ -225,3 +225,10 @@ Main Avenue at noon, a crossing on WALK, the Maple Cafe, Thread & Sole and Maple
 guests and shoppers. Full game, New look (the store uses the shared interior), software renders.
 
 ![Walkers, guests and shoppers in five places](people-in-the-city.webp)
+
+## Real cars at the kerb
+
+Before on the left and after on the right, from the family home and at the kerb outside it. Full game,
+New look, software renders.
+
+![Parked cars before and after using the traffic models](real-parked-cars.webp)
