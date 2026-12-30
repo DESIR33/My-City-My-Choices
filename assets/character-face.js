@@ -27,15 +27,17 @@ export function createFace(source,prefix='Bip01'){
  function move(b,x,y,z){if(b)b.position.set(rest.get(b).position.x+x,rest.get(b).position.y+y,rest.get(b).position.z+z);}
  function reset(){if(!active)return;active=false;for(const [b,r] of rest){b.position.copy(r.position);b.quaternion.copy(r.quaternion);}}
  // `target` is a world position to look at, or null for idle glances.
- function update(dt,time,{seed=0,lead=0,target=null,talking=false,asleep=false}={}){
+ function update(dt,time,{seed=0,lead=0,target=null,talking=false,asleep=false,steady=false}={}){
   active=true;let goal=glance(time,seed);
   if(lead)goal.yaw=goal.yaw*.18-lead;
   if(target){head.worldToLocal(point.copy(target)).sub(rest.get(parts.LEye).position);if(point.y>0){const across=Math.atan2(-point.z,point.y),up=Math.atan2(point.x,Math.hypot(point.y,point.z));if(Math.abs(across)<.75)goal={yaw:THREE.MathUtils.clamp(across,-.45,.45)+goal.yaw*.12,pitch:THREE.MathUtils.clamp(up,-.28,.28)};}}
   const quick=1-Math.exp(-dt*22);yaw+=(goal.yaw-yaw)*quick;pitch+=(goal.pitch-pitch)*quick;
-  const closed=asleep?1:blinkAmount(time,seed);
+  const closed=asleep?1:steady?0:blinkAmount(time,seed);
   for(const side of ['L','R']){
    const eye=parts[side+'Eye'],centre=rest.get(eye).position;
    turn.setFromAxisAngle(UP,-yaw);pitchTurn.setFromAxisAngle(SIDE,-pitch);eye.quaternion.copy(turn).multiply(pitchTurn).multiply(rest.get(eye).quaternion);
+   // Some scans have eyes that would show through a closed lid.
+   move(eye,0,-closed*FACE.back,0);
    pivot(parts[side+'EyeBlinkTop'],centre,closed*FACE.lid-pitch*.45*(1-closed));pivot(parts[side+'EyeBlinkBottom'],centre,-closed*FACE.lower-pitch*.15);
    const out=side==='L'?1:-1;move(parts[side+'MouthCorner'],.0022,-.0008,out*.0018);move(parts[side+'Caninus'],.0008,0,out*.0004);move(parts[side+'Cheek'],.0012,.0004,0);move(parts[side+'InnerEyebrow'],.0009,0,0);
   }
@@ -44,4 +46,4 @@ export function createFace(source,prefix='Bip01'){
  return {update,reset,parts,rest};
 }
 // How far the lids and jaw turn, in radians.
-export const FACE={lid:.76,lower:.14,jaw:.17};
+export const FACE={lid:.82,lower:.14,jaw:.17,back:.003};

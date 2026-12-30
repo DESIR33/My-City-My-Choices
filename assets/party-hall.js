@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {decorateHall,decorateDoor} from './party-decor.js';
 import {loadRoomLight,lightPeople} from './party-light.js';
 import {dressGuest} from './party-dress.js';
+import {createFloorMirror} from './party-mirror.js';
 const PHOTO_Z=-4.4,X=2600,Z=60,W=16,D=13,H=5.4,FLOOR=.1,at=(x,z)=>Object.freeze({x:X+x,z:Z+z});
 export const PARTY_HALL=Object.freeze({name:'Maple Hall',x:X,z:Z,door:Object.freeze({x:18,z:42.2}),inside:at(0,3.9),exit:at(0,6),photo:at(0,PHOTO_Z)});
 const LEFT=-Math.PI/2,RIGHT=Math.PI/2,SEAT=.465;
@@ -24,7 +25,7 @@ export const partyGuests=mobile=>GUESTS.slice(0,mobile?6:8);
 const POSE={clara:[.66,-.04,-.12],ivy:[-.6,0,.12],theo:[-1.15,-.5,.2]};
 
 export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
- const root=new THREE.Group();root.name='Maple Hall';root.position.set(X,0,Z);root.visible=false;scene.add(root);
+ const root=new THREE.Group();root.name='Maple Hall';root.position.set(X,0,Z);root.visible=false;scene.add(root);const mirror=createFloorMirror(scene,FLOOR);scene.add(mirror.group);
  groundSurfaces.push({minX:X-W/2,maxX:X+W/2,minZ:Z-D/2,maxZ:Z+D/2,top:FLOOR,kind:'tile'});
  const list=partyGuests(mobile).map(g=>({...g,x:X+g.x,z:Z+g.z})),actors=new Map();
  const furniture=[...TABLES.map(t=>[t.x,t.z,t.w,t.d]),...CHAIRS.map(c=>[c[0],c[1],.46,.46]),[PIANO.x,PIANO.z+.3,1.6,3.1],[-2.75,-5.35,.5,.5],[2.75,-5.35,.5,.5]].map(([x,z,w,d])=>({minX:X+x-w/2,maxX:X+x+w/2,minZ:Z+z-d/2,maxZ:Z+z+d/2}));
@@ -43,6 +44,8 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
    const a=characters.create({x:g.x,z:g.z,model:g.model,ambient:g.seat==null?g.ambient||'browse':undefined,turn:g.turn,interactive:!!g.talk&&g.seat==null,ambientSeed:actors.size*2+1});a.name='Dance guest · '+g.id;a.visible=false;place(a,g);actors.set(g.id,a);
   }
  }
+ // Inside, everyone blinks, looks about and shifts their weight in every graphics mode. For the photo they hold still.
+ function lively(player,how){for(const a of [player,...actors.values()])if(a?.userData.character)a.userData.character.lively=how;}
  const contains=p=>Math.abs(p.x-X)<W/2&&Math.abs(p.z-Z)<D/2;
  const interior=p=>contains(p)?{minX:X-W/2+.05,maxX:X+W/2-.05,minZ:Z-D/2+.05,maxZ:Z+D/2-.05,ceiling:H-.7}:null;
  function blocked(x,z){
@@ -58,7 +61,7 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
   for(const [,a] of actors){if(a.visible!==here)a.visible=here;}
   // One guest changes clothes per frame, before she is through the door if there is time.
   // Rigs and gowns can arrive late, so look again now and then.
-  if(here!==wasHere||here&&++frame%20===0){lightPeople(here?[player,...actors.values()]:[],here);wasHere=here;}
+  if(here!==wasHere||here&&++frame%20===0){const everyone=here?[player,...actors.values()]:[];lightPeople(everyone,here);mirror.gather(everyone);mirror.group.visible=here;if(here!==wasHere)lively(player,here);wasHere=here;}
   if(here||soon)for(const a of actors.values())if(!a.userData.character.formalDance&&dressGuest(a))break;
   if(soon&&!here)for(const [,a] of actors)if(!characters.prepare(a,{position:new THREE.Vector3(position.x,FLOOR,position.z)}))break;
  }
@@ -77,9 +80,9 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
  }
  // Gathers the host and two guests around her under the arch. Returns the way back.
  function pose(player){
-  const spot=PARTY_HALL.photo,moved=[];player.position.set(spot.x,FLOOR,spot.z);player.rotation.y=0;settle(player);
+  const spot=PARTY_HALL.photo,moved=[];lively(player,'photo');player.position.set(spot.x,FLOOR,spot.z);player.rotation.y=0;settle(player);
   for(const [id,[dx,dz,turn]] of Object.entries(POSE)){const a=actors.get(id);if(!a)continue;const d=a.userData.character;moved.push([id,d.ambientReady]);d.interactive=false;d.ambientReady=false;place(a,{x:spot.x+dx,z:spot.z+dz,heading:turn});d.lookAt=new THREE.Vector3(...photoView.position);}
-  return ()=>{for(const [id,ready] of moved){const g=list.find(g=>g.id===id),d=actors.get(id).userData.character;place(actors.get(id),g);d.interactive=g.talk&&g.seat==null;d.ambientReady=ready;}};
+  return ()=>{lively(player,contains(player.position));for(const [id,ready] of moved){const g=list.find(g=>g.id===id),d=actors.get(id).userData.character;place(actors.get(id),g);d.interactive=g.talk&&g.seat==null;d.ambientReady=ready;}};
  }
  const lamps=[[-4.8,-2.6],[0,-3.4],[4.8,-2.6],[-4.8,2.4],[0,1.6],[4.8,2.4]].map(([x,z])=>({x:X+x,y:H-1.6,z:Z+z,power:24}));
  return {root,guests:list,furniture,contains,interior,blocked,update,pose,shown:()=>[...actors.values()].filter(a=>a.visible),actor:id=>actors.get(id),lampRoom:()=>({key:'party-hall',lamps}),

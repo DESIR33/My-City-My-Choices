@@ -260,3 +260,10 @@ Chandelier light traced through the room, surface detail, and background blur in
 computers. Top: tablet. Bottom: desktop. Full game, software renders.
 
 ![Ballroom with baked light and conversations with background blur](school-dance-light.webp)
+
+## Faces and reflections in the ballroom
+
+Phone profile, software renders. Top row: before. Middle row: after. Bottom: blinking, and guests reflected in
+the marble.
+
+![Guests before and after, blinking, and reflected in the marble](school-dance-people.webp)

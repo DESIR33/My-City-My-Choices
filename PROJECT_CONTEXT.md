@@ -6,6 +6,8 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
+The proposed `ballroom-people` branch, stacked on `ballroom-realism`, makes the people at the dance livelier; see [Livelier people at the dance](#2026-12-30-livelier-people-at-the-dance).
+
 The proposed `ballroom-realism` branch, stacked on `party-quest`, bakes real light into the ballroom and adds surface detail and background blur; see [Realistic light in the ballroom](#2026-12-30-realistic-light-in-the-ballroom).
 
 The proposed `party-quest` branch adds the first story quest, a school dance that needs a gown. It is stacked on `people-in-the-city`, which must merge first. Pending review and unpublished; see [The school dance](#2026-12-30-the-school-dance).
@@ -462,7 +464,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `wardrobe.js`, `clothing-world.js`, `boutique.js`, `shop-gallery.js`, `shop-lighting.js`, `shop-type.js`, `shop-collection.js`, `shop-salon.js`, `tailoring.js`, `dressmaking.js`, `gowns.js`, `gown-fabric.js`, `gown-trim.js`, `gown-motion.js`, `gown-cloth.js`, `gown-contact.js`, `hem-shadow.js`, `formal-body.js`, `formal-jewels.js` | Catalogue and ownership, Thread & Sole, home closet, fitting room, skinned clothing detail and adjustment gestures. Covered by wardrobe, boutique, gown cloth, character and story tests |
 | `courier-jobs.js`, `courier-visuals.js`, `city-navigation.js` | Delivery state/receipts, parcel/markers, road/sidewalk routing; courier-jobs/courier-visuals/city-navigation tests |
 | `crowd-life.js` | Ambient and seated clip lists, loner/conversation/seated schedules, phone crowd limits; crowd-life and seated-life tests |
-| `party-quest.js`, `party-hall.js`, `party-decor.js`, `party-dress.js`, `party-light.js` | School dance rules, conversations and once-per-visit rewards; the hall's bounds, guests and photo pose; the ballroom and door decorations; the guests' evening clothes; baked light and surface detail; party-quest/party-hall/party-dress/story-flow tests |
+| `party-quest.js`, `party-hall.js`, `party-decor.js`, `party-dress.js`, `party-light.js`, `party-mirror.js`, `planted-feet.js` | School dance rules, conversations and once-per-visit rewards; the hall's bounds, guests and photo pose; the ballroom and door decorations; the guests' evening clothes; baked light and surface detail, skin and hair in that light; people reflected in the marble; standing without sliding feet; party-quest/party-hall/party-dress/story-flow tests |
 | `sidewalk-walkers.js`, `town-figures.js` | Pavement network, walker pool, signals and avoidance; seated guests and shoppers; sidewalk-walkers/town-figures tests |
 | `character-roster.js`, `pets.js`, `assets/characters/crowd/`, `assets/pets/` | Model roster, crowd picks, specular-to-roughness curve; pet wandering/following, yard and lawn spots, model fitting; people-pets tests |
 | `civic-exteriors.js`, `facade-kit.js` | New-look cafe, bakery, clothing store and stations, and shared wall, window, awning and lettering tools; civic-exteriors tests |
@@ -682,6 +684,18 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-30: Livelier people at the dance
+
+- Request / reason: owner said to continue with the next step of the realism proposal: blinking, softer skin, weight shifts and guests reflected in the marble.
+- Result and status: implemented on branch `ballroom-people`, stacked on `ballroom-realism` (PR #120), proposed for merge. Not merged or published.
+- Affected files / systems: new `assets/party-mirror.js` and `assets/planted-feet.js`; `assets/characters.js` (faces are prepared on every device; `lively` flag; planted feet), `assets/character-face.js` (`steady`; lids close fully), `assets/character-looks.js` (`skinGuess`), `assets/party-light.js` (skin, eyes and hair), `assets/party-hall.js`, `assets/party-dress.js` (Theo's mismatched hair strands hidden); `tests/party-people.test.mjs`.
+- Decisions: the face system that only New look used now also runs for everyone inside the hall, in every graphics mode. Everyone holds their eyes open for the photo. Standing clips are retargeted with the hips held in place, which made feet slide 4 to 6 cm sideways; at the dance the feet are now held and the hips move instead. A first version that leaned people from side to side was dropped for this. Reflections are second draws of the same meshes and skeletons under the see-through floor, like the room's own.
+- Outside the hall: with New look on, lids close a little further and the eye draws back, because some guests' eyes showed through closed lids. Street people still slide their feet slightly while standing; not changed here.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 350/350. The whole quest in the running game by mouse at computer size on the final build, and by tap at 1024x768 before the planted feet replaced the lean. Faces, blinks, tablet conversations and the photo inspected on the final build, desktop and phone conversations and New look views before that last change. All software renders. Measured over 30 s: hips move 4.6 to 5.1 cm sideways, feet 1.0 to 1.3 cm.
+- Cost with guests: phone profile 92 to 123 draws and 0.42M to 0.56M triangles; computer 213 to 249 and 4.48M to 4.63M. Software-rendered frames 332 to 345 and 386 ms (two runs) on the phone profile and 1,223 to 1,391 ms on the computer, against about 20% variation between runs. No GPU or device frame rate and no Site parity check.
+- Remaining work / decisions: device checks on the M4, iPhone and iPad. Dancing is a separate project.
 
 ### 2026-12-30: Realistic light in the ballroom
 

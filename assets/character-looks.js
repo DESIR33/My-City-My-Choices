@@ -97,6 +97,8 @@ const GUESS={
  body:`{float warm=diffuseColor.r/max(diffuseColor.g,.002),cool=diffuseColor.g/max(diffuseColor.b,.002);
   personSkin=smoothstep(1.4,1.7,warm)*(1.0-smoothstep(3.2,4.0,warm))*smoothstep(1.15,1.35,cool)*(1.0-smoothstep(1.9,2.3,cool))*smoothstep(.12,.25,diffuseColor.r);personKnit=1.0-personSkin;}`
 };
+// The same guess for a shader that has none of the variables above.
+export const skinGuess=part=>`{float personSkin=0.,personHair=0.,personKnit=0.;${GUESS[part]}hallSkin=personSkin;hallHair=personHair;}`;
 const EYES=`personEye=step(.8,vMapUv.y)*(1.0-smoothstep(.078,.084,distance(vMapUv,vec2(.2625,.9325))));`;
 // New look lighting. Skin lets light through, so its shadow edge is soft and red; eyes are wet;
 // hair shines in a band across the strands instead of in a spot.
