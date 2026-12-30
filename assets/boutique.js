@@ -1,3 +1,4 @@
+import {hemShadow} from './hem-shadow.js';
 import {lightDisplay} from './shop-lighting.js';
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -158,24 +159,54 @@ export function homeCloset(){
 export function fittingRoom(scene){
  const room=new THREE.Group();scene.add(room);
  const d=display('Fitting room · walnut and brushed brass');
- d.box(0x1c3731,0,1,-1.2,16,6,.1);
  const lamps=display('Opal dressing room sconces');
- d.box(0x635041,0,-.063,0,16,.1,8);
- for(const side of [-1,1]){
-  for(let i=0;i<18;i++)d.box(i%2?oak:0x754931,side*(1.04+i*.084),1.6,-1.08,.073,3.2,.13);
-  d.box(brass,side*.946,1.6,-1.08,.016,3.2,.05);
-  d.box(brass,side*.88,1.07,-1.065,.074,1.135,.12);
-  for(const y of [.51,1.63])d.rod(brass,side*.88,y,-.975,.049,.086);
-  lamps.rod(0xffe4ad,side*.88,1.07,-.975,.039,1.065);
+ d.box(0x214038,0,1,-1.7,16,6,.1);
+ d.box(0x9b6948,0,-.063,0,16,.1,8);
+ // Recessed arch with a pair of brass reveals, framed in fluted walnut.
+ for(const [radius,trim,color] of [[.786,.006,brass],[.82,.016,walnut],[.844,.005,brass]]){
+  d.add(new THREE.TorusGeometry(radius,trim,6,72,Math.PI),color,0,1.34,-1.63);
+  for(const side of [-1,1])d.rod(color,radius*side,.67,-1.63,trim,1.34);
  }
- d.box(brass,0,.06,-1.12,12,.024,.06);
- d.add(new THREE.CylinderGeometry(.855,.855,.021,96),0x96836a,0,-.012,0);
- d.add(new THREE.TorusGeometry(.831,.004,5,96).rotateX(Math.PI/2),linen,0,0,0);
- d.add(new THREE.TorusGeometry(.793,.003,5,96).rotateX(Math.PI/2),walnut,0,0,0);
+ for(const side of [-1,1]){
+  for(let i=0;i<21;i++)d.rod(i%2?oak:0x794830,side*(.89+i*.051),1.6,-1.6,.028,3.2);
+  d.box(walnut,side*1.02,1.12,-1.565,.17,1.24,.055);
+  for(const x of [.947,1.093])d.box(brass,side*x,1.12,-1.526,.008,1.23,.016);
+  for(const y of [.51,1.73])d.box(brass,side*1.02,y,-1.526,.156,.01,.016);
+  d.rod(brass,side*1.02,1.12,-1.474,.014,1.18);
+  for(const y of [.76,1.12,1.48]){
+   d.rod(brass,side*1.02,y,-1.462,.062,.165);
+   lamps.add(new THREE.SphereGeometry(.085,24,16).scale(.91,1.37,.91),0xffe9c4,side*1.02,y,-1.41);
+  }
+  // The curtain is cut in 3D. Gather the folds at the tieback and
+  // let the velvet spill out slightly where it meets the parquet.
+  const curtain=new THREE.PlaneGeometry(1,1,112,24),p=curtain.attributes.position;
+  for(let j=0;j<=24;j++)for(let i=0;i<=112;i++){
+   const t=j/24,u=i/112,waist=Math.exp(-((t-.69)**2)*19);
+   const wave=TAU*(12*u+.16*t+.08*Math.sin(u*25+t*5));
+   const x=1.19+u*1.57+.24*waist*(1-u)-.053*t**7;
+   const z=-1.34+(.092-.04*waist)*(Math.cos(wave)+.36*Math.sin(2*wave))+.09*t**8;
+   p.setXYZ(j*113+i,side*x,2.9*(1-t),z);
+  }
+  if(side<0){
+   const ix=curtain.index.array;
+   for(let k=0;k<ix.length;k+=3)[ix[k],ix[k+1]]=[ix[k+1],ix[k]];
+  }
+  curtain.computeVertexNormals();
+  d.add(curtain,0x3c5b51,0,0,0);
+ }
+ for(const [y,h,color] of [[.066,.14,walnut],[.14,.015,brass],[.025,.024,oak]]){
+  d.box(color,0,y,-1.57,12,h,.066);
+ }
+ d.add(new THREE.CylinderGeometry(.97,.97,.021,128),0xb59b7a,0,-.012,0);
+ for(const [radius,trim,color] of [[.953,.006,walnut],[.928,.004,linen],[.887,.003,walnut]]){
+  d.add(new THREE.TorusGeometry(radius,trim,6,128).rotateX(Math.PI/2),color,0,0,0);
+ }
  const surround=d.finish(),opal=lamps.finish();
  lightDisplay(surround.material,true);
  opal.material.dispose();
- opal.material=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+ opal.material=new THREE.MeshStandardMaterial({
+  color:0xffd691,emissive:0xffe3ad,emissiveIntensity:.47,roughness:.37,toneMapped:false
+ });
  room.add(surround,opal);
  // Radial contact shadow on the mat, without a shadow pass.
  const alpha=new Uint8Array(64*64*4);
@@ -195,7 +226,18 @@ export function fittingRoom(scene){
  const contact=new THREE.DataTexture(trainAlpha,64,64);
  contact.magFilter=contact.minFilter=THREE.LinearFilter;contact.needsUpdate=true;
  shadow.rotation.order='YXZ';
- room.fitHem=(style,yaw)=>{
+ let hem;
+ room.fitHem=(style,yaw,actor,slope=.3)=>{
+  const gown=style&&actor?.userData.character?.detailRoot?.getObjectByName('Skirt and train')?.parent;
+  if(gown){
+   hem??=hemShadow();
+   const bounds=hem.update(gown,yaw,slope);
+   shadow.material.map=hem.texture;
+   shadow.scale.set(hem.span/1.08,hem.span/.62,1);
+   shadow.rotation.y=-yaw;
+   shadow.position.set(0,.002,0);
+   return bounds;
+  }
   const patch=footprint[style];
   if(!patch){
    shadow.scale.set(1,1,1);shadow.rotation.y=0;shadow.position.set(0,.002,0);shadow.material.map=tex;

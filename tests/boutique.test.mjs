@@ -152,3 +152,32 @@ test('Raised embellishments follow the cloth, with bounded geometry and light ac
   assert.ok(faces<60000&&root.children.length<=8,item.name);
  }
 });
+
+test('Contact shadow tracks a displaced hem, ignores high fabric and resets for a short outfit',()=>{
+ const room=fittingRoom(new THREE.Scene()),detailRoot=new THREE.Group();
+ const actor={userData:{character:{detailRoot}}};
+ const shadow=room.children.find(m=>m.material?.transparent),shoe=shadow.material.map;
+ const gown=new THREE.Group(),train=new THREE.Mesh(new THREE.PlaneGeometry(.12,.12));
+ detailRoot.add(gown);gown.add(train);train.name='Skirt and train';
+ train.geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
+ train.geometry.translate(-.64,-.76,0);
+ gown.position.y=.82;
+ room.fitHem('ice',0,actor);
+ const tex=shadow.material.map;
+ const sides=()=>{
+  const {width,data}=tex.image,amount=[0,0];
+  for(let k=0;k<data.length;k+=4)amount[Number((k/4)%width>=width/2)]+=data[k+3];
+  return amount[0]-amount[1];
+ };
+ assert.ok(sides()>100);
+ gown.position.x=1.28;
+ room.fitHem('ice',.7,actor);
+ assert.equal(shadow.material.map,tex);
+ assert.equal(shadow.rotation.y,-.7);
+ assert.ok(sides()<-100);
+ gown.position.y+=.25;
+ room.fitHem('ice',0,actor);
+ assert.equal(sides(),0);
+ room.fitHem(null,0,actor);
+ assert.equal(shadow.material.map,shoe);
+});

@@ -84,13 +84,38 @@ const galleryLight=/* glsl */`
 // shading are local to that set and never tint the avatar materials.
 const dressingLight=/* glsl */`
  vec3 shopP=vShowroom;
- float horizontal=abs(abs(shopP.x)-.89);
- float wall=1.-smoothstep(-1.1,-.82,shopP.z);
- float glow=(1.-smoothstep(0.,.49,horizontal))*(1.-smoothstep(.42,.99,abs(shopP.y-1.13)));
- float halo=(1.-smoothstep(0.,1.35,length(shopP.xy-vec2(0.,1.06))));
- float rug=1.-smoothstep(.18,1.34,length(shopP.xz));
- outgoingLight*=mix(.52+.61*rug,.52+.82*halo,wall);
- outgoingLight+=wall*glow*glow*vec3(.33,.19,.07);
+ float horizontal=abs(abs(shopP.x)-1.02);
+ float wall=smoothstep(.012,.09,shopP.y);
+ float bulbs=clamp(round((shopP.y-.76)/.36),0.,2.);
+ float dy=shopP.y-(.76+.36*bulbs);
+ float glow=1./(1.+dot(vec2(horizontal,dy),vec2(horizontal,dy))*28.);
+ float halo=1.-smoothstep(.13,1.28,length((shopP.xy-vec2(0.,1.1))*vec2(1.,.77)));
+ float foot=smoothstep(.035,.32,shopP.y);
+ float velvet=smoothstep(1.13,1.23,abs(shopP.x));
+ float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+ vec2 surface=mix(shopP.xz,shopP.xy,wall);
+ float grain=fleck(floor(surface*542.))-.5;
+ float light=mix(.53+.74*halo,.48+1.2*grazing*grazing,velvet);
+ outgoingLight*=mix(1.,(.66+.34*foot)*light,wall);
+ outgoingLight+=wall*glow*vec3(.48,.27,.097)*(1.-velvet);
+ outgoingLight*=1.+grain*mix(.14,.06,wall);
+ if(shopP.y<-.009){
+  // Staggered quarter-sawn boards, with grain along the long edge.
+  vec2 wood=mat2(.707,-.707,.707,.707)*shopP.xz;
+  wood*=vec2(8.,1.45);
+  wood.y+=.5*mod(floor(wood.x),2.);
+  float tint=fleck(floor(wood));
+  vec2 ends=min(fract(wood),1.-fract(wood));
+  float seam=smoothstep(.0,.018,min(ends.x,ends.y*5.5));
+  float vein=mottling(wood*vec2(12.,1.4)+mottling(wood*2.1));
+  outgoingLight*= (.47+.31*tint+.23*vein)*(.47+.53*seam);
+  outgoingLight+=vec3(.074,.044,.019)*exp(-horizontal*horizontal*16.);
+ }else if(shopP.y<.009){
+  float radius=length(shopP.xz);
+  float rim=smoothstep(.87,.876,radius)*(1.-smoothstep(.961,.965,radius));
+  float braid=sin(116.*atan(shopP.x,shopP.z)+114.*radius);
+  outgoingLight*=1.04-.39*radius*radius+rim*(.1*braid-.08);
+ }
 `;
 
 export function lightDisplay(material,local=false,daylight={value:1},finish=''){
@@ -101,7 +126,7 @@ export function lightDisplay(material,local=false,daylight={value:1},finish=''){
   shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\nvShowroom = '+(local?'position':'(modelMatrix * vec4(position,1.)).xyz')+';');
   if(!local)shader.uniforms.shopDay=daylight;
-  shader.fragmentShader=varying+(local?'':surface)+shader.fragmentShader.replace('#include <opaque_fragment>',
+  shader.fragmentShader=varying+surface+shader.fragmentShader.replace('#include <opaque_fragment>',
    (local?dressingLight:galleryLight)+'\n#include <opaque_fragment>');
  };
 }

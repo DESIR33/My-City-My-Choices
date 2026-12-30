@@ -21,18 +21,24 @@ const cloth={
 // Independent of camera orbit. Track the wearer's heading and translation
 // even across +/- pi. Spring displacement is relative to the pinned waist.
 function inertia(actor){
- let yaw=0,twist=0,spin=0,dx=0,dz=0,vx=0,vz=0;
+ let fittingWalk=false,yaw=0,twist=0,spin=0,dx=0,dz=0,vx=0,vz=0;
  const previous=V(),state={};
  function reset(){
   yaw=actor.rotation.y;previous.copy(actor.position);
   twist=spin=dx=dz=vx=vz=0;state.reset=true;
  }
- function advance(dt,material,suspended){
-  const x=actor.position.x-previous.x,z=actor.position.z-previous.z;
-  const delta=actor.rotation.y-yaw;
+ function advance(dt,material,suspended,walk){
+  // In the fitting room the walk clip is in place. Reconstruct only
+  // the motion needed for inertia, keeping the world transform intact.
+  if(fittingWalk!==!!walk){reset();fittingWalk=!!walk;}
+  const heading=actor.rotation.y+(walk?.turn??0);
+  const distance=(walk?.speed??0)*dt;
+  const x=walk?distance*sin(heading):actor.position.x-previous.x;
+  const z=walk?distance*cos(heading):actor.position.z-previous.z;
+  const delta=heading-yaw;
   if(suspended||hypot(x,z)>=1||dt>.2)reset();
   else if(dt>0){
-   previous.copy(actor.position);yaw=actor.rotation.y;
+   previous.copy(actor.position);yaw=heading;
    twist=clamp(twist-Math.atan2(sin(delta),cos(delta)),-1.12,1.12);
    dx-=x*.32;dz-=z*.32;
    const steps=Math.ceil(dt*120),step=dt/steps,w=material.frequency;
@@ -106,7 +112,8 @@ export function gownMotion(actor,data,joint,size){
   adjusted=false;
  }
  function pose(root,material,gesture){
-  const time=gesture?.time??2;
+  const time=gesture?.slot==='walk'?2:gesture?.time??2;
+  const speed=gesture?.speed??data.speed;
   const adjusting=fade(time,0,.4)*(1-fade(time,.59,1.05));
   inverse.copy(actor.matrixWorld).invert();
   const read=(bone,out)=>out.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(inverse).sub(root.position);
@@ -118,8 +125,8 @@ export function gownMotion(actor,data,joint,size){
     const wrist=read(arm.hand,arm.palm),tip=read(arm.tip,arm.finger);
     // Preserve the clip's elbow bend and twist. Open each arm just
     // enough for the skirt, with extra ease at a hip bow or cape.
-    const forward=clamp(wrist.z/size+.03*(1-fade(data.speed,0,1.4)),-.18,.24);
-    const running=fade(data.speed,2.8,3.9);
+    const forward=clamp(wrist.z/size+.03*(1-fade(speed,0,1.4)),-.18,.24);
+    const running=fade(speed,2.8,3.9);
     const bow=material===cloth.black&&sign>0;
     const cape=material===cloth.gold;
     const ease=bow?.293:cape?.234:max(.219,material.swing);
@@ -190,7 +197,7 @@ export function gownMotion(actor,data,joint,size){
   const {root,panels,style}=active,material=cloth[style];
   const seated=data.seated||data.riding,rest=data.resting;
   pose(root,material,gesture);
-  const lag=spring.advance(dt,material,seated||rest);
+  const lag=spring.advance(dt,material,seated||rest,gesture?.slot==='walk'?gesture:null);
 
   const stride=clamp((kneeL.z-kneeR.z)/size,-.55,.55);
   const drop=root.position.y-.006;

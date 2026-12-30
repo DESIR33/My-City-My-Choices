@@ -209,6 +209,24 @@ for(const wearer of [model,second]){
      clear(at(side+'Foot'),toe);
     }
    }
+   if(style==='emerald'){
+    const walk={slot:'walk',time:0,turn:0,playing:true};
+    const origin=model.position.clone(),yaw=model.rotation.y,life=rig.life,speed=rig.speed;
+    const standing=pos.array.slice();
+    for(let k=0;k<50;k++)characters.update(0,model,.05,walk);
+    assert.equal(rig.active,'walk');
+    assert.ok(walk.turn>2&&walk.turn<Math.PI);
+    assert.ok(pos.array.some((v,i)=>Math.abs(v-standing[i])>.02));
+    const held={...walk};walk.playing=false;
+    for(let k=0;k<7;k++)characters.update(0,model,.05,walk);
+    assert.equal(rig.active,'idle');
+    assert.equal(walk.turn,held.turn);
+    assert.equal(walk.time,held.time);
+    assert.equal(rig.life,life);
+    assert.equal(rig.speed,speed);
+    assert.deepEqual(model.position,origin);
+    assert.equal(model.rotation.y,yaw);
+   }
    // After the wearer stops, a turn should initially leave the train
    // behind, and the cloth should then settle back below its attachment.
    for(let k=0;k<20;k++)characters.update(1/20,wearer);

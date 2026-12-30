@@ -81,6 +81,22 @@ export function gownTrim(style,bust,sweep){
    const branch=t=>t<.5?top(a+.183*sin(12*t+j*.46),.09+1.78*t):
     skirt(a+.183*sin(12*t+j*.46),.01+(t-.5)*(.83+.14*cos(a*2)),.008);
    cord(branch,42,0x8f0d29,.0019);
+   // Raised tendrils finish in clusters of tiny garnets. Ease the
+   // path back toward the centre stem before each turned tip.
+   for(let j=0;j<5;j++){
+    const sign=j%2?1:-1;
+    const curl=t=>{
+     const q=branch(.12+.16*j+.105*t);
+     const r=sign*(.028*sin(t*2.51)+.009*sin(t*7.2));
+     q.p.addScaledVector(V(q.n.z,0,-q.n.x),r);
+     q.p.y+=.012*Math.sin(t*4.85);
+     return q;
+    };
+    cord(curl,12,0xad1533,.00135);
+    const end=curl(1);
+    spray(end,0xb51836,.014,7);
+    gem(end,0x740720,.0055);
+   }
    for(let i=1;i<17;i++){
     const t=i/17,side=i%2?1:-1;
     const leaf=branch(t);

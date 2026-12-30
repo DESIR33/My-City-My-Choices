@@ -386,18 +386,27 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(!data.riding&&!data.seated&&!data.resting&&displacement>.025&&displacement<1){const heading=characterFacingYaw(dx,dz);if(heading!==null)actor.rotation.y=heading;}
       // Ignore teleports between businesses when selecting a movement animation.
       const speed=dt>0&&displacement<1?displacement/dt:0;data.speed=THREE.MathUtils.damp(data.speed,speed,12,dt);
-      data.life+=dt;let state=(actor===player&&previewTime>0)||actor.userData.vertical?.grounded===false||data.seated||data.resting||data.riding?'idle':data.speed>.15?(data.speed>3.2?'run':'walk'):'idle';
+      const fitting=actor===player&&previewTime>0;
+      const poseDt=fitting?Math.min(.05,previewTime):dt;
+      // This clock belongs to the open fitting room, never to a save or
+      // the world. A full turn includes two straight strides and a pause.
+      const walk=fitting&&gesture?.slot==='walk'&&!data.seated&&!data.resting&&!data.riding;
+      if(walk){
+        if(gesture.playing)gesture.time=(gesture.time+poseDt)%5.4;
+        const t=gesture.time;
+        gesture.turn=2*Math.PI*THREE.MathUtils.smoothstep(t,1.05,4.17);
+        gesture.speed=gesture.playing?1.32*THREE.MathUtils.smoothstep(t,0,.32)*(1-THREE.MathUtils.smoothstep(t,4.24,4.62)):0;
+      }
+      const strideSpeed=fitting?(walk?gesture.speed:0):data.speed;
+      data.life+=dt;let state=fitting?(strideSpeed>.15?'walk':'idle'):actor.userData.vertical?.grounded===false||data.seated||data.resting||data.riding?'idle':data.speed>.15?(data.speed>3.2?'run':'walk'):'idle';
       if(data.seated&&data.seatedReady&&!data.resting&&!data.riding){const pick=seatedMotion(data.life,{seed:data.seed});if(data.actions[pick])state=pick;}
       else if(state==='idle'&&data.ambientReady&&!data.seated&&!data.resting&&!data.riding&&!(data.activity&&data.activity.type!=='idle')){const pick=ambientMotion(data.ambient,data.life,{seed:data.seed,turn:data.turn});if(data.actions[pick])state=pick;}
       setMotion(data,state);if(data.phone)data.phone.visible=PHONE_MOTIONS.includes(state);
-      data.actions[state].setEffectiveTimeScale(state==='walk'||state==='run'?THREE.MathUtils.clamp(data.speed/(state==='run'?3.8:1.35),.65,1.9):1);
+      data.actions[state].setEffectiveTimeScale(state==='walk'||state==='run'?THREE.MathUtils.clamp(strideSpeed/(state==='run'?3.8:1.35),.65,1.9):1);
       if(data.interactive&&player&&actor!==player&&data.speed<.15&&actor.position.distanceTo(player.position)<5){const angle=Math.atan2(player.position.x-x,player.position.z-z),delta=Math.atan2(Math.sin(angle-actor.rotation.y),Math.cos(angle-actor.rotation.y));actor.rotation.y+=delta*Math.min(1,dt*3);}
-      // Only the fitting-room avatar moves during a wardrobe pause.
-      const fitting=actor===player&&previewTime>0;
-      const poseDt=fitting?Math.min(.05,previewTime):dt;
       if(data.uniforms?.clothMotion){
         const motion=data.uniforms.clothMotion.value;
-        const pace=fitting||data.seated||data.resting||data.riding?0:Math.min(data.speed/3.8,1);
+        const pace=data.seated||data.resting||data.riding?0:Math.min(strideSpeed/3.8,1);
         motion.y=THREE.MathUtils.damp(motion.y,pace,8,poseDt);
         motion.x=(motion.x+poseDt*(1.9+motion.y*13))%(4*Math.PI);
         const pack=data.accessories.backpack;
@@ -407,7 +416,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       }
       data.formal?.release();
       data.phase+=poseDt;data.mixer.update(poseDt);if(data.resting)restingPose(actor,data);else if(data.seated)seatedPose(actor,data);else if(data.visual)data.visual.position.y=0;actor.updateMatrixWorld(true);
-      if(fitting&&gesture){
+      if(fitting&&gesture&&!walk&&gesture.slot!=='walk'){
         fittingGesture(actor,data,gesture.slot,gesture.time);
         gesture.time+=poseDt;
         actor.updateMatrixWorld(true);
@@ -417,7 +426,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(!data.riding&&!data.seated&&!data.resting&&actor.userData.vertical?.grounded!==false&&data.contacts?.length){actor.updateMatrixWorld(true);const points=data.contacts.map(({bone,soleDepth})=>({...bone.getWorldPosition(new THREE.Vector3()),soleDepth}));data.visual.position.y+=footContactLift(points,(x,z)=>groundHeight(x,z,actor.position.y));actor.updateMatrixWorld(true);}
       if(data.anchors)for(const frame of data.anchors)updateAnchor(actor,frame);
       const hair=data.accessories?.hair;
-      if(hair?.sway)hair.sway(poseDt,actor.rotation.y,data.accessories.head.position.y,data.speed,
+      if(hair?.sway)hair.sway(poseDt,actor.rotation.y+(walk?gesture.turn:0),data.accessories.head.position.y,strideSpeed,
         hair.curls.visible&&!data.resting&&!data.riding&&displacement<1);
       data.formal?.update(poseDt,fitting?gesture:null);
       data.dressLayers?.update();

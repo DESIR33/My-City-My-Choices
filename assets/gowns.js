@@ -195,7 +195,16 @@ function shoulderFold(){
   const a=lerp(-.49,1.94,u),r=t*(.123+.081*sin(u*PI)+.008*cos(12*PI*u));
   return [.084+r*sin(a),.226+r*cos(a),.129-.061*t+.026*t*cos(u*10*PI)+.009*t*sin(u*20*PI)-.009*(1-cos(bend))];
  });
- return [band,fan];
+ // A second bias band sweeps across the front, turning into
+ // the narrow gather that holds the standing fan.
+ const pleat=panel(72,14,(u,v)=>{
+  const a=lerp(-1.24,.53,u),s=sin(a),c=cos(a);
+  const t=lerp(.38+.61*(1-u),.69+.51*(1-u),v);
+  const pinch=.024*(1-u)+.005*sin(PI*v)+.002*sin(6*PI*v)*u;
+  return [(.174+.025*t)*s,.248+.047*s-(.083-.023*s)*t,
+    (.125+pinch)*c+.022];
+ });
+ return [band,fan,pleat];
 }
 
 function sashBow(){

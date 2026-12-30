@@ -20,3 +20,51 @@ assert.ok(!classes.has('fitting-wait'));assert.equal(player.visible,false);asser
 context.endWardrobePreview();
 assert.ok(!html.includes('function clothesIcon('),'Silhouette cards are removed');assert.match(html,/#modal\.wardrobe-preview\{[^}]*backdrop-filter:none/,'Keep the character sharp behind the wardrobe panel');
 console.log('Wardrobe preview passed: actual actor rendering, catalogue appearance, front/side/back, no purchases/save changes, portrait viewport and finally cleanup. GPU garment appearance remains unverified.');
+
+// A fitting turn changes only the preview camera and the local pose clock.
+context.previewClothing('gown-amethyst');
+const yaw=player.rotation.y,walkButton={setAttribute(k,v){this[k]=v;}};
+context.walkClothingPreview(walkButton);
+const pose=vm.runInContext('wardrobePreview.gesture',context);
+assert.equal(pose.playing,true);
+assert.equal(walkButton['aria-pressed'],'true');
+pose.turn=1.15;
+context.renderWardrobePreview();
+assert.ok(Math.abs(vm.runInContext('wardrobeRoom.rotation.y-wardrobePreview.yaw',context)-yaw+pose.turn)<1e-6);
+context.walkClothingPreview(walkButton);
+assert.equal(pose.playing,false);
+assert.equal(walkButton['aria-pressed'],'false');
+context.renderWardrobePreview();
+assert.equal(player.rotation.y,yaw);
+assert.deepEqual(player.position,initial);
+context.endWardrobePreview();
+assert.equal(JSON.stringify(outfit),saved);
+assert.equal(vm.runInContext('wardrobePreview',context),null);
+
+// The tip used to leave the frame when a long train swung out to one
+// side. Include depth and the nonzero gameplay heading in this check.
+const detailRoot=new THREE.Group(),gown=new THREE.Group();
+const train=new THREE.Mesh(new THREE.PlaneGeometry(1,.1));
+train.name='Skirt and train';
+const edge=train.geometry.attributes.position;
+edge.setUsage(THREE.DynamicDrawUsage);
+for(let i=0;i<4;i++)edge.setXYZ(i,i%2?.6:-.6,-.81,i<2?-1.45:.6);
+gown.position.y=.82;
+player.add(detailRoot);detailRoot.add(gown);gown.add(train);
+player.userData.character={ready:true,appearance:{garment:{gown:'emerald'}},detailRoot};
+context.innerWidth=900;context.innerHeight=590;
+context.previewClothing('gown-emerald');
+context.walkClothingPreview(walkButton);
+const camera=vm.runInContext('wardrobePreviewCamera',context);
+const moving=vm.runInContext('wardrobePreview.gesture',context);
+const point=new THREE.Vector3();
+for(let i=0;i<36;i++){
+ moving.turn=i*Math.PI/18;
+ context.renderWardrobePreview(.05);
+ camera.updateMatrixWorld(true);player.updateMatrixWorld(true);
+ for(let j=0;j<edge.count;j++){
+  point.fromBufferAttribute(edge,j).applyMatrix4(train.matrixWorld).project(camera);
+  assert.ok(Math.abs(point.x)<.99&&Math.abs(point.y)<.99,'The train stays inside the full outfit view');
+ }
+}
+context.endWardrobePreview();

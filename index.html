@@ -60,6 +60,10 @@ html,body{width:100%;height:100%;overscroll-behavior:none}#game{position:fixed;i
 .wardrobeHeading small{display:block;font:700 9px/1.5 system-ui;letter-spacing:.23em;color:#86652d;margin-bottom:3px}
 .wardrobeLinks{margin:6px 0;flex-wrap:wrap;font-size:13px;color:#465650}
 .wardrobeLinks span{margin-right:auto}
+.wardrobe-preview .wardrobeLinks .walkPreview{position:fixed;top:max(16px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:2;display:flex;align-items:center;justify-content:center;gap:9px;min-width:122px;padding-inline:14px;color:#183f34;border:1px solid #c5ab77;background:#fff9ed;border-radius:24px;box-shadow:0 3px 16px #160c0640;text-decoration:none}
+.wardrobe-preview .walkPreview::before{content:"";border:6px solid transparent;border-left:9px solid currentColor;border-right:0}
+.wardrobe-preview .walkPreview[aria-pressed=true]::before{border:none;width:10px;height:10px;background:currentColor}
+.wardrobe-preview .wardrobeLinks .walkPreview[aria-pressed=true]{background:var(--pine);color:white}
 .wardrobeLinks b{font-variant-numeric:tabular-nums;color:var(--pine)}
 .wardrobeLinks button,.garment button:not(.primary){border-color:transparent;text-decoration:underline;text-underline-offset:4px}
 .wardrobeLinks button:last-child:not(:first-of-type){background:#e9e2d3;text-decoration:none}
@@ -699,6 +703,15 @@ function showFittingLook(item){
 function endWardrobePreview(){if(!wardrobePreview)return;wardrobePreview=null;modal.classList.remove('wardrobe-preview');modal.classList.remove('fitting-wait');setAvatarAppearance();}
 window.previewClothing=function(id){if(driving||riding)return;const item=CLOTHES.find(i=>i.id===id);if(!item)return;wardrobePanel('Trying on '+item.name+' · Your outfit is unchanged.',wardrobeMode,id);
 wardrobePreview={...wardrobePreview,id,angle:fittingAngle(item.department??item.slot)};modal.classList.add('wardrobe-preview');showFittingLook(item);};
+window.walkClothingPreview=function(button){
+ if(!wardrobePreview)return;
+ const prior=wardrobePreview.gesture;
+ if(prior?.slot==='walk')prior.playing=!prior.playing;
+ else wardrobePreview.gesture={slot:'walk',time:0,turn:0,playing:true};
+ const playing=wardrobePreview.gesture.playing;
+ button.setAttribute('aria-pressed',String(playing));
+ button.textContent=playing?'Stop walk':'Walk & turn';
+};
 window.turnClothingPreview=function(){if(wardrobePreview)wardrobePreview.angle+=Math.PI/2;};
 window.zoomClothes=function(button){
  if(!wardrobePreview)return;
@@ -711,15 +724,29 @@ function renderWardrobePreview(dt=1/60){if(!wardrobePreview||!modal.classList.co
  const blend=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?1:1-Math.exp(-11*Math.min(.08,dt));
  view.yaw=THREE.MathUtils.lerp(view.yaw??view.angle,view.angle,blend);
  view.close=THREE.MathUtils.lerp(view.close??0,view.zoom?1:0,blend);
- const angle=player.rotation.y+view.yaw;
+ // The display follows the pose without rotating the gameplay actor.
+ const relative=view.yaw-(view.gesture?.turn??0);
+ const angle=player.rotation.y+relative;
  const focus=view.close?({hat:1.24,top:1.01,shoes:.21,heels:.16,skirt:.58,dress:.78,bottom:.54,backpack:.99}[clothesTab]):.74;
  const gown=player.userData.character?.appearance?.garment?.gown;
- const full=gown?Math.max(3.37+.31*Math.max(0,-Math.cos(view.yaw)),2.78*h/w):2.93;
+ wardrobeRoom.position.copy(p);wardrobeRoom.rotation.y=angle;
+ const slope=.94*Math.tan(THREE.MathUtils.degToRad(wardrobePreviewCamera.fov*.5))*w/h;
+ const hem=wardrobeRoom.fitHem(gown,relative,player,slope);
+ let full=gown?Math.max(3.43,2.78*h/w):2.93,offset=0;
+ if(hem){
+  // Pan slightly toward the train before pulling back. Ease the return
+  // from a wide turn, keeping both edges and the near hem in view.
+  const centre=THREE.MathUtils.clamp((hem.right-hem.left)*.5,-.26,.26);
+  const pan=THREE.MathUtils.lerp(view.pan??centre,centre,blend);
+  const fit=Math.max(full,hem.front+2.59,(hem.left+pan)/slope,(hem.right-pan)/slope);
+  full=view.frame=Math.max(fit,THREE.MathUtils.lerp(view.frame??fit,fit,blend*.35));
+  view.pan=pan;offset=pan*(1-view.close);
+ }
  const targetY=THREE.MathUtils.lerp(.74,focus,view.close),distance=THREE.MathUtils.lerp(full,clothesTab==='dress'?1.65:clothesTab==='heels'?.9:1.23,view.close);
- wardrobeRoom.position.copy(p);wardrobeRoom.rotation.y=angle;wardrobeRoom.fitHem(gown,view.yaw);
+ const x=p.x+Math.cos(angle)*offset,z=p.z-Math.sin(angle)*offset;
  wardrobePreviewCamera.aspect=w/h;wardrobePreviewCamera.updateProjectionMatrix();
- wardrobePreviewCamera.position.set(p.x+Math.sin(angle)*distance,p.y+targetY+.22,p.z+Math.cos(angle)*distance);
- wardrobePreviewCamera.lookAt(p.x,p.y+targetY,p.z);
+ wardrobePreviewCamera.position.set(x+Math.sin(angle)*distance,p.y+targetY+.22,z+Math.cos(angle)*distance);
+ wardrobePreviewCamera.lookAt(x,p.y+targetY,z);
  const rig=player.userData.character;
  if(rig&&!rig.ready&&!rig.failed){modal.classList.add('fitting-wait');return true;}
  modal.classList.remove('fitting-wait');
@@ -744,6 +771,9 @@ function wardrobePanel(message="",mode=wardrobeMode,tryingId=null,adjust=false){
   h+='<span>Wallet <b>'+storyMoney(wallet)+'</b></span><button onclick="openWardrobe()">My clothes</button>';
   if(basket.length)h+='<button onclick="showClothingBasket()">Basket ('+basket.length+') · '+storyMoney(total)+'</button>';
  }
+ const tryingItem=tryingId&&CLOTHES.find(i=>i.id===tryingId);
+ const fitted=tryingItem?outfitWith(layers,[tryingItem]):layers;
+ if(CLOTHES.some(i=>i.gown&&i.id===fitted.dress))h+='<button class="walkPreview" aria-pressed="false" onclick="walkClothingPreview(this)">Walk &amp; turn</button>';
  h+='</div><div class="clothesTabs">';
  for(const [slot,name] of Object.entries(CLOTHING_SLOTS))h+='<button aria-pressed="'+(slot===clothesTab)+'" class="'+(slot===clothesTab?'selected':'')+'" onclick="changeClothesTab(\''+slot+'\')">'+name+'</button>';
  h+='</div>';
@@ -779,7 +809,9 @@ function wardrobePanel(message="",mode=wardrobeMode,tryingId=null,adjust=false){
  h+='<div class="actions"><button onclick="resetOutfit()">Wear original outfit</button></div>';
  const angle=fittingAngle(clothesTab);
  if(!tryingId)panel.scrollTop=0;
- const from=wardrobePreview?.yaw??angle,zoom=wardrobePreview?.zoom;
+ // Preserve the visible side of the fabric when changing an outfit
+ // halfway through a turn. Ease from there to the new item's angle.
+ const from=(wardrobePreview?.yaw??angle)-(wardrobePreview?.gesture?.turn??0),zoom=wardrobePreview?.zoom;
  show(h);
  wardrobePreview={id:null,layers,angle,yaw:angle+Math.atan2(Math.sin(from-angle),Math.cos(from-angle)),zoom,close:zoom?1:0};
  if(basket.length&&!tryingId)showFittingLook();
