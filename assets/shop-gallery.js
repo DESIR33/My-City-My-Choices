@@ -61,9 +61,10 @@ export function fitShop(group,obstacles){
  }
  const shadows=contacts(),{shade}=shadows;
  const footprints=[];
- function base(x,z,w,d,height){
+ function base(x,z,w,d,height,kind){
   const bounds={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2};
   shade(x,.232,z,w*1.72,d*1.54,.59);
+  if(kind)bounds.kind=kind;
   obstacles.push(bounds);footprints.push({...bounds,minY:.21,maxY:height});
  }
  const hoop=(parts,x,y,z,r,t,color,arc=Math.PI*2,flat=false)=>{
@@ -146,7 +147,7 @@ export function fitShop(group,obstacles){
   shade(42+side*6.48,.232,30,2.1,30,.49);
   for(const {x,z,slot} of SHOP_TABLES){
    if(Math.sign(x-42)!==side)continue;
-   base(x,z,1.42,2.56,slot==='backpack'||slot==='top'?1.7:1.53);
+   base(x,z,1.42,2.56,slot==='backpack'||slot==='top'?1.7:1.53,'display-table');
    timber.box(walnut,x,.325,z,1.21,.226,2.36);
    metal.box(gold,x,.439,z,1.24,.033,2.4);
    for(const a of [-1,1])for(const b of [-1,1])metal.box(gold,x+.554*a,.73,z+1.087*b,.038,.57,.038);

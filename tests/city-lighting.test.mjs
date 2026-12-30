@@ -6,13 +6,14 @@ import {Sky} from 'three/addons/objects/Sky.js';
 import {createCityAtmosphere} from '../assets/city-atmosphere.js';
 import {CITY_LIGHT_PRESETS,CITY_LIGHT_STORAGE,CITY_DAY_SECONDS,restoreCityTime,advanceCityTime,setCityLightPreset,formatCityTime,cityLightingAt} from '../assets/city-time.js';
 import {mountVehicle,updateVehicleVisual} from '../assets/vehicles.js';
+import {VEHICLE_REFLECTION} from '../assets/premium-vehicles.js';
 import {bridgeHeight,bridgePitch} from '../assets/world-rules.js';
 
-assert.deepEqual(restoreCityTime(),{hour:15,cycling:false});
-assert.deepEqual(restoreCityTime({hour:Infinity,cycling:'true'}),{hour:15,cycling:false});
+assert.deepEqual(restoreCityTime(),{hour:15.5,cycling:false});
+assert.deepEqual(restoreCityTime({hour:Infinity,cycling:'true'}),{hour:15.5,cycling:false});
 assert.equal(restoreCityTime({hour:-1}).hour,23);
 assert.equal(formatCityTime(0),'12:00 AM');assert.equal(formatCityTime(12),'12:00 PM');assert.equal(formatCityTime(18.25),'6:15 PM');
-const clock=restoreCityTime();assert.equal(setCityLightPreset(clock,'bogus'),false);assert.equal(clock.hour,15);
+const clock=restoreCityTime();assert.equal(setCityLightPreset(clock,'bogus'),false);assert.equal(clock.hour,15.5);
 for(const key of Object.keys(CITY_LIGHT_PRESETS)){assert.ok(setCityLightPreset(clock,key));assert.equal(clock.cycling,false);}
 for(const hz of [30,60,120]) {
   const time={hour:23.99,cycling:true};
@@ -81,7 +82,7 @@ car.userData.disabled=true;kit.update(args);
 assert.ok(kit.headLights.every(light=>!light.visible));assert.equal(car.userData.vehicleVisual.headlampMaterial.emissiveIntensity,.06);
 car.userData.disabled=false;
 kit.update({...args,hour:15});
-assert.equal(glow.emissiveIntensity,.1);assert.ok(kit.headLights.every(light=>!light.visible));assert.equal(kit.poolMesh.visible,false);assert.equal(paint.envMapIntensity,1);
+assert.equal(glow.emissiveIntensity,.1);assert.ok(kit.headLights.every(light=>!light.visible));assert.equal(kit.poolMesh.visible,false);assert.ok(Math.abs(paint.envMapIntensity-.6*VEHICLE_REFLECTION.Paint)<.005,'Daytime paint mirrors the sky at its own strength');
 kit.update({...args,hour:22,position:new THREE.Vector3(900,0,0)});
 assert.ok(kit.lampLights.some(light=>light.visible&&Math.abs(light.position.x-900)<20),'The fixed light pool follows the observer across the city');
 assert.equal(scene.children.filter(o=>o.isLight).length,liveLights,'Time changes and moving do not allocate more lights');
@@ -101,7 +102,7 @@ for(const saved of [null,'{broken',JSON.stringify({hour:22,cycling:true})]) {
     localStorage:{getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)},addEventListener(){},show:s=>shown=s,
     gameplayBlocked:()=>blocked,visualKit:{atmosphere:{update:arg=>lastUpdate=arg,finalizeStreetLights(){}}},player:{position:new THREE.Vector3()},vehicleRefs:[],driving:null};
   context.window=context;vm.createContext(context);vm.runInContext(controls+';window.state=cityTime;window.tick=updateCityLight;',context);
-  context.openCityLight();assert.ok(shown.includes('Daylight')&&shown.includes('Sunset')&&shown.includes('Night'));
+  context.openCityLight();assert.ok(shown.includes('Late afternoon')&&shown.includes('Sunset')&&shown.includes('Night'));
   const singleQuotedHandlers=[...shown.matchAll(/onclick="([^"]+)"/g)].map(m=>m[1]);
   assert.ok(singleQuotedHandlers.includes("chooseCityLight('sunset')"),'Rendered buttons contain executable preset handlers');
   context.chooseCityLight('sunset');assert.equal(context.state.hour,18.25);assert.equal(context.state.cycling,false);
@@ -111,6 +112,18 @@ for(const saved of [null,'{broken',JSON.stringify({hour:22,cycling:true})]) {
   context.document.hidden=true;const before=context.state.hour;context.tick(.04);assert.equal(context.state.hour,before);
   assert.equal(store.size,1,'Visual preferences never write to the story save or wallet');
 }
+// The city opens in late-afternoon light. Only a player who chose My clock follows the real hour, because
+// earlier versions wrote followClock for everyone.
+for(const [saved,follows,hour] of [[null,false,15.5],['{broken',false,15.5],[JSON.stringify({hour:2,followClock:true}),false,15.5],[JSON.stringify({hour:2,followClock:true,clockChosen:true}),true,null],[JSON.stringify({hour:22,held:true}),false,22]]) {
+  const store=new Map(saved?[[CITY_LIGHT_STORAGE,saved]]:[]),context={CITY_LIGHT_STORAGE,CITY_LIGHT_PRESETS,restoreCityTime,setCityLightPreset,formatCityTime,JSON,Math,Date,show(){},localStorage:{getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)}};
+  context.window=context;vm.createContext(context);
+  const from=html.indexOf('function persistCityLight('),handlers=html.slice(from,html.indexOf('window.__setCityClock',from));
+  const run=()=>vm.runInContext('{'+html.slice(clockStart,html.indexOf('\n',clockStart))+'\n'+handlers+';window.state=cityTime;window.save=persistCityLight;}',context);
+  run();assert.equal(context.state.followClock,follows,saved);if(hour!==null)assert.equal(context.state.hour,hour);
+  context.save();run();assert.equal(context.state.followClock,follows,'The choice survives a reload');
+  context.followMyClock();run();assert.equal(context.state.followClock,true,'My clock is remembered once chosen');
+  context.chooseCityLight('day');run();assert.equal(context.state.followClock,false);assert.equal(context.state.hour,15.5);
+}
 console.log('City lighting passed: timeline, midnight, persistence, menus/background pause, real light budgets, bridge-aligned low beams, brake/reverse states, reflection levels, hot model replacement, and actual menu handlers.');
 // Overcast applies and clears at a fixed hour, without drifting the time palette.
 const weatherLight=fixture(),weatherArgs={hour:15,position:new THREE.Vector3(),dt:.04,rain:0};weatherLight.kit.update(weatherArgs);const clearSun=weatherLight.sun.intensity,clearExposure=weatherLight.renderer.toneMappingExposure;weatherLight.kit.update({...weatherArgs,rain:1});assert(weatherLight.sun.intensity<clearSun*.5);assert(weatherLight.renderer.toneMappingExposure<clearExposure);weatherLight.kit.update(weatherArgs);assert.equal(weatherLight.sun.intensity,clearSun);assert.equal(weatherLight.renderer.toneMappingExposure,clearExposure);weatherLight.kit.update({...weatherArgs,hour:23,rain:1});const nightFog=weatherLight.scene.fog.color.clone();weatherLight.kit.update({...weatherArgs,rain:1});assert(nightFog.r<weatherLight.scene.fog.color.r*.5,'Night rain preserves darkness');
@@ -118,3 +131,4 @@ const weatherLight=fixture(),weatherArgs={hour:15,position:new THREE.Vector3(),d
 const rainLamps=fixture(),rainCar=new THREE.Group();mountVehicle(rainCar,null,0x356575);rainCar.userData.traffic=true;rainLamps.scene.add(rainCar);const lampArgs={hour:15,position:new THREE.Vector3(),vehicles:[{group:rainCar}],focusVehicle:rainCar,dt:.04};rainLamps.kit.update({...lampArgs,rain:0});const dayBeam=rainCar.userData.vehicleVisual.headlampMaterial.emissiveIntensity;assert(rainLamps.kit.headLights.every(l=>!l.visible));rainLamps.kit.update({...lampArgs,rain:1});assert(rainCar.userData.vehicleVisual.headlampMaterial.emissiveIntensity>dayBeam);assert(rainLamps.kit.headLights.every(l=>l.visible&&l.intensity>0));rainLamps.kit.update({...lampArgs,rain:0});assert(rainLamps.kit.headLights.every(l=>!l.visible));assert.equal(rainCar.userData.vehicleVisual.headlampMaterial.emissiveIntensity,dayBeam);rainCar.userData.disabled=true;rainLamps.kit.update({...lampArgs,rain:1});assert(rainLamps.kit.headLights.every(l=>!l.visible));
 
 const beforeCapture=rainLamps.sun.intensity;rainLamps.kit.captureDaylight(()=>{assert.equal(rainLamps.sun.intensity,cityLightingAt(15).sun);});assert.equal(rainLamps.sun.intensity,beforeCapture,'Reflection capture restores rain lighting rather than clearing the storm');
+{const late=fixture(false);late.kit.update({hour:22,position:new THREE.Vector3(),dt:.3});const bulb=new THREE.MeshStandardMaterial({emissive:0xffffff,emissiveIntensity:0});late.kit.registerGlow(bulb,{day:.1,night:5});assert.ok(bulb.emissiveIntensity>4.9,'A lamp registered after dark lights up at once');}

@@ -276,6 +276,7 @@ export function gownSleeves(shader){
    skin=mix(skin,mix(vec3(.31,.49,.74),vec3(.93,.97,1.),lace),mesh*(.41+.58*lace));
   }
   diffuseColor.rgb=skin;
+  personKnit=0.;personDenim=0.;
   personSkin=gownSleeve==2?1.-glove:1.;
  }
  #include <roughnessmap_fragment>

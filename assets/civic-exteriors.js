@@ -1,6 +1,7 @@
 import {canopyLamps,fasciaLetters} from './shop-type.js';
 import * as THREE from 'three';
 import {createFacadeKit,solidSpans} from './facade-kit.js';
+import {ROOM_LAMPS} from './room-lamps.js';
 import {CAFE,BAKERY,FIRE_STATION} from './city-rules.js';
 import {CLOTHING_STORE} from './wardrobe.js';
 import {POLICE_STATION} from './police-force.js';
@@ -8,9 +9,9 @@ import {POLICE_STATION} from './police-force.js';
 // real rooms: their glass, doorways, furniture and colliders stay, and these walls stand where the
 // classic walls stand. The two stations are solid. Below 2.4 m nothing passes a collider by more than .35 m.
 const SHOPS=[
- {id:'cafe',x:CAFE.x,front:-27,w:22,d:14,glass:[1.4,10.8],glassTop:3.91,ceiling:4.1,top:5.3,wall:['brick',0x96604a],trim:0xc4b79f,paint:0x22392f,awning:[0x2f5a48,0xe0d8c4],stock:'dining',sign:0,letters:1.05,plaster:0xd9cdb6,panel:0x5d4632,floor:0x8f6a47,pendants:[[-36,-34],[-30,-36],[-20.3,-37.9],[-36.8,-37.6]]},
- {id:'bakery',x:BAKERY.x,front:-80,w:14,d:20,glass:[1.4,6.9],glassTop:3.71,ceiling:3.98,top:9.1,storey:4.25,wall:['stucco',0xc8b797],trim:0xd9cfba,paint:0x24454c,awning:[0x8c3f3a,0xe6dcc8],stock:'dining',sign:1,letters:.92,plaster:0xe2d6bf,panel:0x4d6a69,floor:0xa07d56,pendants:[[-45,-88],[-39.8,-95.6],[-37.2,-95.6]]},
- {id:'clothing',x:CLOTHING_STORE.x,front:40,w:14,d:20,glass:[1.42,6.87],glassTop:3.61,ceiling:4.28,top:5.9,wall:['brick',0xd5a076],trim:0xcfc5b0,paint:0x193632,awning:[0x193632,0xf1e4cc],stock:'fashion',plaster:0xe0d8ca,panel:0xcfc3b0,floor:0x9b8264,pendants:[],backShop:true},
+ {id:'cafe',x:CAFE.x,front:-27,w:22,d:14,glass:[1.4,10.8],glassTop:3.91,ceiling:4.1,top:5.3,wall:['brick',0x96604a],trim:0xc4b79f,paint:0x22392f,awning:[0x2f5a48,0xe0d8c4],stock:'dining',sign:0,letters:1.05,plaster:0xd9cdb6,panel:0x5d4632,floor:0x8f6a47,pendants:ROOM_LAMPS.cafe.pendants,tracks:ROOM_LAMPS.cafe.tracks},
+ {id:'bakery',x:BAKERY.x,front:-80,w:14,d:20,glass:[1.4,6.9],glassTop:3.71,ceiling:3.98,top:9.1,storey:4.25,wall:['stucco',0xc8b797],trim:0xd9cfba,paint:0x24454c,awning:[0x8c3f3a,0xe6dcc8],stock:'dining',sign:1,letters:.92,plaster:0xe2d6bf,panel:0x4d6a69,floor:0xa07d56,pendants:ROOM_LAMPS.bakery.pendants,tracks:ROOM_LAMPS.bakery.tracks},
+ {id:'clothing',x:CLOTHING_STORE.x,front:40,w:14,d:20,glass:[1.42,6.87],glassTop:3.61,ceiling:4.28,top:5.9,wall:['brick',0xd5a076],trim:0xcfc5b0,paint:0x193632,awning:[0x193632,0xf1e4cc],stock:'fashion',plaster:0xe0d8ca,panel:0xcfc3b0,floor:0x9b8264,pendants:ROOM_LAMPS.clothing.pendants,backShop:true},
 ];
 export const CIVIC_SHOPS=Object.freeze(SHOPS.map(s=>Object.freeze(s)));
 export function buildCivicExteriors({visualKit,document=globalThis.document}){
@@ -74,11 +75,13 @@ export function buildCivicExteriors({visualKit,document=globalThis.document}){
   const inner=back+.23;kit.box('inside',s.plaster,s.x,1.3,inner,wide+.2,top-1.3,.14,.96,1);kit.box('inside',s.panel,s.x,F,inner,wide+.2,1.09,.14,.8,1);
   // Thread & Sole already has its own textured oak flooring under the runner.
   if(s.id!=='clothing'){
-   // A dark layer under the boards, so the joints between them never show the slab.
-   kit.box('inside',new THREE.Color(s.floor).multiplyScalar(.45).getHex(),s.x,F-.004,mid+.05,wide,.012,s.d-.5,1,1,false);
-   const boards=Math.round(wide/.17);for(let k=0;k<boards;k++){const c=new THREE.Color(s.floor).multiplyScalar(.92+((k*37)%11)/11*.15);kit.box('inside',c.getHex(),s.x-wide/2+(k+.5)*wide/boards,F,mid+.05,wide/boards-.004,.014,s.d-.5,1,1,false);}
+   // Boards butt together: a real gap is thinner than a pixel and only shimmers. Tone and staggered ends show the planks.
+   const boards=Math.round(wide/.17),bw=wide/boards,z0=mid+.05-(s.d-.5)/2,z1=z0+s.d-.5;
+   for(let k=0;k<boards;k++)for(let z=z0,n=0;z<z1;n++){const len=n?1.7+((k*13+n*7)%5)*.22:.5+((k*29)%11)*.16,e=Math.min(z1,z+len),c=new THREE.Color(s.floor).multiplyScalar(.84+((k*37+n*53)%17)/17*.3);kit.box('floor',c.getHex(),s.x-wide/2+(k+.5)*bw,F,(z+e)/2,bw,.014,e-z,1,1,false);z=e;}
   }
-  for(const [x,z] of s.pendants){kit.box('metal',0x20272a,x,2.72,z,.02,top-2.72,.02,1,1,false);const g=new THREE.CylinderGeometry(.06,.24,.22,18,1,true);g.translate(x,2.62,z);kit.shape('cloth',0x2f4a40,g,.9,false);const bulb=new THREE.SphereGeometry(.075,10,8);bulb.translate(x,2.55,z);kit.shape('lamp',0xffffff,bulb,1,false);}
+  for(const [x,z] of s.pendants){kit.box('metal',0x20272a,x,2.78,z,.02,top-2.78,.02,1,1,false);const g=new THREE.CylinderGeometry(.055,.31,.26,24,1,true);g.translate(x,2.64,z);kit.shape('cloth',0x2f4a40,g,.9,false);const rim=new THREE.TorusGeometry(.31,.008,5,28);rim.rotateX(Math.PI/2);rim.translate(x,2.51,z);kit.shape('steel',0xb08d57,rim,1,false);const bulb=new THREE.SphereGeometry(.085,12,9);bulb.translate(x,2.55,z);kit.shape('bulb',0xffffff,bulb,1,false);}
+  // A short ceiling track over the counter, its heads turned the way its light points.
+  for(const [[x,y,z],[,ty,tz]] of s.tracks||[]){kit.box('metal',0x20272a,x,y+.2,z,2.6,.04,.05,1,1,false);for(const e of [-1,0,1]){const g=new THREE.CylinderGeometry(.05,.075,.2,14),b=new THREE.CylinderGeometry(.06,.06,.02,14),t=Math.atan2(z-tz,y-ty);b.translate(0,-.105,0);for(const [m,q,c] of [['metal',g,0x20272a],['bulb',b,0xffffff]]){q.rotateX(t);q.translate(x+e*1.1,y+.1,z);kit.shape(m,c,q,1,false);}}}
  }
 
  // Shared shell for the two stations, which face the road to their west.

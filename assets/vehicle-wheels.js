@@ -10,6 +10,8 @@ const rotor = new THREE.MeshStandardMaterial({name:'Brushed brake rotor',color:0
 const recess = new THREE.MeshStandardMaterial({name:'Wheel recesses',color:0x161b1e,roughness:.6,metalness:.35});
 const caliper = new THREE.MeshStandardMaterial({name:'Brake caliper',color:0x9c3029,roughness:.33,metalness:.45});
 
+// Rubber barely mirrors anything; a glossy tyre is the quickest way to a toy.
+for(const [m,k] of [[rubber,.04],[alloy,1],[machined,1],[rotor,.6],[recess,.2],[caliper,.4]])m.userData.vehicleReflect=k;
 function lathe(profile) {
   return new THREE.LatheGeometry(profile.map(([x,r])=>new THREE.Vector2(r,x)),64).rotateZ(-Math.PI/2);
 }

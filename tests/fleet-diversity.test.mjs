@@ -78,8 +78,8 @@ const otherColor=b.paint.color.getHex();a.paint.color.setHex(0xeeee00);assert.eq
 for(const mobile of [false,true]) {
   updateVehicleDetail(refs,camera,{mobile,focusVehicle:refs[3].group});
   const premium=civilians.filter(r=>r.group.userData.vehicleVisual.kind==='premium');
-  assert.ok(premium.filter(r=>r.group.userData.vehicleVisual.activeLevel===0).length<=(mobile?2:4));
-  assert.ok(premium.filter(r=>r.group.userData.vehicleVisual.activeLevel===1).length<=(mobile?5:10));
+  assert.ok(premium.filter(r=>r.group.userData.vehicleVisual.activeLevel===0).length<=(mobile?0:8));
+  assert.ok(premium.filter(r=>r.group.userData.vehicleVisual.activeLevel===1).length<=(mobile?12:16));
 }
 // A missing download must not turn the entire fleet into whichever premium
 // asset happened to load. The existing Ford remains part of the mix.

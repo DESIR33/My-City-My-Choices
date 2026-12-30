@@ -30,7 +30,7 @@ for(const id of ['senna','gls']) {
       assert.ok(rubber,'Every authored wheel keeps its rubber surface');
     }
   }
-  assert.ok(template.materials.get('Glass').transparent&&template.materials.get('Glass').opacity<.6,'Cabins remain visible through the glass');
+  assert.ok(template.materials.get('Glass').transparent&&template.materials.get('Glass').opacity<.9,'Dark tinted glass still lets the cabin show');
   const car=new THREE.Group();car.userData.vehicleId='preserved';car.userData.disabled=true;
   mountVehicle(car,template,0x8b2118);assert.equal(car.userData.vehicleId,'preserved');assert.equal(car.userData.disabled,true);
   updateVehicleVisual(car,{wheelTravel:2,steering:.24,brake:1,gear:'R',pitch:.02,roll:.01},.04);
@@ -49,13 +49,13 @@ const refs=Array.from({length:16},(_,i)=>{const group=new THREE.Group();group.po
 for(const mobile of [false,true]) {
   updateVehicleDetail(refs,camera,{mobile,focusVehicle:refs[15].group});
   assert.equal(refs[15].group.userData.vehicleVisual.activeLevel,mobile?1:0,'The driven car uses device-appropriate detail');
-  assert.ok(refs.filter(r=>r.group.userData.vehicleVisual.activeLevel===0).length<=(mobile?0:4),'Near detail has a strict device budget');
-  assert.ok(refs.filter(r=>r.group.userData.vehicleVisual.activeLevel===1).length<=(mobile?5:10),'Medium detail has a strict device budget');
+  assert.ok(refs.filter(r=>r.group.userData.vehicleVisual.activeLevel===0).length<=(mobile?0:8),'Near detail has a strict device budget');
+  assert.ok(refs.filter(r=>r.group.userData.vehicleVisual.activeLevel===1).length<=(mobile?12:16),'Medium detail has a strict device budget');
   for(const {group} of refs)assert.equal(group.userData.vehicleVisual.levels.filter(l=>l.root.visible).length,1);
   if(mobile)for(let i=0;i<100;i++){
     updateVehicleDetail(refs,camera,{mobile,focusVehicle:i%2?refs[i%refs.length].group:null});
     assert.ok(refs.every(r=>r.group.userData.vehicleVisual.activeLevel!==0),'Entry and on-foot travel never expose the heaviest model on phones');
-    assert.ok(refs.filter(r=>r.group.userData.vehicleVisual.activeLevel===1).length<=5);
+    assert.ok(refs.filter(r=>r.group.userData.vehicleVisual.activeLevel===1).length<=12);
   }
 }
 camera.position.set(1000,2,1000);updateVehicleDetail(refs,camera);

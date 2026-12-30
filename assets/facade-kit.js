@@ -1,5 +1,15 @@
 import * as THREE from 'three';
-import {createRoomGlass,roomPane,roomPanesGeometry} from './room-windows.js';
+import {plankFloor} from './ground-detail.js';
+import {ROOM_LAMPS,roomGlow} from './room-lamps.js';
+import {createRoomGlass,roomPane,roomPanesGeometry,buildingGlass} from './room-windows.js';
+// Real rooms darken where walls, floor and ceiling meet. Contact shading only reaches about a metre on screen,
+// so the broad part is worked out from the room's own box. A surface is not darkened by the plane it lies on.
+const ROOM_SHADE=`
+uniform float roomGlow;varying vec3 vRoomAt;varying vec3 vRoomFacing;
+float roomCorners(vec3 lo,vec3 hi){if(any(lessThan(vRoomAt,lo-.12))||any(greaterThan(vRoomAt,hi+.12)))return 1.;
+ vec3 w=1.-abs(vRoomFacing),a=1.-.46*w*exp(-max(vRoomAt-lo,0.)/.42),b=1.-.4*w*exp(-max(hi-vRoomAt,0.)/.42);return a.x*a.y*a.z*b.x*b.y*b.z;}
+`;
+const glslBox=b=>b.map(p=>'vec3('+p.map(v=>v.toFixed(2)).join(',')+')').join(',');
 // Collects flat-coloured pieces straight into arrays; thousands of small meshes would be slow to merge.
 export function pile(){
  const position=[],normal=[],uv=[],color=[],shade=new THREE.Color();
@@ -20,15 +30,20 @@ export function solidSpans(from,to,openings,y){
 }
 // Drawing tools for buildings with walls along x or z. Pieces that share a material merge by `chunk`.
 export function createFacadeKit({visualKit,name='Facade'}){
- const parts=new Map(),panes=[],extras=[],shade=new THREE.Color();let seed=1,chunk='';
+ const parts=new Map(),panes=[],extras=[],shade=new THREE.Color();let seed=1,chunk='',glassStyle=buildingGlass(1);
  const plain=(label,roughness,metalness=0)=>new THREE.MeshStandardMaterial({name:label,color:0xffffff,roughness,metalness,vertexColors:true});
  const materials={paint:plain('Painted timber',.5),metal:plain('Metalwork',.5,.5),cloth:plain('Awning canvas',.92),plaster:plain('Plaster',.9),leaf:plain('Window box planting',.85),inside:Object.assign(plain('Lamplit interior',.85),{envMapIntensity:.4}),
   blue:new THREE.MeshStandardMaterial({name:'Police lamps',color:0x4f83d8,emissive:0x2f6fe0,emissiveIntensity:.25,roughness:.25}),
   lamp:new THREE.MeshStandardMaterial({name:'Building lamps',color:0xfff0cc,emissive:0xffc278,emissiveIntensity:.05,roughness:.4})};
- Object.assign(materials,{satin:Object.assign(plain('Lamplit varnish and glaze',.38),{envMapIntensity:.45}),steel:Object.assign(plain('Lamplit polished metal',.28,.85),{envMapIntensity:.9}),glass:new THREE.MeshStandardMaterial({name:'Display glass',color:0xe6f2ee,transparent:true,opacity:.13,roughness:.05,depthWrite:false,side:THREE.DoubleSide,vertexColors:true})});
+ Object.assign(materials,{satin:Object.assign(plain('Lamplit varnish and glaze',.38),{envMapIntensity:.45}),steel:Object.assign(plain('Lamplit polished metal',.28,.85),{envMapIntensity:.9}),glass:new THREE.MeshStandardMaterial({name:'Display glass',color:0xe6f2ee,transparent:true,opacity:.13,roughness:.05,depthWrite:false,side:THREE.DoubleSide,vertexColors:true}),
+  floor:Object.assign(plain('Lamplit floorboards',.52),{envMapIntensity:.4}),shade:new THREE.MeshStandardMaterial({name:'Lit lampshade',color:0xe6cf9f,emissive:0xffb866,emissiveIntensity:.5,roughness:.9,side:THREE.DoubleSide}),bulb:new THREE.MeshStandardMaterial({name:'Lit bulbs',color:0xfff0d8,emissive:0xffcf8f,emissiveIntensity:2.6,roughness:.4})});
  // Rooms glow a little from their own lamps, tinted by each surface's colour, so they read warm from the street.
  // The captured light only knows the sky and street, so glossy things indoors reflect a dimmer, lamp-coloured version.
- for(const [m,shine] of [[materials.inside,0],[materials.satin,.4],[materials.steel,.8]]){m.onBeforeCompile=shader=>{if(shine)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n#if defined(RE_IndirectSpecular)\n radiance=mix(radiance,dot(radiance,vec3(.3333))*vec3(1.16,1.,.78),.85)*'+shine.toFixed(2)+';\n#endif');shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(.19,.163,.12);');};m.customProgramCacheKey=()=>'lamplit-interior'+shine;}
+ for(const [m,shine] of [[materials.inside,0],[materials.satin,.4],[materials.floor,.35],[materials.steel,.8]]){m.onBeforeCompile=shader=>{shader.uniforms.roomGlow=roomGlow;
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRoomAt;varying vec3 vRoomFacing;').replace('#include <begin_vertex>','#include <begin_vertex>\n vRoomAt=position;vRoomFacing=normal;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+ROOM_SHADE).replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*='+Object.values(ROOM_LAMPS).map(r=>'roomCorners('+glslBox(r.box)+')').join('*')+';');
+  if(shine)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n#if defined(RE_IndirectSpecular)\n radiance=mix(radiance,dot(radiance,vec3(.3333))*vec3(1.16,1.,.78),.85)*'+shine.toFixed(2)+';\n#endif');shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(.19,.163,.12)*roomGlow;');};m.customProgramCacheKey=()=>'lamplit-room'+shine;}
+ {const lit=materials.floor.onBeforeCompile;materials.floor.onBeforeCompile=shader=>{lit(shader);plankFloor(shader);};materials.floor.customProgramCacheKey=()=>'lamplit-planks';}
  // Lap siding: every board darkens towards the lip above it, and leans out a little at its foot. The pattern
  // fades to its average before boards get as small as a pixel, so distant walls don't shimmer.
  materials.boards=plain('Lap siding',.62);materials.boards.onBeforeCompile=shader=>{
@@ -56,7 +71,7 @@ export function createFacadeKit({visualKit,name='Facade'}){
   const tx=nz,tz=-nx,at=(u,out)=>[cx+tx*u+nx*out,cz+tz*u+nz*out];
   const f={n:[nx,nz],at,
    box(material,colour,u,y,out,w,h,d,low=1,high=1,shadow=true){const [x,z]=at(u,out);box(material,colour,x,y,z,nz?w:d,h,nz?d:w,low,high,shadow);},
-   pane(u,y,out,w,h,o){const [x,z]=at(u,out);panes.push(roomPane({centre:[x,y,z],normal:[nx,nz],width:w,height:h,seed:seed++,...o}));},
+   pane(u,y,out,w,h,o){const [x,z]=at(u,out);panes.push(roomPane({centre:[x,y,z],normal:[nx,nz],width:w,height:h,seed:seed++,x:u,glass:glassStyle,...o}));},
    mesh(geometry,material,u,y,out,label){const [x,z]=at(u,out),m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.rotation.y=Math.atan2(nx,nz);m.name=label;m.receiveShadow=true;extras.push(m);return m;},
    // Masonry between two heights with real openings; `foot` darkens the base. Cladding on a wall that
    // already casts a shadow can pass shadow:false and skip being drawn into the shadow maps.
@@ -89,7 +104,8 @@ export function createFacadeKit({visualKit,name='Facade'}){
   const glass=createRoomGlass();glass.material.shadowSide=THREE.DoubleSide;if(panes.length){const m=new THREE.Mesh(roomPanesGeometry(panes),glass.material);m.name=name+': windows';m.castShadow=m.receiveShadow=true;group.add(m);}
   if(extras.length)group.add(...extras);return {group,panes,setNight:glass.setNight};
  }
- return {box,shape,face,lettering,finish,materials,start(key){chunk=key;}};
+ return {box,shape,face,lettering,finish,materials,// `id` names the building when a chunk holds several; it picks that building's glass.
+  start(key,id=key){chunk=key;let n=0;for(const c of String(id))n=(n*31+c.charCodeAt(0))%9973;glassStyle=buildingGlass(n);}};
 }
 
 // Several finished sets treated as one, so they switch and light up together.

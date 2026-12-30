@@ -19,7 +19,22 @@ export function createClothingWorld({scene,visualKit,obstacles,buildings,groundS
  const lamps=canopyLamps();lamps.position.set(42,5.02,40.18);root.add(old(lamps));
  const sign=fasciaLetters();sign.position.set(42,3.923,40.149);root.add(old(sign));
  const displays=new THREE.Group();root.add(displays);const joinery=shopJoinery();joinery.userData.cameraIgnore=true;displays.add(joinery);
+ const start=obstacles.length;
  fitShop(displays,obstacles);
+ const tables=obstacles.slice(start).filter(o=>o.kind==='display-table');
+ // Older saves may place the player inside a new table. Wait for full
+ // clearance before restoring that collider, even with the mirror open.
+ function settle(p){
+  if(!inside(p)&&!tables.some(table=>table.released))return;
+  for(const table of tables){
+   const overlap=p.x>table.minX-.5&&p.x<table.maxX+.5&&p.z>table.minZ-.5&&p.z<table.maxZ+.5;
+   if(overlap===!!table.released)continue;
+   table.released=overlap;
+   const i=obstacles.indexOf(table);
+   if(overlap&&i>=0)obstacles.splice(i,1);
+   if(!overlap&&i<0)obstacles.push(table);
+  }
+ }
  displays.add(interiorSigns());
  for(const z of [27,34]){box(wood,36.88,.21,z,1.21,.16,4,true);for(const dz of [-1.7,1.7])box(metal,36.88,.37,z+dz,.07,1.8,.07);box(metal,36.88,2.1,z,.07,.07,3.5);const stock=rack(z===34?3:1);stock.position.set(36.88,0,z);displays.add(stock);}
  box(wood,45,.21,22,5,1.05,1.15,true);box(cream,45,1.26,22,5.15,.08,1.3);box(metal,46,1.34,22,.45,.3,.35);
@@ -45,6 +60,7 @@ export function createClothingWorld({scene,visualKit,obstacles,buildings,groundS
  buildings.push({x:42,z:30,w:14,d:20,height:4.65,shop:true});
  const inside=p=>p.x>35.5&&p.x<48.5&&p.z>20.5&&p.z<40;
  function update(p,actor){
+  settle(p);
   const sky=visualKit?.atmosphere;
   daylight.value=(1-(sky?.sample?.night??0))*(1-(sky?.rain??0)*.94);
   const isInside=inside(p),nearMirror=isInside&&Math.hypot(p.x-48.5,p.z-31.51)<5;
@@ -57,7 +73,7 @@ export function createClothingWorld({scene,visualKit,obstacles,buildings,groundS
   for(const l of lights){l.visible=strength>0;l.intensity=19*strength;}
  }
  const interior=p=>inside(p)?{minX:35.65,maxX:48.35,minZ:20.55,maxZ:39.75,ceiling:4.4}:null;
- return {root,classic,clerk,inside,interior,update,...CLOTHING_STORE};
+ return {root,classic,lights,clerk,inside,interior,update,...CLOTHING_STORE};
 }
 
 // The reflection pass sees the boutique and its occupants only. The render

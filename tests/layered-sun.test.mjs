@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import {CasterFrustum,LAYER_MIN_RADIUS,SHADOW_LAYERS,sliceSphere,enableThreeLayers,createLayeredSun} from '../assets/layered-sun.js';
-import {newLookLight,skyChanged} from '../assets/new-look-light.js';
+import {newLookLight,skyChanged,lowSunHeight} from '../assets/new-look-light.js';
 import {createCityAtmosphere} from '../assets/city-atmosphere.js';
+import {cityLightingAt} from '../assets/city-time.js';
+import {skyRichness} from '../assets/city-sky.js';
 import {createCinematicRenderer,restoreGraphics,renderPixelScale,RENDER_PIXEL_BUDGET} from '../assets/cinematic-renderer.js';
 import {Sky} from 'three/addons/objects/Sky.js';
 
@@ -43,7 +45,7 @@ test('near shadows are sharper than the classic map, none are coarser out to its
 
 test('the light balance is continuous all day and rain softens the sun',()=>{
  let last=null;for(let h=0;h<=24;h+=.05){const l=newLookLight(h);for(const k of ['sun','hemi','env'])assert.ok(l[k]>0&&(!last||Math.abs(l[k]-last[k])<.2),`${k} at ${h}`);last=l;}
- const noon=newLookLight(12),late=newLookLight(23);assert.ok(noon.hemi<.2&&noon.env>.4,'Daytime fill comes from the captured sky');assert.ok(late.hemi>1,'Night keeps the even fill');
+ const noon=newLookLight(12),late=newLookLight(23);assert.ok(noon.hemi<.4&&noon.env>.4,'Daytime fill comes from the captured sky');assert.ok(late.hemi>1,'Night keeps the even fill');
  const dry=newLookLight(15),wet=newLookLight(15,1);assert.ok(wet.sun<dry.sun&&wet.hemi>dry.hemi&&wet.fogDensity>dry.fogDensity);
  const a={x:0,y:.5,rain:0,night:0};assert.ok(skyChanged(null,a));assert.ok(!skyChanged(a,{...a,x:.01}));assert.ok(skyChanged(a,{...a,x:.05}));assert.ok(skyChanged(a,{...a,rain:.3}));
 });
@@ -84,4 +86,30 @@ test('contact shading reuses the depth of whichever buffer the scene was drawn i
  const p=createCinematicRenderer(renderer,new THREE.Scene(),new THREE.PerspectiveCamera(),{width:640,height:360});p.setQuality('cinematic');const ao=p.passes[1];assert.equal(ao._renderGBuffer,false,'No second pass over the city');
  for(const texture of [new THREE.DepthTexture(8,8),new THREE.DepthTexture(8,8)]){ao.render(renderer,{},{depthTexture:texture,texture:null});assert.equal(ao.gtaoMaterial.uniforms.tDepth.value,texture);assert.equal(ao.pdMaterial.uniforms.tDepth.value,texture);}
  p.dispose();
+});
+
+test('the new look keeps the daytime sun low, warm and slightly under-exposed, and leaves night alone',()=>{
+ const degrees=d=>Math.atan2(d.y,Math.hypot(d.x,d.z))*180/Math.PI;let last=null;
+ const scene=new THREE.Scene();scene.background=new THREE.Color();scene.fog=new THREE.FogExp2();const direction=new THREE.Vector3(),sun=new THREE.DirectionalLight(),renderer={toneMappingExposure:1};
+ const kit=createCityAtmosphere({renderer,scene,sky:new Sky(),sun,hemisphere:new THREE.HemisphereLight(),lightDirection:direction});kit.setNewLook(true);
+ for(let hour=0;hour<=24;hour+=.05){
+  kit.update({hour,position:new THREE.Vector3(),dt:.02});const now=degrees(direction),classic=cityLightingAt(hour);
+  assert.ok(last===null||hour<7||hour>18||Math.abs(now-last)<1.5,`The sun jumps at ${hour}`);last=now;
+  if(hour>8&&hour<16.5)assert.ok(now>15&&now<28,`${now} degrees at ${hour}`);
+  if(classic.night===1){assert.ok(Math.abs(now-degrees(classic.lightDirection))<1e-6,'Moonlight keeps its angle');assert.equal(renderer.toneMappingExposure,classic.exposure);assert.equal(sun.color.getHex(),new THREE.Color(classic.sunColor).getHex());}
+ }
+ const noon=cityLightingAt(12);kit.update({hour:12,position:new THREE.Vector3(),dt:.02});assert.ok(renderer.toneMappingExposure<noon.exposure);assert.ok(sun.color.r/sun.color.b>new THREE.Color(noon.sunColor).r/new THREE.Color(noon.sunColor).b);
+ kit.setNewLook(false);assert.ok(Math.abs(degrees(direction)-degrees(noon.lightDirection))<1e-6,'The classic sun is unchanged');assert.equal(renderer.toneMappingExposure,noon.exposure);
+ assert.equal(lowSunHeight({x:0,y:-.2,z:-.55}),-.2,'A sun below the horizon stays there');assert.equal(skyRichness(.05),0,'Sunset keeps its own sky');assert.equal(skyRichness(.4),1);
+});
+
+test('rooms with lamps lose the even fill, and contact shading is stronger indoors',()=>{
+ const scene=new THREE.Scene();scene.background=new THREE.Color();scene.fog=new THREE.FogExp2();const hemisphere=new THREE.HemisphereLight(),renderer={toneMappingExposure:1},args={hour:15.5,position:new THREE.Vector3(),dt:.02};
+ const kit=createCityAtmosphere({renderer,scene,sky:new Sky(),sun:new THREE.DirectionalLight(),hemisphere,lightDirection:new THREE.Vector3()}),read=()=>[hemisphere.intensity,scene.environmentIntensity,renderer.toneMappingExposure];
+ kit.update(args);const classic=read();kit.setLamplit(1);assert.deepEqual(read(),classic,'The classic look ignores room lamps');kit.setLamplit(0);
+ kit.setNewLook(true);kit.setIndoors(true);const even=read();kit.setLamplit(1);const lit=read();assert.ok(lit[0]<even[0]*.6&&lit[1]<even[1]*.5&&lit[2]>even[2]);kit.setLamplit(0);assert.deepEqual(read(),even);
+ kit.setIndoors(false);const street=read();kit.setLamplit(1);assert.deepEqual(read(),street,'Streets are never dimmed');
+ let ratio=1;const r={getPixelRatio:()=>ratio,getSize:v=>v.set(640,360),setSize(){},setPixelRatio(v){ratio=v},getRenderTarget:()=>null,setRenderTarget(){},getClearColor(c){return c},getClearAlpha:()=>1,setClearColor(){},setClearAlpha(){},clear(){},render(){}};
+ const p=createCinematicRenderer(r,new THREE.Scene(),new THREE.PerspectiveCamera(),{width:640,height:360});p.setQuality('cinematic');const ao=p.passes.find(x=>x.constructor.name==='GTAOPass');for(const x of p.passes)x.render=()=>{};
+ p.render(.016);const outside=ao.blendIntensity;p.setContact(1);p.render(.016);assert.ok(ao.blendIntensity>outside*2.5);p.setContact(0);p.render(.016);assert.equal(ao.blendIntensity,outside);p.dispose();
 });

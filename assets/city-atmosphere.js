@@ -1,17 +1,20 @@
 import * as THREE from 'three';
 import {cityLightingAt} from './city-time.js';
 import {installCitySky,applySkyLook} from './city-sky.js';
-import {newLookLight} from './new-look-light.js';
+import {newLookLight,lowSunHeight,GOLDEN} from './new-look-light.js';
+
+import {installHorizonFog,updateHorizon,hazeAt} from './horizon-fog.js';
 
 // Practical lighting uses fixed pools of non-shadow-casting lights. There are
 // never hundreds of real lights following the city's hundreds of fixtures.
 // Newer environment filtering returns about a tenth more light from the same sky.
 const ENVIRONMENT_MATCH=.9;
+export const ROOM_FILL=Object.freeze({hemi:.3,env:.13,exposure:1});
 export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lightDirection, mobile=false}) {
   const streetLamps=[], glows=new Map(), vehicleCache=new WeakMap();
   const lampLights=[], headLights=[], vector=new THREE.Vector3(), target=new THREE.Vector3();
-  const overcastColor=new THREE.Color(0x78868d),neutralFill=new THREE.Color(0xf4ebdd);
-  const skyUniforms=installCitySky(sky),nightSky=skyUniforms.cityNight;let newLook=false,indoors=false;
+  const overcastColor=new THREE.Color(0x78868d),goldenSun=new THREE.Color(GOLDEN.sun),neutralFill=new THREE.Color(0xf4ebdd),roomFill=new THREE.Color(0xffe2bd);
+  const skyUniforms=installCitySky(sky),nightSky=skyUniforms.cityNight;let newLook=false,indoors=false,lamplit=0;const horizon=!mobile&&installHorizonFog();
 
   function radialTexture() {
     const size=64, bytes=new Uint8Array(size*size*4);
@@ -34,6 +37,8 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     if(!material?.emissive)return;
     if(color!==undefined)material.emissive.setHex(color);
     glows.set(material,{day,night});
+    // Lamps that arrive after the hour was set, such as on a game opened at night, light up at once.
+    if(Number.isFinite(lastHour))material.emissiveIntensity=day+(night-day)*sample.night;
   }
   function finalizeStreetLights() {
     if(poolMesh){scene.remove(poolMesh);poolMesh.geometry.dispose();poolMesh.dispose();poolMesh=null;}
@@ -76,8 +81,10 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   const moon=new THREE.Mesh(new THREE.SphereGeometry(11,16,10),new THREE.MeshBasicMaterial({color:0xd8e4f2,fog:false,toneMapped:false,transparent:true,opacity:0}));
   moon.name='Moon';moon.visible=false;scene.add(moon);
 
-  let sample=cityLightingAt(15), lastHour=NaN,lastRain=NaN, selectClock=Infinity, lastNight=NaN;
-  let selectedLamps=[];
+  let sample=cityLightingAt(15), lastHour=NaN,lastRain=NaN, selectClock=Infinity;
+  let selectedLamps=[],extraLamps=[];
+  // New look only: lamps that light people and cars nearby but bring their own light on the ground.
+  function setExtraLamps(list){extraLamps=list;selectClock=Infinity;}
   function applyPalette(hour,rain=0) {
     rain=THREE.MathUtils.clamp(Number(rain)||0,0,1);lastRain=rain;
     sample=cityLightingAt(hour);lastHour=hour;
@@ -86,6 +93,10 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     sun.color.setHex(sample.sunColor);sun.intensity=sample.sun*(1-rain*.65);
     hemisphere.color.setHex(sample.top);hemisphere.groundColor.setHex(sample.ground);hemisphere.intensity=sample.hemi;
     if(newLook){
+      // The moon has its own height; lower only the share of light that is the sun.
+      const {sunDirection,lightDirection:light0}=sample,height=lowSunHeight(sunDirection),moonlit=THREE.MathUtils.clamp((sample.skyNight-.4)/.6,0,1);
+      sample.lightDirection={...light0,y:light0.y-(sunDirection.y-height)*(1-moonlit)};sample.sunDirection={...sunDirection,y:height};
+      const golden=1-sample.night;sun.color.lerp(goldenSun,GOLDEN.tint*golden*(1-rain));renderer.toneMappingExposure*=1-(1-GOLDEN.exposure)*golden;
       const light=newLookLight(sample.hour,rain,scene.fog.color);scene.background.copy(scene.fog.color);scene.fog.density=light.fogDensity;
       sun.intensity=sample.sun*light.sun;
       // Rooms were lit against the classic fill; open sky would tint their walls blue.
@@ -93,15 +104,31 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
         hemisphere.intensity=sample.hemi*light.hemi;scene.environmentIntensity=light.env;
         // The sky reflection already brings the blue; keep this fill near neutral.
         hemisphere.color.lerp(neutralFill,.65*(1-sample.night));hemisphere.groundColor.lerp(neutralFill,.18*(1-sample.night));
+      }else if(lamplit){
+        // Rooms with their own lamps: little even light, and exposure opens up as eyes do on coming inside.
+        const mix=THREE.MathUtils.lerp;hemisphere.intensity=mix(hemisphere.intensity,ROOM_FILL.hemi,lamplit);scene.environmentIntensity=mix(scene.environmentIntensity,ROOM_FILL.env,lamplit);
+        hemisphere.color.lerp(roomFill,.8*lamplit);hemisphere.groundColor.lerp(roomFill,.35*lamplit);renderer.toneMappingExposure=mix(renderer.toneMappingExposure,ROOM_FILL.exposure,lamplit);
       }
     }
     lightDirection.set(sample.lightDirection.x,sample.lightDirection.y,sample.lightDirection.z).normalize();
     sky.material.uniforms.sunPosition.value.set(sample.sunDirection.x,sample.sunDirection.y,sample.sunDirection.z);
-    sky.material.uniforms.turbidity.value=2.2+sample.night*1.3+rain*7;nightSky.value=sample.skyNight;applySkyLook(skyUniforms,newLook,rain,sample.sunDirection.y);
+    sky.material.uniforms.turbidity.value=2.2+sample.night*1.3+rain*7;nightSky.value=sample.skyNight;applySkyLook(skyUniforms,newLook,rain,sample.sunDirection.y);if(horizon)updateHorizon(skyUniforms,{on:newLook,haze:hazeAt(sample.night,rain)});
     stars.material.opacity=sample.skyNight*.78*(1-rain*.8);stars.visible=sample.skyNight>.02;
     moon.material.opacity=sample.skyNight*(1-rain*.65);moon.visible=sample.skyNight>.02;
     for(const [material,values] of glows)material.emissiveIntensity=values.day+(values.night-values.day)*sample.night;
     poolMaterial.opacity=sample.night*.26;if(poolMesh)poolMesh.visible=sample.night>.02;
+  }
+  // What cars mirror: a picture, and its strength when that picture already changes with the hour.
+  // A replaced picture is swapped at once: the one before it may already be freed.
+  let vehicleReflection={texture:null,level:null},vehicleMaterials=new Set();
+  function setVehicleReflection(texture,level=null){const swap=texture!==vehicleReflection.texture;vehicleReflection={texture,level};if(swap)reflectOnVehicles();}
+  function reflectOnVehicles(){
+    const {texture,level}=vehicleReflection,base=level??(1-sample.night*.94)*.6;
+    // Phones included. Models that load later are caught on the next frame.
+    for(const material of vehicleMaterials){
+      if(texture)material.envMap=texture;else if(!material.envMap)continue;
+      const want=base*(material.userData.vehicleReflect??1);if(Math.abs(material.envMapIntensity-want)>.004)material.envMapIntensity=want;
+    }
   }
   function updateVehicles(refs,focusVehicle) {
     const shared=new Set(),lowBeam=Math.max(sample.night,lastRain*.8);
@@ -117,17 +144,11 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
       const running=car===focusVehicle||car.userData.traffic||car.userData.responding;
       const enabled=!!running&&!car.userData.disabled;
       data.nightLevel=enabled?lowBeam:0;
-      if(data.headlampMaterial)data.headlampMaterial.emissiveIntensity=enabled?.35+lowBeam*2:.06;
-      if(data.brakeMaterial&&!data.braking)data.brakeMaterial.emissiveIntensity=.24+data.nightLevel*.4;
+      if(data.headlampMaterial)data.headlampMaterial.emissiveIntensity=enabled?.35+lowBeam*2.4:.06;
+      if(data.brakeMaterial&&!data.braking)data.brakeMaterial.emissiveIntensity=.24+data.nightLevel*.9+(enabled||car.userData.disabled?0:lowBeam*.25);
       for(const material of cached.materials)shared.add(material);
     }
-    if(!Number.isFinite(lastNight)||Math.abs(lastNight-sample.night)>.003) {
-      for(const material of shared)if(material.envMap)material.envMapIntensity=1-sample.night*.94;
-      lastNight=sample.night;
-    } else {
-      // Newly loaded models also inherit the current reflection level.
-      for(const material of shared)if(material.envMap&&Math.abs(material.envMapIntensity-(1-sample.night*.94))>.005)material.envMapIntensity=1-sample.night*.94;
-    }
+    vehicleMaterials=shared;reflectOnVehicles();
   }
   function update({hour,position,vehicles=[],focusVehicle=null,dt=0,rain=0}) {
     if(!Number.isFinite(lastHour)||Math.abs(hour-lastHour)>.001||Math.abs(rain-lastRain)>.001)applyPalette(hour,rain);
@@ -135,13 +156,15 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
     sky.position.set(position.x,0,position.z);stars.position.set(position.x,0,position.z);moon.position.set(position.x-820,900,position.z-1480);
     selectClock+=Math.max(0,dt);
     if(!mobile&&selectClock>=.2) {
-      selectedLamps=streetLamps.map(lamp=>({lamp,distance:Math.hypot(lamp.x-position.x,lamp.z-position.z)}))
+      selectedLamps=(newLook?[...streetLamps,...extraLamps]:streetLamps).map(lamp=>({lamp,distance:Math.hypot(lamp.x-position.x,lamp.z-position.z)}))
         .filter(entry=>entry.distance<32).sort((a,b)=>a.distance-b.distance).slice(0,lampLights.length).map(entry=>entry.lamp);
       selectClock=0;
     }
     lampLights.forEach((light,i)=>{
-      const lamp=selectedLamps[i];light.visible=!mobile&&!!lamp&&sample.night>.02;
-      light.intensity=light.visible?145*sample.night:0;
+      const lamp=selectedLamps[i];light.visible=!mobile&&(!!lamp||newLook)&&sample.night>.02;
+      // In the New look the count stays at four after dark: a changing count recompiles every material mid-walk.
+      const near=lamp?.fade?1-THREE.MathUtils.smoothstep(Math.hypot(lamp.x-position.x,lamp.z-position.z),...lamp.fade):1;
+      light.intensity=light.visible&&lamp?145*sample.night*near:0;
       if(lamp){light.position.set(lamp.x,lamp.y,lamp.z);light.target.position.set(lamp.x,lamp.groundY,lamp.z);light.target.updateMatrixWorld();}
     });
     updateVehicles(vehicles,focusVehicle);
@@ -167,6 +190,7 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   }
   function setNewLook(value){value=!!value;if(value===newLook)return;newLook=value;if(Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
   function setIndoors(value){value=!!value;if(value===indoors)return;indoors=value;if(newLook&&Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
-  return {setNewLook,setIndoors,get indoors(){return indoors;},get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
+  function setLamplit(value){if(Math.abs(value-lamplit)<.004&&(value>0)===(lamplit>0))return;lamplit=value;if(newLook&&Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
+  return {setExtraLamps,setVehicleReflection,setNewLook,setIndoors,setLamplit,get indoors(){return indoors;},get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
     get sample(){return sample;},get rain(){return Number.isFinite(lastRain)?lastRain:0;},get streetLamps(){return streetLamps;},get lampLights(){return lampLights;},get headLights(){return headLights;},get poolMesh(){return poolMesh;},get headBeamMesh(){return headBeamMesh;}};
 }

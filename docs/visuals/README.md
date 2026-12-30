@@ -146,3 +146,75 @@ The first row is the cafe in New look, with the old furniture on the left and th
 right, in the full game. The rest are close-ups in a small test scene. Software renders.
 
 ![Cafe and bakery interiors](new-look-cafe-bakery.webp)
+
+## Late afternoon as the default light (2026-12-29)
+
+Three views in New look in the full game: `main` with its Daylight choice on the left, the new
+Late afternoon default on the right. Software renders.
+
+![Daylight before and late afternoon after](new-look-golden-light.webp)
+
+## Lamp light and fuller rooms (2026-12-29)
+
+The first two rows are the cafe in the full game, before on the left and after on the right.
+The last row is the west side of the cafe in the full game and the bakery in a small test
+scene. Software renders.
+
+![Cafe and bakery before and after lamp light](new-look-room-light.webp)
+
+## Grounded people, cloth and hair (2026-12-29)
+
+Before on the left, after on the right. The first two rows are the full game, at night under a
+street lamp and by day. The rest are close-ups in a small test scene. Software renders.
+
+![People before and after ground shadows, cloth texture and finer hair](new-look-grounded-people.webp)
+
+## Worn ground (2026-12-29)
+
+The first three rows are the full game, before on the left and after on the right. The last row
+is close-ups of the new road and paint in a small test scene. Software renders.
+
+![Roads, paint, paving, lawns and floorboards before and after wear](new-look-worn-ground.webp)
+
+## Horizon haze
+
+Before on the left and after on the right, enlarged from the full game: Northstar at sunset, the
+mountains at the end of the street at sunset, and Northstar at night. Software renders.
+
+![Distant towers and mountains before and after sky-matched haze](new-look-horizon-haze.webp)
+
+## Rooms behind the glass
+
+Before on the left and after on the right for Maple Diner and Flower & Root in the full game, by day
+in shade. The last row is the new look only, in a small test scene, seen at an angle and at sunset.
+Software renders.
+
+![Shop windows before and after modelled rooms](new-look-window-rooms.webp)
+
+## Street life
+
+Before on the left and after on the right for Willow Way, Cedar Run and a downtown street. The last
+row is the new look only: a downtown corner, and Willow Way at night. All full game, software renders.
+
+![Streets before and after parked cars, hydrants, bins and power lines](new-look-street-life.webp)
+
+## Vehicle visual floor
+
+Before on the left and after on the right at noon, dusk and night, from the same spot. Fleet cars were
+lined up on one downtown street for the comparison, and the parked neighbour cars were hidden.
+All full game, software renders.
+
+![Cars before and after dark glass, lamps, two-part wheels and contact shadows](vehicle-visual-floor.webp)
+
+## Neighborhood at night
+
+Before on the left and after on the right for Willow Way and Cedar Run at 10 PM. Full game, software renders.
+
+![Streets and homes before and after pole lamps and lantern light](new-look-neighborhood-night.webp)
+
+## Clothing store and home lamps
+
+Before on the left and after on the right: Thread & Sole from the door and from the tables, and the
+living room at 139 Willow Way. Full game, software renders.
+
+![Clothing store and living room before and after fittings and lamps](new-look-store-and-home-lamps.webp)
