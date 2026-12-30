@@ -120,7 +120,9 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   }
   // What cars mirror: a picture, and its strength when that picture already changes with the hour.
   // A replaced picture is swapped at once: the one before it may already be freed.
-  let vehicleReflection={texture:null,level:null},vehicleMaterials=new Set();
+  let vehicleReflection={texture:null,level:null},vehicleMaterials=new Set();const parkedMaterials=new Set();
+  // Parked cars are drawn in one batch and have no rig, but mirror the same street.
+  function addVehicleMaterial(material){parkedMaterials.add(material);}
   function setVehicleReflection(texture,level=null){const swap=texture!==vehicleReflection.texture;vehicleReflection={texture,level};if(swap)reflectOnVehicles();}
   function reflectOnVehicles(){
     const {texture,level}=vehicleReflection,base=level??(1-sample.night*.94)*.6;
@@ -148,6 +150,7 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
       if(data.brakeMaterial&&!data.braking)data.brakeMaterial.emissiveIntensity=.24+data.nightLevel*.9+(enabled||car.userData.disabled?0:lowBeam*.25);
       for(const material of cached.materials)shared.add(material);
     }
+    for(const material of parkedMaterials)shared.add(material);
     vehicleMaterials=shared;reflectOnVehicles();
   }
   function update({hour,position,vehicles=[],focusVehicle=null,dt=0,rain=0}) {
@@ -191,6 +194,6 @@ export function createCityAtmosphere({renderer, scene, sky, sun, hemisphere, lig
   function setNewLook(value){value=!!value;if(value===newLook)return;newLook=value;if(Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
   function setIndoors(value){value=!!value;if(value===indoors)return;indoors=value;if(newLook&&Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
   function setLamplit(value){if(Math.abs(value-lamplit)<.004&&(value>0)===(lamplit>0))return;lamplit=value;if(newLook&&Number.isFinite(lastHour))applyPalette(lastHour,lastRain);}
-  return {setExtraLamps,setVehicleReflection,setNewLook,setIndoors,setLamplit,get indoors(){return indoors;},get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
+  return {setExtraLamps,setVehicleReflection,addVehicleMaterial,setNewLook,setIndoors,setLamplit,get indoors(){return indoors;},get newLook(){return newLook;},addStreetLight,registerGlow,finalizeStreetLights,update,captureDaylight,
     get sample(){return sample;},get rain(){return Number.isFinite(lastRain)?lastRain:0;},get streetLamps(){return streetLamps;},get lampLights(){return lampLights;},get headLights(){return headLights;},get poolMesh(){return poolMesh;},get headBeamMesh(){return headBeamMesh;}};
 }

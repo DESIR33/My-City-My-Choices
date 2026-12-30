@@ -218,3 +218,10 @@ Before on the left and after on the right: Thread & Sole from the door and from 
 living room at 139 Willow Way. Full game, software renders.
 
 ![Clothing store and living room before and after fittings and lamps](new-look-store-and-home-lamps.webp)
+
+## Real cars at the kerb
+
+Before on the left and after on the right, from the family home and at the kerb outside it. Full game,
+New look, software renders.
+
+![Parked cars before and after using the traffic models](real-parked-cars.webp)

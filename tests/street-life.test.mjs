@@ -5,9 +5,10 @@ import {gunzipSync} from 'node:zlib';
 import * as THREE from 'three';
 import {planStreetLife,decodeStreetKit,createStreetLife,wireGeometry,footprint,SOLID,CAR_SIZE,STREET_CARS} from '../assets/street-life.js';
 import {MAPLE_STREETS,COMMUNITY_ROADS,COMMUNITY_HOMES,COMMUNITY_PARKED_CARS,communityDriveway,communityPoint} from '../assets/world-rules.js';
+import {FLEET_MODELS} from '../assets/vehicle-fleet.js';
 import {BLOCK_STYLES} from '../assets/downtown-styles.js';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const packed=gunzipSync(readFileSync(new URL('../assets/city/street-kit.bin.gz',import.meta.url))),kit=decodeStreetKit(packed.buffer.slice(packed.byteOffset,packed.byteOffset+packed.length));
+const unpack=name=>{const b=gunzipSync(readFileSync(new URL('../assets/city/'+name,import.meta.url)));return decodeStreetKit(b.buffer.slice(b.byteOffset,b.byteOffset+b.length));},props=unpack('street-kit.bin.gz'),carKit=unpack('parked-cars.bin.gz'),kit={...props,...carKit};
 const buildings=Object.keys(BLOCK_STYLES).map(k=>{const [x,z]=k.split(',').map(Number);return {x,z,w:14,d:20,shop:true,mapleBlock:true,shopName:BLOCK_STYLES[k].sign};});
 const walls=[...buildings,...COMMUNITY_HOMES].map(b=>({minX:b.x-b.w/2-.35,maxX:b.x+b.w/2+.35,minZ:b.z-b.d/2-.35,maxZ:b.z+b.d/2+.35}));
 const errand={x:-55,z:-78,r:4},plan=(o={})=>planStreetLife({buildings,obstacles:walls,vehicles:COMMUNITY_PARKED_CARS,keepClear:[errand],...o}),life=plan(),cars=life.items.filter(i=>i.car),on=(a,b)=>a.minX<b.maxX&&a.maxX>b.minX&&a.minZ<b.maxZ&&a.maxZ>b.minZ;
@@ -43,7 +44,7 @@ test('the kit holds every model at both levels, and models fit the space they cl
  for(const m of new Set(life.items.map(i=>i.model))){const k=kit[m];assert.ok(k,m);assert.ok(k.near.index.count>=k.far.index.count,m);
   for(const g of [k.near,k.far]){assert.ok(g.index.array.every(i=>i<g.attributes.position.count));g.computeBoundingBox();const b=g.boundingBox,[w,d]=k.car?[CAR_SIZE[m].width/2,CAR_SIZE[m].length/2]:SOLID[m]||[9,9];
    assert.ok(b.min.y>-.12,m+' sinks');if(!['pole','transformer','hoop','namepost'].includes(m))assert.ok(Math.max(-b.min.x,b.max.x)<=w+.06&&Math.max(-b.min.z,b.max.z)<=d+.08,m+' '+JSON.stringify(b));}
-  if(k.car)assert.ok(k.near.index.count/3<19000&&k.far.index.count/3<3200,m+' '+k.near.index.count/3);}
+  if(k.car){const [n,d,f]=[k.near,k.mid,k.far].map(g=>g.index.count/3);assert.ok(n>35000&&n<62000&&d>11000&&d<25000&&f>4000&&f<12500,m+' '+[n,d,f]);}}
  assert.throws(()=>decodeStreetKit(new ArrayBuffer(64)));
 });
 const ctx=new Proxy({},{get:(_,k)=>k==='measureText'?()=>({width:1}):()=>{},set:()=>true}),document={createElement:()=>({getContext:()=>ctx})};
@@ -60,4 +61,21 @@ test('anything on top of a person or a parked vehicle gives way, and stays away'
 test('a missing file leaves the streets as they were, and phones never ask for it',async()=>{
  const warn=console.warn;console.warn=()=>{};try{const c=city({loadKit:async()=>{throw Error('404');}});c.life.set(true);await c.life.ready;assert.equal(c.life.active,false);assert.equal(c.obstacles.length,1);assert.equal(c.life.set(true),false);}finally{console.warn=warn;}
  assert.match(html,/const streetLife=mobileGraphics\?null:createStreetLife\(/);assert.match(html,/streetLife\?\.makeRoom\(\[\{x:pose\.x,z:pose\.z/);
+});
+
+test('parked cars are the same models that drive in traffic, never simple stand-ins',()=>{
+ assert.deepEqual([...STREET_CARS].sort(),Object.keys(FLEET_MODELS).sort());assert.deepEqual(Object.keys(carKit).sort(),[...STREET_CARS].sort());
+ assert.ok(!Object.values(props).some(m=>m.car),'the props file holds no cars');assert.ok(cars.every(c=>STREET_CARS.includes(c.model)));
+ const share=m=>cars.filter(c=>c.model===m).length/cars.length;assert.ok(share('gls')>.3&&share('mustang')>.3&&share('senna')<.15);
+ // Neighbours at the kerb do not repeat the same model in the same paint.
+ for(const a of cars)for(const b of cars)if(a!==b&&Math.hypot(a.x-b.x,a.z-b.z)<7.5)assert.ok(a.model!==b.model||a.paint!==b.paint,'twins at '+a.x+','+a.z);
+});
+test('parked cars gain detail as you approach and reflect the street like traffic does',async()=>{
+ const reflecting=[],c=city({onCarMaterial:m=>reflecting.push(m)});c.life.set(true);await c.life.ready;const e=c.life.entries.find(e=>e.item.car&&!e.hidden),at=d=>{c.life.update({x:e.item.x+d,z:e.item.z});return e.level;};
+ assert.equal(at(100),'far');assert.equal(at(30),'mid');assert.equal(at(5),'near');assert.equal(at(100),'far');
+ assert.equal(reflecting.length,1);assert.ok(reflecting[0].userData.vehicleReflect>1);
+ assert.match(html,/onCarMaterial:m=>visualKit\.atmosphere\.addVehicleMaterial\(m\)/);
+});
+test('without the car file the props still appear and no crude car takes a space',async()=>{
+ const c=city({loadKit:async()=>props});c.life.set(true);await c.life.ready;assert.ok(c.life.group.visible&&c.life.entries.length>400);assert.ok(!c.life.entries.some(e=>e.item.car));assert.ok(!c.obstacles.some(o=>o.kind==='street-car'));
 });

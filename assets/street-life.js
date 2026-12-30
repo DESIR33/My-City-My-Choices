@@ -4,9 +4,10 @@ import {MAPLE_STREETS,COMMUNITY_ROADS,COMMUNITY_HOMES,COMMUNITY_PARKED_CARS,comm
 // Parked cars and street furniture for Maple Street and Maple Grove, shown with New look on computers.
 // `planStreetLife` decides where everything stands and is plain data, so it can be tested without a screen.
 // `createStreetLife` draws it: one batch for every solid thing, one mesh of sign faces, one of wires.
-// The models come from tools/build-street-kit.py.
-export const STREET_KIT_URL='./assets/city/street-kit.bin.gz';
-export const STREET_CARS=Object.freeze(['sedan','hatch','crossover','minivan','pickup']);
+// The props come from tools/build-street-kit.py. The cars are the traffic fleet's own Mercedes, Mustang and McLaren,
+// cut down to three levels by tools/build-parked-cars.mjs. Never park a simpler stand-in: it reads as a toy.
+export const STREET_KIT_URL='./assets/city/street-kit.bin.gz',PARKED_CARS_URL='./assets/city/parked-cars.bin.gz';
+export const STREET_CARS=Object.freeze(['gls','mustang','senna']);
 // Ordinary car colours, in roughly the shares seen on a real street.
 export const CAR_COLOURS=Object.freeze([0xe9e8e3,0xe9e8e3,0xdcdcd8,0x1a1c1f,0x1a1c1f,0x6a6f74,0x6a6f74,0xa9adb0,0xa9adb0,0x24395c,0x3f5f7d,0x6e1f22,0x8c2b28,0x33463b,0x7b6f5c,0xb8ab92]);
 const CURB=7.5,LANE_EDGE=5.15,PARK=6.2,VERGE=8.05;
@@ -19,7 +20,8 @@ export function footprint(item,margin=0){
 }
 const meets=(a,b)=>a.minX<b.maxX&&a.maxX>b.minX&&a.minZ<b.maxZ&&a.maxZ>b.minZ;
 // Mirrors included.
-export const CAR_SIZE=Object.freeze({sedan:{length:4.74,width:2.12},hatch:{length:4.1,width:2.07},crossover:{length:4.57,width:2.16},minivan:{length:4.97,width:2.26},pickup:{length:5.47,width:2.26}});
+export const CAR_SIZE=Object.freeze({gls:{length:4.74,width:1.98},mustang:{length:4.74,width:2.04},senna:{length:4.48,width:2.04}});
+const SPORT_COLOURS=[0xf47a29,0xf1c23d,0xe9e8e3,0x215fbd];
 
 export function planStreetLife({obstacles=[],buildings=[],vehicles=[],trees=[],keepClear=[],homes=COMMUNITY_HOMES,modelHomeId='maple-grove-1',familyHomeId='maple-family-home'}={}){
  const items=[],signs=[],wires=[],taken=[],dropped={};
@@ -50,7 +52,10 @@ export function planStreetLife({obstacles=[],buildings=[],vehicles=[],trees=[],k
   const {margin=.12,...rest}=extra,item={model,x,z,yaw,...rest},why=free(item,margin);if(why){dropped[why]=(dropped[why]||0)+1;return null;}
   items.push(item);if(item.car||SOLID[model])taken.push(footprint(item,.05));return item;
  }
- const park=(x,z,yaw,seed,extra={})=>{const r=dice(seed,x,z,3),model=r<.27?'sedan':r<.47?'hatch':r<.74?'crossover':r<.87?'minivan':'pickup';return put(model,x+(dice(x,z,5)-.5)*.16*Math.abs(Math.cos(yaw)),z+(dice(x,z,6)-.5)*.16*Math.abs(Math.sin(yaw)),yaw+(dice(x,z,7)-.5)*.035,{car:CAR_SIZE[model],paint:CAR_COLOURS[Math.floor(dice(x,z,seed,9)*CAR_COLOURS.length)],margin:.45,...extra});};
+ const park=(x,z,yaw,seed,extra={})=>{const r=dice(seed,x,z,3),model=r<.5?'gls':r<.95?'mustang':'senna',colours=model==='senna'?SPORT_COLOURS:CAR_COLOURS;
+  // The next colour along if a neighbour already wears this one on the same model.
+  let c=Math.floor(dice(x,z,seed,9)*colours.length);while(items.some(i=>i.model===model&&i.paint===colours[c%colours.length]&&Math.hypot(i.x-x,i.z-z)<9))c++;
+  return put(model,x+(dice(x,z,5)-.5)*.16*Math.abs(Math.cos(yaw)),z+(dice(x,z,6)-.5)*.16*Math.abs(Math.sin(yaw)),yaw+(dice(x,z,7)-.5)*.035,{car:CAR_SIZE[model],paint:colours[c%colours.length],margin:.45,...extra});};
  const sign=(kind,x,y,z,yaw)=>signs.push({kind,x,y,z,yaw});
  const post=(kind,x,z,yaw,extra)=>{const p=put('signpost',x,z,yaw,extra);if(p)sign(kind,p.x,2.3,p.z,yaw);return p;};
 
@@ -151,13 +156,15 @@ export function decodeStreetKit(buffer){
   for(let i=0;i<n;i++){const p=palette[tail[i*4+3]];if(!p)throw Error('Bad street kit colour');for(let k=0;k<3;k++){position[i*3+k]=e.min[k]+raw[i*3+k]/65535*e.span[k];normal[i*3+k]=tail[i*4+k]<<24>>24;color[i*3+k]=p.rgb[k];surface[i*3+k]=p.surface[k];}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(position,3));g.setAttribute('normal',new THREE.BufferAttribute(normal,3,true));g.setAttribute('color',new THREE.BufferAttribute(color,3,true));g.setAttribute('surface',new THREE.BufferAttribute(surface,3));g.setIndex(new THREE.BufferAttribute(new Uint32Array(index),1));return g;
  };
- return Object.fromEntries(Object.entries(head.models).map(([name,m])=>[name,{...m,near:geometry(m.near),far:geometry(m.far)}]));
+ return Object.fromEntries(Object.entries(head.models).map(([name,m])=>[name,{...m,near:geometry(m.near),far:geometry(m.far),...(m.mid&&{mid:geometry(m.mid)})}]));
 }
+// Without the car file the streets keep their props and the kerbs stay empty.
+export async function loadStreetModels(){const [props,cars]=await Promise.all([loadStreetKit(),loadStreetKit(PARKED_CARS_URL).catch(error=>{console.warn('Parked cars unavailable.',error);return {};})]);return {...props,...cars};}
 export async function loadStreetKit(url=STREET_KIT_URL){const r=await fetch(url);if(!r.ok)throw Error('Street kit unavailable');return decodeStreetKit(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());}
 
-export function createKitMaterial(){
+export function createKitMaterial({car=false}={}){
  const m=new THREE.MeshPhysicalMaterial({name:'Street kit',vertexColors:true,roughness:1,metalness:1,clearcoat:1,clearcoatRoughness:.09,envMapIntensity:1});
- m.customProgramCacheKey=()=>'street-kit-v1';
+ m.customProgramCacheKey=()=>car?'street-car-v1':'street-kit-v1';if(car){m.name='Parked cars';m.userData.vehicleReflect=1.3;}
  m.onBeforeCompile=s=>{
   s.vertexShader='attribute vec3 surface;\nvarying vec3 vKit;varying vec3 vKitPlace;\n'+s.vertexShader.replace('#include <color_vertex>',`vKit=vec3(surface.xy/255.0,surface.z);
 // Colours are stored as seen on screen, which keeps dark ones smooth in eight bits.
@@ -179,6 +186,8 @@ diffuseColor.rgb*=1.0-.09*(1.0-kitGloss)*(.5+.5*sin(vKitPlace.x*5.1)*sin(vKitPla
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(vKit.x+kitDust*.25,.04,1.0);')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=vKit.y;')
    .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.clearcoat*=kitGloss*(1.0-kitDust*.7);');
+  // One material covers the whole car, so tyres and trim are told here to mirror less of the street than paint.
+  if(car)s.fragmentShader=s.fragmentShader.replace('sin(vKitPlace.x*1.7+vKitPlace.y*2.3));','sin(vKitPlace.x*1.7+vKitPlace.y*2.3))*.3;').replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\nfloat carMirror=vKit.x>.8?.06:mix(.38+.5*vKit.y,vKit.z>1.5?.6:1.0,kitGloss);iblIrradiance*=carMirror;radiance*=carMirror;clearcoatRadiance*=carMirror;');
  };
  return m;
 }
@@ -227,30 +236,34 @@ export function createWireMaterial(){
 }
 
 // ---------------------------------------------------------------- in the city
-export const DETAIL_RANGE=Object.freeze({car:34,prop:26});
-export function createStreetLife({scene,obstacles,groundHeight,document=globalThis.document,contactShadow=null,plan,loadKit=loadStreetKit,onChange=()=>{},occupied=()=>[]}){
- let group=null,on=false,loading=null,failed=false,batch=null,entries=[],last=null,wireMaterial=null;const matrix=new THREE.Matrix4(),turn=new THREE.Matrix4(),paint=new THREE.Color();
+export const DETAIL_RANGE=Object.freeze({carNear:15,car:46,prop:26});
+export function createStreetLife({scene,obstacles,groundHeight,document=globalThis.document,contactShadow=null,plan,loadKit=loadStreetModels,onCarMaterial=()=>{},onChange=()=>{},occupied=()=>[]}){
+ let group=null,on=false,loading=null,failed=false,batches=[],entries=[],last=null,wireMaterial=null;const matrix=new THREE.Matrix4(),turn=new THREE.Matrix4(),paint=new THREE.Color();
  function build(kit){
-  const layout=plan(),models=[...new Set(layout.items.map(i=>i.model))];let points=0,corners=0;for(const m of models){if(!kit[m])throw Error('Missing street model '+m);for(const g of [kit[m].near,kit[m].far]){points+=g.attributes.position.count;corners+=g.index.count;}}
+  const layout=plan(),items=layout.items.filter(i=>!i.car||kit[i.model]);
   group=new THREE.Group();group.name='Street life';group.userData.cameraIgnore=true;
-  batch=new THREE.BatchedMesh(layout.items.length,points,corners,createKitMaterial());batch.name='Street props and parked cars';batch.castShadow=batch.receiveShadow=true;batch.sortObjects=false;
-  const ids=new Map(models.map(m=>[m,{near:batch.addGeometry(kit[m].near),far:batch.addGeometry(kit[m].far)}]));
-  entries=layout.items.map(item=>{const id=batch.addInstance(ids.get(item.model).far),y=item.car&&!item.drive||item.road?.06:groundHeight(item.x,item.z);matrix.makeRotationY(item.yaw).setPosition(item.x,y,item.z);batch.setMatrixAt(id,matrix);batch.setColorAt(id,paint.setHex(item.paint??0xffffff));
-   const s=SOLID[item.model],tall=item.car?1.9:s?.[2],obstacle=item.car||s?{...footprint(item),minY:y-.1,maxY:y+tall,kind:item.car?'street-car':'street-prop'}:null;return {item,id,y,obstacle,ids:ids.get(item.model),level:'far',hidden:false};});
-  batch.computeBoundingSphere();group.add(batch);
+  const ids=new Map(),stock=(list,name,material)=>{
+   if(!list.length)return null;const models=[...new Set(list.map(i=>i.model))];let points=0,corners=0;for(const m of models){if(!kit[m])throw Error('Missing street model '+m);for(const g of [kit[m].near,kit[m].mid,kit[m].far])if(g){points+=g.attributes.position.count;corners+=g.index.count;}}
+   const batch=new THREE.BatchedMesh(list.length,points,corners,material);batch.name=name;batch.castShadow=batch.receiveShadow=true;batch.sortObjects=false;
+   for(const m of models)ids.set(m,Object.fromEntries(['near','mid','far'].filter(l=>kit[m][l]).map(l=>[l,batch.addGeometry(kit[m][l])])));batches.push(batch);return batch;
+  };
+  const paintwork=createKitMaterial({car:true}),props=stock(items.filter(i=>!i.car),'Street props',createKitMaterial()),parked=stock(items.filter(i=>i.car),'Parked cars',paintwork);if(parked)onCarMaterial(paintwork);
+  entries=items.map(item=>{const batch=item.car?parked:props,id=batch.addInstance(ids.get(item.model).far),y=item.car&&!item.drive||item.road?.06:groundHeight(item.x,item.z);matrix.makeRotationY(item.yaw).setPosition(item.x,y,item.z);batch.setMatrixAt(id,matrix);batch.setColorAt(id,paint.setHex(item.paint??0xffffff));
+   const s=SOLID[item.model],tall=item.car?1.9:s?.[2],obstacle=item.car||s?{...footprint(item),minY:y-.1,maxY:y+tall,kind:item.car?'street-car':'street-prop'}:null;return {item,batch,id,y,obstacle,ids:ids.get(item.model),level:'far',hidden:false};});
+  for(const batch of batches){batch.computeBoundingSphere();group.add(batch);}
   const sample=contactShadow?.(2.35,5.1,0),cars=entries.filter(e=>e.item.car);
   if(sample){const shade=new THREE.InstancedMesh(sample.geometry,sample.material,cars.length);cars.forEach((e,i)=>{sample.position.set(e.item.x,e.y+.012,e.item.z);sample.rotation.set(-Math.PI/2,0,0);sample.updateMatrix();turn.makeRotationY(e.item.yaw);matrix.makeTranslation(e.item.x,e.y+.012,e.item.z).multiply(turn).multiply(turn.makeRotationX(-Math.PI/2)).scale(sample.scale);shade.setMatrixAt(i,matrix);e.shade=i;});shade.name='Shade under parked cars';shade.renderOrder=sample.renderOrder;shade.userData.grassIgnore=true;group.userData.shade=shade;group.add(shade);}
   const sheet=signSheet(document,new Set(layout.signs.map(s=>s.kind).filter(k=>!PLATES[k]))),signs=new THREE.Mesh(signGeometry(layout.signs,sheet,groundHeight),new THREE.MeshStandardMaterial({name:'Street signs',map:sheet.texture,roughness:.42,metalness:.1}));signs.name='Street signs';signs.castShadow=signs.receiveShadow=true;group.add(signs);
   wireMaterial=createWireMaterial();const wires=new THREE.Mesh(wireGeometry(layout.wires,groundHeight),wireMaterial);wires.name='Overhead wires';wires.userData.grassIgnore=true;group.add(wires);
   scene.add(group);group.visible=false;
  }
- function show(e,visible){if(e.hidden===!visible)return;e.hidden=!visible;batch.setVisibleAt(e.id,visible);const shade=group.userData.shade;if(shade&&e.shade!=null&&!visible){shade.setMatrixAt(e.shade,matrix.makeScale(0,0,0));shade.instanceMatrix.needsUpdate=true;}}
+ function show(e,visible){if(e.hidden===!visible)return;e.hidden=!visible;e.batch.setVisibleAt(e.id,visible);const shade=group.userData.shade;if(shade&&e.shade!=null&&!visible){shade.setMatrixAt(e.shade,matrix.makeScale(0,0,0));shade.instanceMatrix.needsUpdate=true;}}
  const solid=e=>{if(!e.obstacle)return;const i=obstacles.indexOf(e.obstacle),want=on&&!e.hidden;if(want&&i<0)obstacles.push(e.obstacle);else if(!want&&i>=0)obstacles.splice(i,1);};
  // Takes away anything standing where a person or car already is, so nobody is ever walled in.
- function makeRoom(places){if(!batch)return 0;let n=0;for(const e of entries){if(e.hidden||!e.obstacle)continue;const f=footprint(e.item);if(places.some(p=>p.x>f.minX-p.r&&p.x<f.maxX+p.r&&p.z>f.minZ-p.r&&p.z<f.maxZ+p.r)){show(e,false);solid(e);n++;}}if(n)onChange();return n;}
+ function makeRoom(places){if(!batches.length)return 0;let n=0;for(const e of entries){if(e.hidden||!e.obstacle)continue;const f=footprint(e.item);if(places.some(p=>p.x>f.minX-p.r&&p.x<f.maxX+p.r&&p.z>f.minZ-p.r&&p.z<f.maxZ+p.r)){show(e,false);solid(e);n++;}}if(n)onChange();return n;}
  function apply(){if(!group)return;group.visible=on;if(on)makeRoom(occupied());for(const e of entries)solid(e);onChange();last=null;}
- function set(value){value=!!value&&!failed;if(value===on)return on;on=value;if(on&&!group&&!loading)loading=Promise.resolve().then(()=>loadKit()).then(kit=>{build(kit);apply();}).catch(error=>{failed=true;on=false;group?.removeFromParent();group=null;batch=null;entries=[];console.warn('Street props unavailable.',error);});else apply();return on;}
- function update(p,{height=1000,fov=60}={}){if(!on||!batch)return;wireMaterial.userData.pixel.value=2*Math.tan(fov*Math.PI/360)/height;if(last&&Math.hypot(p.x-last.x,p.z-last.z)<3)return;last={x:p.x,z:p.z};
-  for(const e of entries){const range=(e.item.car?DETAIL_RANGE.car:DETAIL_RANGE.prop)*(e.level==='near'?1.15:1),level=Math.hypot(e.item.x-p.x,e.item.z-p.z)<range?'near':'far';if(level!==e.level){e.level=level;batch.setGeometryIdAt(e.id,e.ids[level]);}}}
+ function set(value){value=!!value&&!failed;if(value===on)return on;on=value;if(on&&!group&&!loading)loading=Promise.resolve().then(()=>loadKit()).then(kit=>{build(kit);apply();}).catch(error=>{failed=true;on=false;group?.removeFromParent();group=null;batches=[];entries=[];console.warn('Street props unavailable.',error);});else apply();return on;}
+ function update(p,{height=1000,fov=60}={}){if(!on||!batches.length)return;wireMaterial.userData.pixel.value=2*Math.tan(fov*Math.PI/360)/height;if(last&&Math.hypot(p.x-last.x,p.z-last.z)<3)return;last={x:p.x,z:p.z};
+  for(const e of entries){const d=Math.hypot(e.item.x-p.x,e.item.z-p.z),hold=l=>e.level===l?1.15:1,level=!e.item.car?d<DETAIL_RANGE.prop*hold('near')?'near':'far':d<DETAIL_RANGE.carNear*hold('near')?'near':d<DETAIL_RANGE.car*(e.level==='far'?1:1.15)?'mid':'far';if(level!==e.level){e.level=level;e.batch.setGeometryIdAt(e.id,e.ids[level]);}}}
  return {set,update,makeRoom,get ready(){return loading??Promise.resolve();},get active(){return on;},get group(){return group;},get entries(){return entries;}};
 }
