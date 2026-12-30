@@ -246,3 +246,10 @@ The same quest after the hall was rebuilt: from the door and the banquet side on
 tablet, and five guests in evening clothes. Full game, classic look, software renders. The hall in the picture above is the earlier version.
 
 ![Ballroom and guests in evening clothes](school-dance-ballroom.webp)
+
+## Talking to guests at the dance
+
+The four conversations on a tablet. The panel sits low, the camera frames both people and the guest looks
+at the player. Full game, software renders.
+
+![Four conversations in the ballroom](school-dance-talks.webp)

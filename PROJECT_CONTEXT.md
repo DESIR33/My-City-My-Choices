@@ -256,7 +256,7 @@ Status: merged in PR #51 and included in private Site version 73. Owner decision
 
 ### The school dance (proposed)
 
-Owning any of the six ball gowns brings an invitation from Clara, delivered as a note from Thread & Sole and kept in the city menu. It names Maple Hall, whose door is on the building beside the shop, and says a gown is required. Without a gown on, the door sends the player to Thread & Sole; wearing it uses the existing wardrobe panel at the mirror. Inside are four conversations (Clara, Theo, Ivy, Mrs. Bell), each with two or three replies and one good outcome per reply: tip money, a hair ribbon or a kind word. When all four are done, a photo under the arch of roses closes the visit, pays everything in one step and shows a framed picture with a Save button, the rewards and what Clara remembers. A visit pays $0 to $2 at the Sprout level, scaled like courier pay and put straight into the wallet. The next invitation comes on a later business day. `ribbon-rose` is a wardrobe gift: no price, never in the shop, worn in place of a hat, given once.
+Owning any of the six ball gowns brings an invitation from Clara, delivered as a note from Thread & Sole and kept in the city menu. It names Maple Hall, whose door is on the building beside the shop, and says a gown is required. Without a gown on, the door sends the player to Thread & Sole; wearing it uses the existing wardrobe panel at the mirror. Inside are four conversations (Clara, Theo, Ivy, Mrs. Bell), each framed by the camera above a low panel while the guest talks and keeps eye contact (`gaze.js`), each with two or three replies and one good outcome per reply: tip money, a hair ribbon or a kind word. When all four are done, a photo under the arch of roses closes the visit, pays everything in one step and shows a framed picture with a Save button, the rewards and what Clara remembers. A visit pays $0 to $2 at the Sprout level, scaled like courier pay and put straight into the wallet. The next invitation comes on a later business day. `ribbon-rose` is a wardrobe gift: no price, never in the shop, worn in place of a hat, given once.
 
 Maple Hall is a 16 by 13 m ballroom in ivory, gold and plum velvet: inlaid marble, panelled walls, fluted columns, three crystal chandeliers, arched evening windows, a rose arch, a grand piano and a banquet table. `party-decor.js` draws all of it from code, merged into one mesh per finish. Lamplight is computed per vertex, so no lights are added. A mirrored copy of the room under a slightly clear floor gives the marble its reflection, and phones use fewer pieces. The hall is built one step per frame as the player nears the door. `party-dress.js` puts the guests in evening clothes: their own clothing texture is repainted on a copy (dinner jackets, white shirts, bow ties, velvet and satin) and women get a floor-length skirt fitted to the measured waist and hips, or draped over the lap when seated. The same people on the street are unchanged.
 
@@ -680,6 +680,16 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-30: Conversations in view and better poses at the dance
+
+- Request / reason: owner asked to keep refining. Every conversation hid the ballroom behind a dark blurred screen, and one seated clip folded guests over their knees.
+- Result and status: implemented on branch `party-quest` (PR #119), proposed for merge. Not merged or published.
+- Affected files / systems: new `assets/gaze.js` and `tests/gaze.test.mjs`; `assets/characters.js` (optional `lookAt` target for a head; `poised` seats skip the `sitLook` clip); `assets/party-hall.js` (`talk`, `talkView`, wider photo that shows the arch); `assets/party-dress.js` (less sky colour on evening clothes); `index.html` (low party panel, conversation camera, guests keep moving while the rest of the game stays paused); party-hall tests.
+- Decisions: only dance guests use `lookAt` and `poised`. Everyone else is posed as before, so `sitLook` can still fold a seated cafe or diner guest; that needs a look of its own.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 343/343. The whole quest again by tap at 1024x768 and 430x800. All four conversations and the photo inspected on desktop, tablet and phone sizes as software renders.
+- Remaining work / decisions: device checks on the M4, iPhone and iPad. No GPU, device frame rate or Site parity check.
 
 ### 2026-12-30: Evening clothes for the dance guests
 

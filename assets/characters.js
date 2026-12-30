@@ -1,4 +1,5 @@
 import {dropEarrings} from './formal-jewels.js';
+import {createGaze} from './gaze.js';
 import {gownFitter} from './gowns.js';
 import {makeDressLayers} from './dressmaking.js';
 import * as THREE from 'three';
@@ -290,6 +291,7 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
         const eyePosition=actor.worldToLocal(leftEye.getWorldPosition(new THREE.Vector3()));
         if(eyePosition.z<headPosition.z)visual.rotation.y=Math.PI;
       }
+      if(head){actor.updateMatrixWorld(true);data.gaze=createGaze(head,actor);}
       if(data.customizable){
 data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         data.accessories=makeAccessories(real);data.detailRoot.add(data.accessories.head,data.accessories.torso);
@@ -485,7 +487,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       }
       const strideSpeed=fitting?(walk?gesture.speed:0):data.speed;
       data.life+=dt;let state=fitting?(strideSpeed>.15?'walk':'idle'):actor.userData.vertical?.grounded===false||data.seated||data.resting||data.riding?'idle':data.speed>.15?(data.speed>3.2?'run':'walk'):'idle';
-      if(data.seated&&data.seatedReady&&!data.resting&&!data.riding){const pick=seatedMotion(data.life,{seed:data.seed});if(data.actions[pick])state=pick;}
+      if(data.seated&&data.seatedReady&&!data.resting&&!data.riding){let pick=seatedMotion(data.life,{seed:data.seed});if(data.seated.poised&&pick==='sitLook')pick='sit';if(data.actions[pick])state=pick;}
       else if(state==='idle'&&data.ambientReady&&!data.seated&&!data.resting&&!data.riding&&!(data.activity&&data.activity.type!=='idle')){const pick=ambientMotion(data.ambient,data.life,{seed:data.seed,turn:data.turn});if(data.actions[pick])state=pick;}
       setMotion(data,state);if(data.phone)data.phone.visible=PHONE_MOTIONS.includes(state);
       data.actions[state].setEffectiveTimeScale(state==='walk'||state==='run'?THREE.MathUtils.clamp(strideSpeed/(state==='run'?3.8:1.35),.65,1.9):1);
@@ -500,7 +502,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         pack.rotation.z=.046*motion.y*Math.sin(motion.x*.5);
         pack.position.y=.006*motion.y*Math.sin(motion.x-.7);
       }
-      data.turnLead?.release();
+      data.turnLead?.release();data.gaze?.release();
       data.formal?.release();
       data.phase+=poseDt;data.mixer.update(poseDt);if(data.resting)restingPose(actor,data);else if(data.seated)seatedPose(actor,data);else if(data.visual)data.visual.position.y=0;actor.updateMatrixWorld(true);
       if(fitting&&gesture&&!walk&&gesture.slot!=='walk'){
@@ -509,6 +511,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         actor.updateMatrixWorld(true);
       }
       if(data.riding)ridingPose(actor,data);else if(!data.resting)activityPose(actor,data);
+      if(data.lookAt!==undefined&&!data.resting)data.gaze?.look(data.lookAt,poseDt);
       if(!data.riding&&!data.seated&&!data.resting){for(const bone of data.jumpBones||[])bone.rotation.x+=/Calf$/.test(bone.name)?jumping.calf:/Thigh$/.test(bone.name)?jumping.thigh:jumping.arm;if(data.visual)data.visual.position.y-=jumping.crouch;actor.updateMatrixWorld(true);}
       if(!data.riding&&!data.seated&&!data.resting&&actor.userData.vertical?.grounded!==false&&data.contacts?.length){actor.updateMatrixWorld(true);const points=data.contacts.map(({bone,soleDepth})=>({...bone.getWorldPosition(new THREE.Vector3()),soleDepth}));data.visual.position.y+=footContactLift(points,(x,z)=>groundHeight(x,z,actor.position.y));actor.updateMatrixWorld(true);}
       const lead=data.turnLead?.pose(walk?gesture:null,poseDt);

@@ -33,7 +33,9 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
  }
  // `last` is where the character system thinks someone was, so a jump across the room is not taken for a step.
  const settle=a=>a.userData.character.last?.set(a.position.x,a.position.z);
- function place(actor,g){actor.position.x=g.x;actor.position.z=g.z;actor.position.y=FLOOR;actor.rotation.y=g.heading;characters.setSeated(actor,g.seat==null?null:{height:SEAT});settle(actor);}
+ function place(actor,g){actor.position.x=g.x;actor.position.z=g.z;actor.position.y=FLOOR;actor.rotation.y=g.heading;characters.setSeated(actor,g.seat==null?null:{height:SEAT,poised:true});settle(actor);
+  // Seated guests keep their eyes up and on the room. Poised: one of the seated clips folds people over their knees.
+  actor.userData.character.lookAt=g.seat==null?null:new THREE.Vector3(g.x+Math.sin(g.heading)*4,g.model==='fc02'?1.25:1.4,g.z+Math.cos(g.heading)*4-1);}
  function gather(){
   for(const g of list)if(!actors.has(g.id)){
    const a=characters.create({x:g.x,z:g.z,model:g.model,ambient:g.seat==null?g.ambient||'browse':undefined,turn:g.turn,interactive:!!g.talk&&g.seat==null,ambientSeed:actors.size*2+1});a.name='Dance guest · '+g.id;a.visible=false;place(a,g);actors.set(g.id,a);
@@ -56,13 +58,26 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
   if(here||soon)for(const a of actors.values())if(!a.userData.character.formalDance&&dressGuest(a))break;
   if(soon&&!here)for(const [,a] of actors)if(!characters.prepare(a,{position:new THREE.Vector3(position.x,FLOOR,position.z)}))break;
  }
+ const photoView={position:[X,FLOOR+1.42,Z+PHOTO_Z+4.1],target:[X,FLOOR+1.24,Z+PHOTO_Z]};
+ // While she talks to someone they answer with their hands and keep eye contact. Returns the end of the talk.
+ function talk(id,player){
+  const actor=actors.get(id),d=actor?.userData.character;if(!d)return null;const ambient=d.ambient,looked=d.lookAt,eyes=new THREE.Vector3(player.position.x,FLOOR+1.27,player.position.z);
+  if(!d.seated)d.ambient='talk';d.lookAt=eyes;player.rotation.y=Math.atan2(actor.position.x-player.position.x,actor.position.z-player.position.z);
+  return ()=>{d.ambient=ambient;d.lookAt=looked;};
+ }
+ // Beside the two of them, from the open side of the room, a little further back on a tall screen.
+ function talkView(id,player,aspect){
+  const a=actors.get(id).position,p=player.position,mx=(a.x+p.x)/2,mz=(a.z+p.z)/2,l=Math.hypot(a.x-p.x,a.z-p.z)||1,dx=(a.x-p.x)/l,dz=(a.z-p.z)/l,back=aspect<.8?3.35:2.6,side=(X-mx)*-dz+(Z-mz)*dx>=0?1:-1;
+  const x=mx-dz*side*back-dx*.75,z=mz+dx*side*back-dz*.75;
+  return {position:[Math.min(X+W/2-.4,Math.max(X-W/2+.4,x)),FLOOR+1.5,Math.min(Z+D/2-.4,Math.max(Z-D/2+.4,z))],target:[mx+dx*.12,FLOOR+(aspect<.8?.55:.84),mz+dz*.12],fov:aspect<.8?58:44};
+ }
  // Gathers the host and two guests around her under the arch. Returns the way back.
  function pose(player){
   const spot=PARTY_HALL.photo,moved=[];player.position.set(spot.x,FLOOR,spot.z);player.rotation.y=0;settle(player);
-  for(const [id,[dx,dz,turn]] of Object.entries(POSE)){const a=actors.get(id);if(!a)continue;const d=a.userData.character;moved.push([id,d.ambientReady]);d.interactive=false;d.ambientReady=false;place(a,{x:spot.x+dx,z:spot.z+dz,heading:turn});}
+  for(const [id,[dx,dz,turn]] of Object.entries(POSE)){const a=actors.get(id);if(!a)continue;const d=a.userData.character;moved.push([id,d.ambientReady]);d.interactive=false;d.ambientReady=false;place(a,{x:spot.x+dx,z:spot.z+dz,heading:turn});d.lookAt=new THREE.Vector3(...photoView.position);}
   return ()=>{for(const [id,ready] of moved){const g=list.find(g=>g.id===id),d=actors.get(id).userData.character;place(actors.get(id),g);d.interactive=g.talk&&g.seat==null;d.ambientReady=ready;}};
  }
  const lamps=[[-4.8,-2.6],[0,-3.4],[4.8,-2.6],[-4.8,2.4],[0,1.6],[4.8,2.4]].map(([x,z])=>({x:X+x,y:H-1.6,z:Z+z,power:24}));
  return {root,guests:list,furniture,contains,interior,blocked,update,pose,shown:()=>[...actors.values()].filter(a=>a.visible),actor:id=>actors.get(id),lampRoom:()=>({key:'party-hall',lamps}),
-  safePoint:p=>contains(p)?{...PARTY_HALL.door}:null,photoView:{position:[X,FLOOR+1.3,Z+PHOTO_Z+3.35],target:[X,FLOOR+1.02,Z+PHOTO_Z]}};
+  safePoint:p=>contains(p)?{...PARTY_HALL.door}:null,photoView,talk,talkView};
 }

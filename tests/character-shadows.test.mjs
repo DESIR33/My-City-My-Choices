@@ -39,5 +39,5 @@ test('thread keeps one size on every body and only the new look compiles it',()=
  assert.notEqual(makeHairMaterial({value:1},true).customProgramCacheKey(),makeHairMaterial({value:1}).customProgramCacheKey());
 });
 test('the game passes its lamps to people and phones share the ground patches',()=>{
- const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.match(html,/characters\.update\(dt,player,wardrobePreview\?frameTime:0,wardrobePreview\?\.gesture,visualKit\.lamps\(\)\)/);
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.match(html,/characters\.update\(globalThis\.partyTalk\?Math\.min\(frameTime,\.04\):dt,player,wardrobePreview\?frameTime:0,wardrobePreview\?\.gesture,visualKit\.lamps\(\)\)/);
 });

@@ -58,6 +58,14 @@ test('For the photo the host and two guests stand beside her, then everyone goes
  back();assert.ok(hall.actor('clara').userData.character.interactive);assert.ok(hall.actor('theo').userData.character.ambientReady);assert.deepEqual(hall.shown().map(a=>[a.position.x,a.position.z,!!a.userData.character.seated]),before);
 });
 
+test('In a conversation the guest talks and looks at her, the camera stays in the room, and it all ends cleanly',()=>{
+ for(const mobile of [false,true]){const {hall}=make(mobile);hall.update(PARTY_HALL.inside);
+  for(const g of hall.guests.filter(g=>g.talk))for(const aspect of [1.78,.54]){const player=new THREE.Group();player.position.set(g.x+(PARTY_HALL.x-g.x)*.3,.1,g.z+(PARTY_HALL.z-g.z)*.3+.4);const d=hall.actor(g.id).userData.character,before=[d.ambient,d.lookAt],end=hall.talk(g.id,player);
+   assert.ok(d.lookAt.distanceTo(player.position)<1.5);if(!d.seated)assert.equal(d.ambient,'talk');assert.ok(Math.abs(Math.sin(player.rotation.y-Math.atan2(g.x-player.position.x,g.z-player.position.z)))<1e-6);
+   const v=hall.talkView(g.id,player,aspect);assert.ok(hall.contains({x:v.position[0],z:v.position[2]}));assert.ok(v.position[1]<3);assert.ok(Math.hypot(v.position[0]-g.x,v.position[2]-g.z)>1);end();assert.deepEqual([d.ambient,d.lookAt],before);}
+  for(const a of hall.shown())if(a.userData.character.seated)assert.equal(a.userData.character.seated.poised,true);}
+});
+
 test('The room is cheap to draw and adds no lights',()=>{
  const {scene,hall}=make();hall.update(PARTY_HALL.inside);let draws=0,lights=0;hall.root.traverse(o=>{if(o.isMesh)draws++;if(o.isLight)lights++;});assert.ok(draws<=14,draws+' draws');assert.equal(lights,0);let tris=0;hall.root.traverse(o=>{if(o.isMesh)tris+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});const phone=make(true);phone.hall.update(PARTY_HALL.inside);let few=0,phoneDraws=0;phone.hall.root.traverse(o=>{if(o.isMesh){phoneDraws++;few+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});console.log('hall triangles',Math.round(tris),'phone',Math.round(few));assert.ok(tris<620000);assert.ok(few<280000&&phoneDraws<=14,few+' '+phoneDraws);assert.ok(hall.lampRoom().lamps.length);
  hall.update(PARTY_HALL.door);assert.equal(hall.root.visible,false);assert.ok(scene.children.includes(hall.root));
