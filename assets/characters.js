@@ -256,7 +256,7 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     if(data.accessories.rideHelmet){data.accessories.rideHelmet.visible=!!data.riding;data.accessories.cycleHelmet.visible=data.riding?.kind==='bicycle';data.accessories.motorHelmet.visible=data.riding?.kind==='motorcycle';if(data.riding)for(const name of ['curls','short','bun'])if(data.accessories.hair[name])data.accessories.hair[name].visible=false;}
     data.accessories.hat.visible=!!a.wardrobe?.hat&&!data.riding;for(const strands of [data.accessories.hair.curls,data.accessories.hair.short,data.accessories.hair.bun])for(const part of strands?.children||[])part.visible=part.name!=='Crown hair'||!(data.accessories.hat.visible||data.police||data.firefighter);data.accessories.backpack.visible=!!a.wardrobe?.backpack;
   }
-  function create({ x,z,model='neighbor',scale=1,shirt=0x6b8077,customizable=false,interactive=false,police=false,firefighter=false,seed,ambient,turn=0,ambientSeed }) {
+  function create({ x,z,model='neighbor',scale=1,shirt=0x6b8077,customizable=false,interactive=false,police=false,firefighter=false,seed,ambient,turn=0,ambientSeed,walker=false }) {
     // Background townspeople ask for 'crowd' (or 'crowd-child'); outfit masks only fit the original six.
     const fromCrowd=(model==='crowd'||model==='crowd-child')&&!(customizable||police||firefighter),crowdSeed=seed??crowdCount;
     if(model==='crowd'||model==='crowd-child'){if(fromCrowd&&seed===undefined)crowdCount++;model=fromCrowd?crowdModel(crowdSeed,{child:model==='crowd-child',limit:model==='crowd-child'?crowdLimit.children:crowdLimit.adults}):(model==='crowd'?'neighbor':'boy');}
@@ -265,7 +265,7 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     if(!MODELS[model])throw new Error('Unknown character model '+model);
     const actor=new THREE.Group();actor.position.set(x,groundHeight(x,z),z);scene.add(actor);
     const fallback=placeholder(shirt),renderRoot=new THREE.Group(),detailRoot=new THREE.Group();renderRoot.name='Character render range';detailRoot.name='Character detailed render';actor.add(renderRoot);renderRoot.add(fallback,detailRoot);
-    const data={ renderRoot,detailRoot,model,customizable:customizable||police||firefighter,interactive,police,firefighter,fallback,appearance:police?{shirt:0x172b45,shoes:0x17212f}:firefighter?{shirt:0xa49158,shoes:0x17212f}:{},last:new THREE.Vector2(x,z),speed:0,active:null,phase:actors.length*.61,ambient:ambient||null,turn,seed:ambientSeed??(fromCrowd?crowdSeed:actors.length),life:0 };
+    const data={ renderRoot,detailRoot,model,walker,customizable:customizable||police||firefighter,interactive,police,firefighter,fallback,appearance:police?{shirt:0x172b45,shoes:0x17212f}:firefighter?{shirt:0xa49158,shoes:0x17212f}:{},last:new THREE.Vector2(x,z),speed:0,active:null,phase:actors.length*.61,ambient:ambient||null,turn,seed:ambientSeed??(fromCrowd?crowdSeed:actors.length),life:0 };
     if(police)actor.userData.role='police-officer';
     actor.userData.character=data;actors.push(actor);
     const hydrate=()=>{delete data.loadDetail;detailActive++;
@@ -425,6 +425,18 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
     }
     shadows.end();
   }
+  // Sidewalk walkers are capped by their own pool, so they are drawn on top of everyone else's limit.
+  function detailedNear(player,previewTime=0) {
+    const near=actors.filter(actor=>(actor.visible||(actor===player&&previewTime>0))&&actor.userData.character.ready&&(!player||actor.position.distanceTo(player.position)<=detailDrawRadius)).sort((a,b)=>a===player?-1:b===player?1:!player?0:a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position));
+    const walking=near.filter(a=>a.userData.character.walker);
+    return new Set([...near.filter(a=>!a.userData.character.walker).slice(0,detailDrawLimit),...walking]);
+  }
+  // Load a hidden walker while nothing else is loading. True once it can be shown.
+  function prepare(actor,player) {
+    const data=actor.userData.character;
+    if(data.loadDetail&&detailActive<detailConcurrency&&!actors.some(a=>a.visible&&a.userData.character.loadDetail&&a.position.distanceToSquared(player.position)<900))data.loadDetail();
+    return !!data.ready;
+  }
   function update(dt,player,previewTime=0,gesture=null,lights=[]) {
     updateResidency(player);
     // The wardrobe pauses gameplay. Give the player the next free loading slot
@@ -432,7 +444,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
     if(player&&(previewTime>0||(dt>0&&player.visible))&&detailActive<detailConcurrency){
       player.userData?.character?.loadDetail?.();
     }
-    const detailed=new Set(actors.filter(actor=>(actor.visible||(actor===player&&previewTime>0))&&actor.userData.character.ready&&(!player||actor.position.distanceTo(player.position)<=detailDrawRadius)).sort((a,b)=>a===player?-1:b===player?1:!player?0:a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position)).slice(0,detailDrawLimit));
+    const detailed=detailedNear(player,previewTime);
     for(const actor of actors){
       const data=actor.userData.character,x=actor.position.x,z=actor.position.z;
       const dx=x-data.last.x,dz=z-data.last.y,displacement=Math.hypot(dx,dz);data.last.set(x,z);
@@ -514,5 +526,5 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
     if(!real)return;real.value=on?1:0;const next=on&&smooth;if(next===smoothHair)return;smoothHair=next;
     for(const actor of actors)actor.userData.character.source?.traverse(m=>{if(m.isMesh)for(const mat of [m.material].flat())if(mat.userData.strands){mat.alphaToCoverage=next;mat.needsUpdate=true;}});
   }
-  return { shadows,create,setRealistic,setAppearance,setSeated,setResting,setRiding,setActivity,update,actors,ready:()=>Promise.all([...pending]) };
+  return { shadows,create,setRealistic,setAppearance,setSeated,setResting,setRiding,setActivity,update,detailedNear,prepare,actors,ready:()=>Promise.all([...pending]) };
 }

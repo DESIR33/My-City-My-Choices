@@ -6,6 +6,8 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
+The proposed `people-in-the-city` branch adds sidewalk walkers, cafe and diner guests and Thread & Sole shoppers on top of main `b752dee` (through #116). Pending review and unpublished; see [People in the city](#2026-12-30-people-in-the-city).
+
 GitHub main at `448caac` includes the New look work through #115. The [Maple Street test block design](docs/superpowers/specs/2026-12-28-maple-street-test-block-design.md) covers the original rollout. The desktop preview uses Three.js 0.187.0 and includes the new buildings, street and vehicle detail, character shading, time of day and room lighting. Earlier status notes describe the branches as they stood when written.
 
 The proposed `thread-and-sole-wardrobe` branch integrates 13 wardrobe, store, character and garment commits with that main revision. The boutique and gown simulation are pending review. No private Site publication or parity check has been performed for this branch.
@@ -348,6 +350,8 @@ People and pets (merged, PR #54): `assets/character-roster.js` lists every model
 
 Crowd life (merged, PR #55): `assets/crowd-life.js` schedules what standing crowd NPCs do. Loners cycle idle, look around, text (a phone prop appears in the right hand) and wait; `conversation(x,z)` in `index.html` places two crowd NPCs facing each other who alternate talking and listening on a shared beat (downtown, outside the Maple Cafe, Maple Commons). Seven Rocketbox clips per animation set (1.3 MB total) load lazily per set and only rotations plus root motion are kept (`tools/prepare-motions.mjs`). Phones cap the crowd at 6 adults and 2 kids via `crowdLimit`; the pool alternates women and men so the cap stays mixed. Story NPCs, uniforms, seated, resting, riding and café-activity characters are unaffected by the standing schedule.
 
+Sidewalk walkers (proposed): `assets/sidewalk-walkers.js` keeps one body per crowd model (13 on computers, 8 on phones, never `female-party-02`), so two walkers are never twins. `buildSidewalkNetwork` derives paths from the street constants in `world-rules.js`, checks them against the concrete actually laid (`groundSurfaces`) and adds a crossing only where `trafficControllers` has a signal. This covers Maple Street, Northstar and Sunshore; do not add a separate path map. People keep right, choose turns at corners, sidestep furniture, others and the player, and step off only on WALK with enough time to reach the far curb before cross traffic gets green. A car across the paint makes them wait for the next cycle. They appear only behind the camera or at the edge of a 58 m (phone 45 m) radius. They are ordinary `characters.actors`, so traffic yields to them unchanged. Rigs have `walker:true` and are drawn on top of `detailDrawLimit`, so the neighbours' 16/8 budget is unchanged. `assets/town-figures.js` holds the people who stay put: three cafe regulars, up to three guests on the outdoor chairs at Maple Diner and two shoppers (one on phones).
+
 Seated life (merged, PR #56): every seated character (player, Commons crowd, café customers, house seats) plays one of four Rocketbox chair idles (`SEATED_MOTIONS`, 350 KB, loaded per animation set the first time someone of that set sits). The clip drives the upper body only; `seatedPose` still lifts the pelvis to seat height + 4 cm and now fits each leg with two-bone IK so the foot lands on the floor in front of the seat with the knee forward (the clips assume a taller chair, so their own legs sank through the floor). Children whose legs are too short reach toward the floor and dangle. Café sip/eat arm poses still apply on top. Resting on beds and riding are unchanged.
 
 Character assets are six self-hosted textured Microsoft Rocketbox variants and compatible animation clips with notices in `assets/characters/`. Detailed GLS/Senna browser assets derive from owner-supplied Blender files lacking external textures; runtime materials replace them. Keep provenance/license notices; supplied assets do not automatically grant unrelated redistribution rights. Premium vehicle source preparation lives in `tools/prepare-premium-vehicles.py` and `assets/vehicles/README.md`. Existing visual captures in `docs/visuals/` are historical asset/software-rendering evidence, not a current full-device acceptance test.
@@ -444,6 +448,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `wardrobe.js`, `clothing-world.js`, `boutique.js`, `shop-gallery.js`, `shop-lighting.js`, `shop-type.js`, `shop-collection.js`, `shop-salon.js`, `tailoring.js`, `dressmaking.js`, `gowns.js`, `gown-fabric.js`, `gown-trim.js`, `gown-motion.js`, `gown-cloth.js`, `gown-contact.js`, `hem-shadow.js`, `formal-body.js`, `formal-jewels.js` | Catalogue and ownership, Thread & Sole, home closet, fitting room, skinned clothing detail and adjustment gestures. Covered by wardrobe, boutique, gown cloth, character and story tests |
 | `courier-jobs.js`, `courier-visuals.js`, `city-navigation.js` | Delivery state/receipts, parcel/markers, road/sidewalk routing; courier-jobs/courier-visuals/city-navigation tests |
 | `crowd-life.js` | Ambient and seated clip lists, loner/conversation/seated schedules, phone crowd limits; crowd-life and seated-life tests |
+| `sidewalk-walkers.js`, `town-figures.js` | Pavement network, walker pool, signals and avoidance; seated guests and shoppers; sidewalk-walkers/town-figures tests |
 | `character-roster.js`, `pets.js`, `assets/characters/crowd/`, `assets/pets/` | Model roster, crowd picks, specular-to-roughness curve; pet wandering/following, yard and lawn spots, model fitting; people-pets tests |
 | `civic-exteriors.js`, `facade-kit.js` | New-look cafe, bakery, clothing store and stations, and shared wall, window, awning and lettering tools; civic-exteriors tests |
 | `home-exteriors.js` | New-look cladding, roofs, porches and windows for the neighborhood homes; home-exteriors tests |
@@ -583,6 +588,8 @@ For a requested runtime update, use the supported Sites source opening/credentia
 
 | Item | Status and next action |
 | --- | --- |
+| Walker frame rate | Not measured on a GPU. Check the frame-rate display on the M4 MacBook and stability on an iPhone: phones can now draw up to 16 detailed people outdoors instead of 8 |
+| Maple Diner has no interior | Its guests use the outdoor chairs from `street-life.js`, which exist only with New look on computers. Phones and the classic look show no diner guests until the diner gets real seating |
 | Doors do not open / no interaction guidance reported in a related project chat | Neighborhood front/patio/garage doors now animate with collision and addressed prompts; mobile CSS no longer hides the prompt. Native/UI checks pass; reproduce/confirm on the reporting device before claiming device-specific resolution |
 | Attractive addresses on every home's front wall | Implemented for all 27 homes with shared illuminated number/street atlas; native identity/orientation checks pass; physical-device readability remains unverified |
 | Future runtime source drift | Current candidate contains 288 runtime files in both layouts; rerun the read-only parity command before future handoffs |
@@ -655,6 +662,17 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-30: People in the city
+
+- Request / reason: owner asked for sidewalk pedestrians, seated guests in the cafe and diner, and Thread & Sole staff and shoppers, because the finished city read as empty.
+- Result and status: implemented on branch `people-in-the-city`, proposed for merge. Not merged or published.
+- Affected files / systems: new `assets/sidewalk-walkers.js`, `assets/town-figures.js`, `tests/sidewalk-walkers.test.mjs`, `tests/town-figures.test.mjs`; `assets/characters.js` (`walker` option with its own detail budget, `detailedNear`, `prepare`); `assets/crowd-life.js` (`browse` schedule: look around, no phone); `index.html` (wiring, street furniture ignores walkers when it is planned, fixed picks for the six existing crossing pedestrians so the party outfit is not among them). The shopkeeper requested already existed in `clothing-world.js` and is unchanged. Player, wardrobe, vehicles, signals and layouts are unchanged.
+- Decisions: 13 walkers on computers, not 14, because 13 street models exist and a fourteenth would be a twin. The service customers alone left the cafe with zero to two people seated most of the time, so three regulars were added on chairs the service never uses. Regulars and diner guests are there from 7 AM to 9 PM; cafe changes wait until the player is 45 m away.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 314/314 (298 before). The full game ran in headless Chrome with software WebGL and a stepped clock for 150 simulated seconds at each of several places in all three districts, with real traffic, obstacles and signals: no step off against a red pedestrian signal, nobody in the road when cross traffic got green, no overlap with a car, never closer than 0.8 m to a standing player, and the nearest twin about 20 m away. Rendered street, crossing, cafe, store and diner views: `docs/visuals/people-in-the-city.webp`.
+- Frame cost at Main Avenue near Maple Street, software renderer: computer script time 4.8 to 8.4 ms a frame (people 2.9 to 5.3), walker logic 0.1 ms, 16 to 29 detailed people, 14.31M triangles before and after. Phone profile 3.7 to 4.3 ms, 398 to 417 draws, 2.94M to 3.00M triangles, 8 to 15 detailed people. No GPU, device frame rate or Site parity check.
+- Remaining work / decisions: M4 and iPhone checks. The player can still run into a walker faster than the walker can step aside, as with all existing people. Shoppers do not appear in the fitting mirror, which draws only the player and cashier. No interaction or dialogue by design.
 
 ### 2026-12-30 — Integrate Thread & Sole with the latest New look changes
 
