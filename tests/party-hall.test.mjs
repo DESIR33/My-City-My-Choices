@@ -63,7 +63,7 @@ test('In a conversation the guest talks and looks at her, the camera stays in th
   for(const g of hall.guests.filter(g=>g.talk))for(const aspect of [1.78,.54]){const player=new THREE.Group();player.position.set(g.x+(PARTY_HALL.x-g.x)*.3,.1,g.z+(PARTY_HALL.z-g.z)*.3+.4);const d=hall.actor(g.id).userData.character,before=[d.ambient,d.lookAt],end=hall.talk(g.id,player);
    assert.ok(d.lookAt.distanceTo(player.position)<1.5);if(!d.seated)assert.equal(d.ambient,'talk');assert.ok(Math.abs(Math.sin(player.rotation.y-Math.atan2(g.x-player.position.x,g.z-player.position.z)))<1e-6);
    const v=hall.talkView(g.id,player,aspect);assert.ok(hall.contains({x:v.position[0],z:v.position[2]}));assert.ok(v.position[1]<3);assert.ok(Math.hypot(v.position[0]-g.x,v.position[2]-g.z)>1);end();assert.deepEqual([d.ambient,d.lookAt],before);}
-  for(const a of hall.shown())if(a.userData.character.seated)assert.equal(a.userData.character.seated.poised,true);}
+ }
 });
 
 test('The room is cheap to draw and adds no lights',()=>{

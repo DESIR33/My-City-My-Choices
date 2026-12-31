@@ -489,7 +489,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       }
       const strideSpeed=fitting?(walk?gesture.speed:0):data.speed;
       data.life+=dt;let state=fitting?(strideSpeed>.15?'walk':'idle'):actor.userData.vertical?.grounded===false||data.seated||data.resting||data.riding?'idle':data.speed>.15?(data.speed>3.2?'run':'walk'):'idle';
-      if(data.seated&&data.seatedReady&&!data.resting&&!data.riding){let pick=seatedMotion(data.life,{seed:data.seed});if(data.seated.poised&&pick==='sitLook')pick='sit';if(data.actions[pick])state=pick;}
+      if(data.seated&&data.seatedReady&&!data.resting&&!data.riding){let pick=seatedMotion(data.life,{seed:data.seed});if(data.actions[pick])state=pick;}
       else if(state==='idle'&&data.ambientReady&&!data.seated&&!data.resting&&!data.riding&&!(data.activity&&data.activity.type!=='idle')){const pick=ambientMotion(data.ambient,data.life,{seed:data.seed,turn:data.turn});if(data.actions[pick])state=pick;}
       setMotion(data,state);if(data.phone)data.phone.visible=PHONE_MOTIONS.includes(state);
       data.actions[state].setEffectiveTimeScale(state==='walk'||state==='run'?THREE.MathUtils.clamp(strideSpeed/(state==='run'?3.8:1.35),.65,1.9):1);

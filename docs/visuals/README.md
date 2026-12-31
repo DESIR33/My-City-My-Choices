@@ -267,3 +267,11 @@ Phone profile, software renders. Top row: before. Middle row: after. Bottom: bli
 the marble.
 
 ![Guests before and after, blinking, and reflected in the marble](school-dance-people.webp)
+
+## Maple Cafe for every device
+
+First two rows: the default computer picture before (left) and after (right). Bottom: a guest, the
+player's juice and a latte on the pick-up tray (phone profile for the last two), and the cafe at night.
+Full game, software renders.
+
+![Maple Cafe before and after](maple-cafe.webp)
