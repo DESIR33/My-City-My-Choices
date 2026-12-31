@@ -1,6 +1,7 @@
 import {dropEarrings} from './formal-jewels.js';
 import {createGaze} from './gaze.js';
 import {createPlantedFeet} from './planted-feet.js';
+import {measureStride,paceOf,createStride} from './stride.js';
 import {gownFitter} from './gowns.js';
 import {makeDressLayers} from './dressmaking.js';
 import * as THREE from 'three';
@@ -260,6 +261,7 @@ export function createCharacterSystem(scene, { groundHeight = ()=>-.07, onError 
     if(data.accessories.rideHelmet){data.accessories.rideHelmet.visible=!!data.riding;data.accessories.cycleHelmet.visible=data.riding?.kind==='bicycle';data.accessories.motorHelmet.visible=data.riding?.kind==='motorcycle';if(data.riding)for(const name of ['curls','short','bun'])if(data.accessories.hair[name])data.accessories.hair[name].visible=false;}
     data.accessories.hat.visible=!!a.wardrobe?.hat&&!data.riding;for(const strands of [data.accessories.hair.curls,data.accessories.hair.short,data.accessories.hair.bun])for(const part of strands?.children||[])part.visible=part.name!=='Crown hair'||!(data.accessories.hat.visible||data.police||data.firefighter);data.accessories.backpack.visible=!!a.wardrobe?.backpack;
   }
+  const strides=new Map(); // How far each body goes with its walking and running clips.
   function create({ x,z,model='neighbor',scale=1,shirt=0x6b8077,customizable=false,interactive=false,police=false,firefighter=false,seed,ambient,turn=0,ambientSeed,walker=false }) {
     // Background townspeople ask for 'crowd' (or 'crowd-child'); outfit masks only fit the original six.
     const fromCrowd=(model==='crowd'||model==='crowd-child')&&!(customizable||police||firefighter),crowdSeed=seed??crowdCount;
@@ -310,6 +312,12 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(data.uniforms)source.traverse(m=>{if(m.isMesh&&/body/i.test(m.material.name))data.uniforms.avatarCloth.value=clothScale(m.geometry,data.height);});
       data.mixer=new THREE.AnimationMixer(source);data.actions={};
       for(const {name,gltf:motion} of clips){const clip=retargetMotion(motion.animations[0],motion.scene,source);clip.name=name;data.actions[name]=data.mixer.clipAction(clip);}
+      const thighs=data.contacts.map(c=>{let b=c.bone;while(b&&!/[ _]Thigh$/.test(b.name))b=b.parent;return b;}),feet=data.contacts.map(c=>c.toe||c.bone);
+      if(feet.length===2&&thighs.every(Boolean)){
+        const body=model+':'+scale+':'+data.customizable;
+        if(!strides.has(body))strides.set(body,{walk:measureStride({actor,mixer:data.mixer,action:data.actions.walk,feet}),run:measureStride({actor,mixer:data.mixer,action:data.actions.run,feet})});
+        data.natural=strides.get(body);data.stride=createStride({actor,visual,thighs,feet,ankles:data.contacts.map(c=>c.bone)});data.reach=1;
+      }
       if(data.customizable){
         const spine=source.getObjectByName('Bip02_Spine2')||source.getObjectByName('Bip01_Spine2')||source.getObjectByName('Bip02 Spine2')||source.getObjectByName('Bip01 Spine2');
         let headMesh;source.traverse(m=>{if(m.isMesh&&/head/i.test(m.material.name))headMesh=m;});
@@ -492,7 +500,9 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       if(data.seated&&data.seatedReady&&!data.resting&&!data.riding){let pick=seatedMotion(data.life,{seed:data.seed});if(data.actions[pick])state=pick;}
       else if(state==='idle'&&data.ambientReady&&!data.seated&&!data.resting&&!data.riding&&!(data.activity&&data.activity.type!=='idle')){const pick=ambientMotion(data.ambient,data.life,{seed:data.seed,turn:data.turn});if(data.actions[pick])state=pick;}
       setMotion(data,state);if(data.phone)data.phone.visible=PHONE_MOTIONS.includes(state);
-      data.actions[state].setEffectiveTimeScale(state==='walk'||state==='run'?THREE.MathUtils.clamp(strideSpeed/(state==='run'?3.8:1.35),.65,1.9):1);
+      const stepping=state==='walk'||state==='run',pace=stepping?paceOf(strideSpeed,data.natural?.[state]):{rate:1,reach:1};
+      data.actions[state].setEffectiveTimeScale(pace.rate??THREE.MathUtils.clamp(strideSpeed/(state==='run'?3.8:1.35),.65,1.9));
+      if(data.stride)data.reach=THREE.MathUtils.damp(data.reach,pace.reach,10,poseDt);
       if(data.interactive&&player&&actor!==player&&data.speed<.15&&actor.position.distanceTo(player.position)<5){const angle=Math.atan2(player.position.x-x,player.position.z-z),delta=Math.atan2(Math.sin(angle-actor.rotation.y),Math.cos(angle-actor.rotation.y));actor.rotation.y+=delta*Math.min(1,dt*3);}
       if(data.uniforms?.clothMotion){
         const motion=data.uniforms.clothMotion.value;
@@ -506,6 +516,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       }
       data.turnLead?.release();data.gaze?.release();
       data.formal?.release();
+      data.stride?.release();
       data.phase+=poseDt;data.mixer.update(poseDt);if(data.resting)restingPose(actor,data);else if(data.seated)seatedPose(actor,data);else if(data.visual)data.visual.position.y=0;actor.updateMatrixWorld(true);
       if(fitting&&gesture&&!walk&&gesture.slot!=='walk'){
         fittingGesture(actor,data,gesture.slot,gesture.time);
@@ -513,6 +524,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
         actor.updateMatrixWorld(true);
       }
       if(data.riding)ridingPose(actor,data);else if(!data.resting)activityPose(actor,data);
+      if(data.stride&&!data.seated&&!data.resting&&!data.riding&&actor.userData.vertical?.grounded!==false)data.stride.pose(data.reach);
       if(data.stance&&!data.seated&&!data.resting&&!data.riding){data.stance.release(0,0);data.visual.updateMatrixWorld(true);data.stance.pose(!!data.lively&&strideSpeed<.15,poseDt);}
       if(data.lookAt!==undefined&&!data.resting)data.gaze?.look(data.lookAt,poseDt);
       if(!data.riding&&!data.seated&&!data.resting){for(const bone of data.jumpBones||[])bone.rotation.x+=/Calf$/.test(bone.name)?jumping.calf:/Thigh$/.test(bone.name)?jumping.thigh:jumping.arm;if(data.visual)data.visual.position.y-=jumping.crouch;actor.updateMatrixWorld(true);}

@@ -295,3 +295,9 @@ and carrying it (phone profile), and the bakery at 9:30 PM. Full game, software 
 Top: sitting at a bakery table before the fix (the plain bakery of that time). Bottom: the same seat and directions after.
 
 ![Seated camera before and after](sitting-camera.webp)
+
+## Steps that match the speed
+
+Rows: walking before, walking after, running before, running after. Same moments, same speed.
+
+![Walking and running before and after](walking-stride.webp)

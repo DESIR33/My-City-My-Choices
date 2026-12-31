@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `wall-camera` branch keeps the camera out of a seated player's head; see [Camera behind a seated player](#2026-12-30-camera-behind-a-seated-player).
+The proposed `planted-feet-street` branch, stacked on `wall-camera`, matches everyone's steps to their speed; see [Steps that match the speed](#2026-12-31-steps-that-match-the-speed).
+
+The proposed `wall-camera` branch (PR #125) keeps the camera out of a seated player's head; see [Camera behind a seated player](#2026-12-30-camera-behind-a-seated-player).
 
 Merged 2026-12-30 (PR #124): `bakery-for-everyone` gives every device the finished Maple Bakery with a baker, guests, stored light and real food; see [Maple Bakery for every device](#2026-12-30-maple-bakery-for-every-device).
 
@@ -483,6 +485,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `street-water.js` | New-look puddles, damp film, raindrop rings and on-screen reflections; street-water tests |
 | `maple-cafe.js`, `cafe-light.js`, `cafe-food.js` | The cafe for every look: building, stored light by hour, guests' faces, and a model per menu item; maple-cafe/cafe-service/civic-interiors tests |
 | `cafe-shift.js`, `cafe-counter.js` | The cafe shift: rules (customers, recipes, change, pay) and the counter views, panels and staging; `freshShift`/`restoreShift` live in `city-rules.js`; `assets/cafe/menu.webp` comes from `tools/render-food-menu.mjs`; cafe-shift/cafe-counter tests |
+| `stride.js` | Step rate and step length for walking and running, measured from each body's own clips; stride tests |
 | `maple-shop.js`, `shop-light.js` | Shared by both food shops: the finished shop in every look, and its stored light |
 | `maple-bakery.js`, `bakery-light.js`, `bakery-people.js` | The bakery for every look, its light settings, the baker and guests; maple-bakery tests |
 | `civic-interiors.js` | New-look furniture, counters, food and fittings for the cafe and bakery; civic-interiors tests |
@@ -698,6 +701,18 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-31: Steps that match the speed
+
+- Request / reason: owner said to continue; the next listed item was the sliding feet of people on the street.
+- Result and status: implemented on branch `planted-feet-street`, stacked on `wall-camera` (PR #125), proposed for merge. Neither is merged or published.
+- Cause: every walk was played as if it covered 1.35 m/s and every run 3.8 m/s. The bodies really cover 0.76 to 1.22 and 2.3 to 3.25. Standing people hardly slid and were left alone.
+- Affected files / systems: new `assets/stride.js` and `tests/stride.test.mjs`; `assets/characters.js`; `docs/visuals/`.
+- Decisions: each body's own speed is read once per model from its clips. Up to 1.15 times that speed only the step rate changes; above it, rate and step length share the rest, so nobody scurries. Movement speeds are unchanged, so routes, crossings and the feel of the controls stay the same. It applies to every person, the player included.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 372/372. In the running game, median slide of the support foot: street walkers from 0.15-0.44 to 0.04-0.11 m/s; the player walking 0.54 to 0.09 and running 1.78 to 0.30 (frames with a foot on the ground). Poses compared by eye. Walking and running in a ballgown checked by eye. The dance quest played through by tap.
+- Cost: with 29 detailed people nearby the frame's script time was the same with and without it (9 to 11 ms here either way). No device check.
+- Remaining work / decisions: about 6% of the running speed is still slide.
 
 ### 2026-12-30: Camera behind a seated player
 
