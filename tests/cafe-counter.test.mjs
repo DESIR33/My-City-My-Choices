@@ -9,7 +9,7 @@ function world(tier){
  setEconomyTier(tier);const actor=(x,z)=>{const a=new THREE.Group();a.position.set(x,.21,z);a.userData.character={last:new THREE.Vector2()};return a;};
  const player=actor(-25,-36.6),cashier=actor(-24.8,-40.05),log={panels:[],earned:[],saves:0,cues:0},made=[];let city=freshCityLife(),learning={...freshLearning('t'),tier};
  globalThis.endPartyTalk=()=>{if(globalThis.partyTalk){globalThis.partyTalk.end();globalThis.partyTalk=null;}};
- const game={show:h=>{endPartyTalk();log.panels.push(h);},close:()=>endPartyTalk(),player,characters:{create:o=>{const a=actor(o.x,o.z);made.push(a);return a;},setAppearance(){},setActivity(a,type){a.userData.character.activity=type;}},cafeActivity:{cashier,root:new THREE.Group(),queue:[],customers:[]},civicWorld:{cafeInside:()=>true},modal:{classList:{add(){}}},notify:t=>log.note=t,city:()=>city,save:()=>{log.saves++;city=restoreCityLife(JSON.parse(JSON.stringify(city)));},tier:()=>tier,day:()=>3,money:c=>formatMoney(c),name:()=>'Ana',payday:()=>8,cue:()=>log.cues++,learning:()=>learning,learn:f=>{learning=f(learning);},earn:(label,wage,tips)=>{log.earned.push([wage,tips]);return tier==='planner'?0:wage;},saveForGoal:c=>log.saved=c};
+ const game={show:h=>{endPartyTalk();log.panels.push(h);},close:()=>endPartyTalk(),player,characters:{create:o=>{const a=actor(o.x,o.z);made.push(a);return a;},setAppearance(){},setActivity(a,type){a.userData.character.activity=type;}},cafeActivity:{cashier,root:new THREE.Group(),queue:[],customers:[]},civicWorld:{cafeInside:p=>p.z>-60,bakeryInside:p=>p.z<-60},modal:{classList:{add(){}}},notify:t=>log.note=t,city:()=>city,save:()=>{log.saves++;city=restoreCityLife(JSON.parse(JSON.stringify(city)));},tier:()=>tier,day:()=>3,money:c=>formatMoney(c),name:()=>'Ana',payday:()=>8,cue:()=>log.cues++,learning:()=>learning,learn:f=>{learning=f(learning);},earn:(label,wage,tips)=>{log.earned.push([wage,tips]);return tier==='planner'?0:wage;},saveForGoal:c=>log.saved=c};
  return {game,log,player,cashier,made,counter:createCafeCounter(game),city:()=>city,learning:()=>learning,last:()=>log.panels.at(-1)};
 }
 const who=(w,tier)=>{const a=w.city().cafeShift.active;return shiftCustomer({day:a.day,index:a.index,tier,level:a.level});};
@@ -35,4 +35,11 @@ test('Every view has a phone version, and panels follow an order being made',()=
  const w=world('builder');for(const kind of ['order','watch'])for(const aspect of [1.78,1.33,.54]){w.counter.face(kind);const v=globalThis.partyTalk.view(aspect);assert.ok(v.position.every(Number.isFinite)&&v.fov>30&&v.fov<=78);assert.ok(v.position[0]>-40.5&&v.position[0]<-19.4&&v.position[2]>-40.6&&v.position[2]<-27);endPartyTalk();}
  w.counter.face('watch');assert.equal(globalThis.partyTalk.live,true);endPartyTalk();
  assert.match(html,/globalThis\.partyTalk\?\.live\?Math\.min\(frameTime,\.04\)/);assert.match(html,/face\('watch'\)/);assert.match(html,/foodPic\{/);assert.ok(readFileSync(new URL('../assets/cafe/menu.webp',import.meta.url)).length<90000);
+});
+
+test('At the bakery the same counter faces the baker, and never from the wrong shop',()=>{
+ const w=world('builder'),baker=new THREE.Group();baker.position.set(-38,.21,-98.25);baker.userData.character={};globalThis.mapleBakery={baker:()=>baker};
+ w.counter.face('bakery');assert.ok(!globalThis.partyTalk,'not from the cafe');w.player.position.set(-41,.21,-90);w.counter.face('order');assert.ok(!globalThis.partyTalk,'nor the cafe from the bakery');
+ w.counter.face('bakery');assert.ok(globalThis.partyTalk);assert.ok(Math.abs(w.player.position.x+38)<.01&&w.player.position.z>-96.3);for(const aspect of [1.78,.54]){const [x,,z]=globalThis.partyTalk.view(aspect).position;assert.ok(x>-48.5&&x<-35.4&&z>-99&&z<-80);}
+ endPartyTalk();assert.deepEqual(w.player.position.toArray(),[-41,.21,-90]);assert.ok(!baker.userData.character.lookAt);delete globalThis.mapleBakery;w.counter.face('bakery');assert.ok(!globalThis.partyTalk,'and without a baker the plain menu stays');
 });

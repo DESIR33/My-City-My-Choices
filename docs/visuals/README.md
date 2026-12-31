@@ -282,3 +282,10 @@ Top: taking an order and handing it over (computer profile). Bottom, phone profi
 an order, counting out change, and collecting the player's own latte. Full game, software renders.
 
 ![Ordering and working at the Maple Cafe](cafe-shift.webp)
+
+## Maple Bakery for every device
+
+Top row: the default computer picture before. Second row: after. Bottom: ordering, being handed a croissant
+and carrying it (phone profile), and the bakery at 9:30 PM. Full game, software renders.
+
+![Maple Bakery before and after](maple-bakery.webp)

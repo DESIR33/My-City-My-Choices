@@ -6,9 +6,11 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `cafe-shift` branch, stacked on `cafe-for-everyone`, adds a counter view, a picture menu and a work shift at the cafe; see [A shift at the Maple Cafe](#2026-12-30-a-shift-at-the-maple-cafe).
+The proposed `bakery-for-everyone` branch gives every device the finished Maple Bakery with a baker, guests, stored light and real food; see [Maple Bakery for every device](#2026-12-30-maple-bakery-for-every-device).
 
-The proposed `cafe-for-everyone` branch (PR #122) gives every device the finished Maple Cafe, with stored light, real food and better guests; see [Maple Cafe for every device](#2026-12-30-maple-cafe-for-every-device).
+Merged 2026-12-30 (PR #123): `cafe-shift` adds a counter view, a picture menu and a work shift at the cafe; see [A shift at the Maple Cafe](#2026-12-30-a-shift-at-the-maple-cafe).
+
+Merged 2026-12-30 (PR #122): `cafe-for-everyone` gives every device the finished Maple Cafe, with stored light, real food and better guests; see [Maple Cafe for every device](#2026-12-30-maple-cafe-for-every-device).
 
 Merged 2026-12-30 (PR #121): `ballroom-people` makes the people at the dance livelier; see [Livelier people at the dance](#2026-12-30-livelier-people-at-the-dance).
 
@@ -414,7 +416,7 @@ City scans, second pass (proposed, every desktop look): asphalt now uses Poly Ha
 
 New look wet streets (proposed): `street-water.js` takes over road wetness while New look is on. Asphalt gets a damp film, puddles that grow with wetness to about a quarter of a soaked road, raindrop rings near the player while it rains, and reflections. Reflections are traced per road pixel through `MirrorCapture`, a half-size copy of the scene just drawn (distance in alpha), placed directly after the render pass; keep it first, because later passes swap buffers. The copy shows the previous frame and is reprojected, so off-screen things cannot reflect; there the captured street and sky show. A planar `Reflector` was not used because it would draw the city a second time. Concrete below .26 m turns damp and road paint is soaked through `water.soak`. Dry streets skip the copy and the tracing. Basic picture mode has no copy, so it shows puddles with captured street and sky only. The classic look keeps the old even sheen, and phones compile none of this. Wetness still comes from `pbr.setWetness`, so weather, the Wet streets button and tyre grip are unchanged.
 
-Maple Cafe (proposed, every look and device): `maple-cafe.js` builds the shopfront and room from `civic-exteriors.js` and `civic-interiors.js` (`only:'cafe'`, with `lite` rounding on phones) and hides the plain pieces that `civic-world.js` and `cafe-activity.js` list in `cafeClassic`; those come back if it cannot be built. New look builds the rest with `without:'cafe'`. `cafe-light.js` lights the room, its people and their orders from `assets/cafe/`: lamps and window daylight are stored apart, so daylight follows the hour. No real lamps are used there. After moving cafe tables, seats, lamps or fittings run `tools/bake-cafe-light.mjs`; a test catches moved furniture and lamps, but not changed fittings. `cafe-food.js` models each menu item. Orders stand on the table and are lifted now and then.
+Maple Cafe and Maple Bakery (every look and device; the bakery is proposed): `maple-shop.js` builds a shopfront and room from `civic-exteriors.js` and `civic-interiors.js` (`only`, with `lite` rounding on phones) and hides the plain pieces that `civic-world.js` and `cafe-activity.js` list in `cafeClassic` and `bakeryClassic`; those come back if it cannot be built. `maple-cafe.js` and `maple-bakery.js` say which shop. New look builds the rest with `without:['cafe','bakery']`. `shop-light.js` lights the room, its people and their orders from `assets/cafe/` or `assets/bakery/`: lamps and window daylight are stored apart, so daylight follows the hour. No real lamps are used there. People can be lit by one room at a time, so the nearest shop has them. After moving tables, seats, lamps or fittings run `tools/bake-shop-light.mjs cafe` or `bakery`; a test catches moved furniture and lamps, but not changed fittings. `cafe-food.js` models each menu item of both shops. Orders stand on the table and are lifted now and then.
 
 New look cafe and bakery interiors (proposed): `civic-interiors.js` builds furniture, counters, food and wall fittings from the `furniture` list that `civic-world.js` records as it places seats and tables, so a moved seat moves its replacement. Seat, table and counter heights are unchanged and tested, because people and served orders rest on them. Classic furniture and counter equipment are now in the `classic` lists of `civic-world.js` and `cafe-activity.js`; cups, meals, people and the cafe ticket board are never replaced. New low pieces must stay within .4 m of a collider. The `satin` and `steel` materials in `facade-kit.js` dim and warm captured reflections, since the capture only knows the street.
 
@@ -478,7 +480,9 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `street-reflection.js` | New-look street stand-in for captured light, and easing between captures; street-reflection tests |
 | `street-water.js` | New-look puddles, damp film, raindrop rings and on-screen reflections; street-water tests |
 | `maple-cafe.js`, `cafe-light.js`, `cafe-food.js` | The cafe for every look: building, stored light by hour, guests' faces, and a model per menu item; maple-cafe/cafe-service/civic-interiors tests |
-| `cafe-shift.js`, `cafe-counter.js` | The cafe shift: rules (customers, recipes, change, pay) and the counter views, panels and staging; `freshShift`/`restoreShift` live in `city-rules.js`; `assets/cafe/menu.webp` comes from `tools/render-cafe-menu.mjs`; cafe-shift/cafe-counter tests |
+| `cafe-shift.js`, `cafe-counter.js` | The cafe shift: rules (customers, recipes, change, pay) and the counter views, panels and staging; `freshShift`/`restoreShift` live in `city-rules.js`; `assets/cafe/menu.webp` comes from `tools/render-food-menu.mjs`; cafe-shift/cafe-counter tests |
+| `maple-shop.js`, `shop-light.js` | Shared by both food shops: the finished shop in every look, and its stored light |
+| `maple-bakery.js`, `bakery-light.js`, `bakery-people.js` | The bakery for every look, its light settings, the baker and guests; maple-bakery tests |
 | `civic-interiors.js` | New-look furniture, counters, food and fittings for the cafe and bakery; civic-interiors tests |
 | `room-lamps.js` | New-look lamp positions and the shared spotlight pool for the cafe and bakery; civic-interiors and layered-sun tests |
 | `maple-block.js`, `downtown-styles.js`, `room-windows.js` | New-look downtown buildings, one style per building, rooms and shop stock behind glass; maple-block tests |
@@ -692,6 +696,19 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-30: Maple Bakery for every device
+
+- Request / reason: owner said "merge and continue". PRs #122 and #123 were merged, which finished the cafe plan. The next listed gap was the bakery, which stayed an empty blue room with block furniture outside New look.
+- Result and status: implemented on branch `bakery-for-everyone` from `main` `436037a`, proposed for merge. Not merged or published.
+- What it does: every graphics mode gets the finished shopfront and room with stored light. A baker serves at the counter and two (phone) or three guests sit with something from the case. The menu faces the baker and shows pictures. A purchase is handed over, carried, set on the table and eaten.
+- Affected files / systems: new `assets/maple-shop.js` and `assets/shop-light.js` (taken out of the cafe files so both shops share them), `assets/maple-bakery.js`, `bakery-light.js`, `bakery-people.js`, `assets/bakery/` (`light.bin.gz` 537 KB, `floor.webp` 72 KB, `bake.json`), `tests/maple-bakery.test.mjs`; `maple-cafe.js`, `cafe-light.js`, `cafe-activity.js`, `cafe-counter.js`, `cafe-food.js`, `city-rules.js`, `civic-world.js`, `civic-exteriors.js`, `civic-interiors.js`, `index.html`, `assets/cafe/menu.webp` (50 to 73 KB, 11 pictures), tests. Tools renamed to `bake-shop-light.mjs` and `render-food-menu.mjs`.
+- Decisions: the cafe light data is unchanged and was not baked again. Bakery people are made on the first visit within 60 m. Every table keeps a free chair. The old counter prop that stayed after a purchase is removed.
+- State/save/migration or compatibility impact: no new field. A bakery purchase now uses the existing held order (`cafeService.held`), which also accepts bakery items. Prices and receipts are unchanged. An older build would drop a held bakery item on load.
+- Validation actually run: `npm test` 369/369. In the running game: a croissant bought by click at 960x540 and by tap at 430x800, a muffin eaten at a table until it was gone, room views at 1 PM and 9:30 PM, the cafe room again, and a whole cafe shift by tap. New look was checked with the rest of the city hidden, because the software renderer runs out of memory with all of it.
+- Cost: bakery room 54,734 triangles on phones and 159,374 on computers, about 630 KB more to download near the shop. No frame times measured, no GPU or device check and no Site parity check.
+- Known issue, not caused here: sitting against a wall can press the camera into the player's head. `main` does the same at the same bakery seat.
+- Remaining work / decisions: device checks on iPhone and iPad; the wall camera.
 
 ### 2026-12-30: A shift at the Maple Cafe
 

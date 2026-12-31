@@ -9,7 +9,7 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
   const root=new THREE.Group();root.name='Maple Cafe service';scene.add(root);
   function box(parent,material,x,y,z,w,h,d){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
   // Counter equipment that civic-interiors.js replaces in the new look. Cups, meals and the ticket board stay.
-  const classic=[],cafeClassic=[],old=m=>{cafeClassic.push(m);return m;};
+  const bakeryClassic=[],cafeClassic=[],old=m=>{cafeClassic.push(m);return m;};
   old(box(root,steel,-25.5,1.75,-39.45,1.6,.64,.65));old(box(root,green,-25.5,2.09,-39.45,1.65,.13,.7));
   for(const x of [-25.85,-25.2]){old(box(root,steel,x,1.43,-39.05,.06,.28,.2));old(box(root,coffee,x,1.295,-39.05,.035,.15,.035));}
   old(box(root,steel,-25.5,1.33,-39.04,1.5,.07,.55));old(box(root,green,-27.25,1.62,-39.1,.38,.6,.4));
@@ -23,7 +23,7 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
   const board=new THREE.Mesh(new THREE.PlaneGeometry(3.8,.95),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));board.position.set(-26.2,2.85,-40.64);root.add(board);
   let lastBoard='';function showBoard(a,b){const key=a+'|'+b;if(key===lastBoard)return;lastBoard=key;ctx.fillStyle='#173a36';ctx.fillRect(0,0,768,192);ctx.textAlign='center';ctx.fillStyle='#f3daab';ctx.font='bold 40px Arial';ctx.fillText(a,384,67);ctx.font='30px Arial';ctx.fillText(b,384,133);texture.needsUpdate=true;}
   showBoard('MAPLE CAFE','Order • Freshly prepare • Collect');
-  const lights=[];for(const [x,z] of [[-32,-34],[-23,-34],[-42,-87]]){const panel=box(root,new THREE.MeshBasicMaterial({color:0xffe5b5}),x,3.72,z,1.1,.055,.45);(z<-60?classic:cafeClassic).push(panel);const light=new THREE.PointLight(0xffe2b7,23,17,2);light.position.set(x,3.3,z);root.add(light);lights.push(light);}
+  const lights=[];for(const [x,z] of [[-32,-34],[-23,-34],[-42,-87]]){const panel=box(root,new THREE.MeshBasicMaterial({color:0xffe5b5}),x,3.72,z,1.1,.055,.45);(z<-60?bakeryClassic:cafeClassic).push(panel);const light=new THREE.PointLight(0xffe2b7,23,17,2);light.position.set(x,3.3,z);root.add(light);lights.push(light);}
   const cashier=characters.create({x:-22,z:-40.05,model:'maya',customizable:true,shirt:0x174c46});cashier.rotation.y=0;cashier.name='Maple Cafe cashier';characters.setAppearance(cashier,{shirt:0x174c46,shoes:0x262925,skin:0xa97854,hair:0x32271f,style:'bun'});
   
   const terrace=civicWorld.seats.filter(s=>s.type==='chair'&&s.z>=-22&&s.z<=-13&&s.x<-18&&s.x>-42),room=civicWorld.seats.filter(s=>s.guest);
@@ -55,9 +55,9 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
   function seatRoute(c){const s=c.seat;if(s.z<-27)return [...BACK,[-30,-30.4],[s.x,-31.5],[s.x,s.z]];return [...BACK,[-30,-29],[-30,-24],[-30,s.z+2.4],[s.x,s.z+2.4],[s.x,s.z]];}
   function sit(c){const s=c.seat;c.actor.position.set(s.x,.21,s.z);c.actor.rotation.y=s.heading;characters.setSeated(c.actor,{height:s.height});c.phase='dining';c.timer=28+customers.indexOf(c)*3;give(c,c.item);enjoy(c,s,true);}
   function start(c){active={customer:c,phase:'payment',time:1.8};c.phase='serving';c.bill.visible=true;activity(c.actor,'pay',c.bill);}
-  // With stored light (maple-cafe.js) the room needs no lamps of its own.
-  let stored=false;
-  return {classic,cafeClassic,setStoredLight(value){stored=value;},lights,cashier,customers,queue,seats,root,
+  // With stored light (maple-shop.js) a room needs no lamps of its own.
+  const stored={cafe:false,bakery:false};
+  return {bakeryClassic,cafeClassic,setStoredLight(value,shop='cafe'){stored[shop]=value;},service:{give,take,enjoy},lights,cashier,customers,queue,seats,root,
     update(dt,state,playerActor){
       const player=playerActor.position;
       clock+=dt;const service=state.cafeService;if(!service)return;
@@ -67,7 +67,7 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
         if(seated)enjoy(guest,civicWorld.seats.find(q=>Math.hypot(q.x-player.x,q.z-player.z)<.3),Math.sin(clock*.9)>-.2);else{if(guest.bite)guest.bite.visible=false;activity(playerActor,'carry',guest.order);}
       }
       if(!held||held.remaining<=0){if(guest.order){take(guest);heldId=null;activity(playerActor,'idle');}if(held)delete service.held;}
-      const inCafe=civicWorld.cafeInside(player),inBakery=civicWorld.bakeryInside(player);lights.forEach((l,i)=>l.visible=i===2?inBakery:inCafe&&!stored);
+      const inCafe=civicWorld.cafeInside(player),inBakery=civicWorld.bakeryInside(player);lights.forEach((l,i)=>l.visible=i===2?inBakery&&!stored.bakery:inCafe&&!stored.cafe);
       if(!initialized){initialized=true;for(const c of customers.filter(c=>c.phase==='initialSeat')){if(reserve(c)&&payCafeCustomer(state,c,c.item))sit(c);else {c.phase='queue';queue.push(c);}}}
       if(service.pending&&service.pending.ticket!==seenTicket){seenTicket=service.pending.ticket;if(service.pending.status==='preparing')queue.unshift({player:true,ticket:seenTicket});else if(service.pending.status==='queued')queue.push({player:true,ticket:seenTicket});}
       // Guests advance one place at a time instead of stacking at the register.

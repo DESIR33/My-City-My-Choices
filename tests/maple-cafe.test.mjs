@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import * as THREE from 'three';
 const ctx=new Proxy({},{get:(_,k)=>k==='measureText'?()=>({width:1}):()=>{},set:()=>true}),document=globalThis.document={createElement:()=>({getContext:()=>ctx})};
-const {createCityMaterials}=await import('../assets/city-materials.js'),{createCivicWorld}=await import('../assets/civic-world.js'),{createCafeActivity}=await import('../assets/cafe-activity.js'),{createMapleCafe}=await import('../assets/maple-cafe.js'),{CAFE_GRID,cafeLayout,decodeCafeLight,storedCafeLight,setCafeHour}=await import('../assets/cafe-light.js'),{orderModel,biteModel,FOOD}=await import('../assets/cafe-food.js'),{CAFE_MENU,freshCityLife}=await import('../assets/city-rules.js'),{createFacadeKit}=await import('../assets/facade-kit.js');
+const {createCityMaterials}=await import('../assets/city-materials.js'),{createCivicWorld}=await import('../assets/civic-world.js'),{createCafeActivity}=await import('../assets/cafe-activity.js'),{createMapleCafe}=await import('../assets/maple-cafe.js'),{CAFE_LIGHT}=await import('../assets/cafe-light.js'),{grid:CAFE_GRID,layout:cafeLayout,decode:decodeCafeLight,surface:storedCafeLight,setHour:setCafeHour}=CAFE_LIGHT,{orderModel,biteModel,FOOD}=await import('../assets/cafe-food.js'),{CAFE_MENU,freshCityLife}=await import('../assets/city-rules.js'),{createFacadeKit}=await import('../assets/facade-kit.js');
 const file=name=>readFileSync(new URL('../assets/cafe/'+name,import.meta.url)),html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 function world(){
  const pbr=createCityMaterials(),visualKit={pbr,concrete:pbr.surface('concrete',0x888888),asphalt:pbr.surface('concrete',0x333333),brick:h=>pbr.surface('brick',h),masonry:h=>pbr.surface('stone',h),atmosphere:{registerGlow(){}}},scene=new THREE.Scene(),actors=[];
@@ -14,10 +14,10 @@ function world(){
 const triangles=g=>{let n=0;g.traverse(m=>{if(m.isMesh)n+=(m.geometry.index?.count||m.geometry.attributes.position.count)/3;});return n;};
 
 test('Every device gets the finished cafe, lighter on phones, and the plain furniture steps aside',()=>{
- const count={};for(const mobile of [false,true]){const w=world(),cafe=createMapleCafe({...w,document,mobile,load:async()=>false});assert.ok(cafe.group.parent&&cafe.shop.parent);assert.ok(cafe.classic.length>40&&cafe.classic.every(o=>!o.visible));assert.ok(w.civicWorld.classic.every(o=>o.visible),'the bakery keeps its own');count[mobile]=triangles(cafe.group);
+ const count={};for(const mobile of [false,true]){const w=world(),cafe=createMapleCafe({...w,document,mobile,load:async()=>false});assert.ok(cafe.group.parent&&cafe.shop.parent);assert.ok(cafe.classic.length>40&&cafe.classic.every(o=>!o.visible));assert.ok(w.civicWorld.bakeryClassic.every(o=>o.visible),'the bakery keeps its own');count[mobile]=triangles(cafe.group);
   const player=new THREE.Group();player.position.set(-300,0,0);cafe.update(player);assert.equal(cafe.group.visible,false,'not drawn from far away');player.position.set(-30,.21,-32);cafe.update(player);assert.equal(cafe.group.visible,true);}
  console.log('Cafe room triangles:',count);assert.ok(count.true<75000&&count.true<count.false*.45);assert.ok(count.false<230000);
- assert.match(html,/createMapleCafe\(\{[^}]*mobile:mobileGraphics\}\)/);assert.match(html,/without:'cafe'/);
+ assert.match(html,/createMapleCafe\(\{[^}]*mobile:mobileGraphics\}\)/);assert.match(html,/without:\['cafe','bakery'\]/);
 });
 
 test('If the finished cafe cannot be built, the plain one stays',()=>{
@@ -25,7 +25,7 @@ test('If the finished cafe cannot be built, the plain one stays',()=>{
 });
 
 test('The stored light belongs to the room as it is now, at full quality',()=>{
- const bake=JSON.parse(file('bake.json'));assert.equal(bake.layout,cafeLayout(world().civicWorld.furniture),'run node tools/bake-cafe-light.mjs after moving anything');assert.equal(bake.quality,'full');assert.ok(file('light.bin.gz').length<750000&&file('floor.webp').length<150000);
+ const bake=JSON.parse(file('bake.json'));assert.equal(bake.layout,cafeLayout(world().civicWorld.furniture),'run node tools/bake-shop-light.mjs cafe after moving anything');assert.equal(bake.quality,'full');assert.ok(file('light.bin.gz').length<750000&&file('floor.webp').length<150000);
  const {a,b}=decodeCafeLight(gunzipSync(file('light.bin.gz'))),{lo,size,cells:[nx,ny,nz]}=CAFE_GRID,at=(d,x,y,z)=>d[(Math.floor((z-lo[2])/size[2]*nz)*nx*ny+Math.floor((y-lo[1])/size[1]*ny)*nx+Math.floor((x-lo[0])/size[0]*nx))*4+3];
  assert.ok(at(a,-36,1.6,-34)>at(a,-33,1.6,-31.5),'brighter under a lamp');assert.ok(at(b,-30,1.2,-28)>at(b,-30,1.2,-39.5)*1.3,'daylight comes from the front');assert.throws(()=>decodeCafeLight(new ArrayBuffer(8)));
 });

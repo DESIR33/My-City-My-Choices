@@ -42,7 +42,7 @@ export function restoreCityLife(saved) {
   if(service&&typeof service==='object'){
     const n=v=>Number.isSafeInteger(v)&&v>=0?v:0;
     s.cafeService={nextTicket:Math.max(1,n(service.nextTicket)),pending:null,till:n(service.till),customerSales:n(service.customerSales),ledger:Array.isArray(service.ledger)?service.ledger.filter(r=>Number.isSafeInteger(r.price)&&r.price>0).slice(-30):[]};
-    const held=service.held;if(held&&CAFE_MENU.some(m=>m.id===held.id)&&Number.isFinite(held.remaining)&&held.remaining>0)s.cafeService.held={id:held.id,remaining:Math.min(35,held.remaining)};
+    const held=service.held;if(held&&[...CAFE_MENU,...BAKERY_MENU].some(m=>m.id===held.id)&&Number.isFinite(held.remaining)&&held.remaining>0)s.cafeService.held={id:held.id,remaining:Math.min(35,held.remaining)};
     const p=service.pending;
     if(p&&CAFE_MENU.some(m=>m.id===p.id)&&Number.isSafeInteger(p.ticket)&&['queued','preparing','ready'].includes(p.status))s.cafeService.pending={ticket:p.ticket,id:p.id,status:p.status,remaining:Number.isFinite(p.remaining)?Math.max(0,Math.min(12,p.remaining)):6};
   }
@@ -74,7 +74,7 @@ export function payCafeCustomer(state,customer,id){
 export function buyBakeryOrder(state,wallet,id,day=1){
   const item=BAKERY_MENU.find(m=>m.id===id);
   if(!item||!Number.isSafeInteger(wallet)||wallet<menuPrice(item))return {ok:false,state,wallet,reason:'You need enough wallet cash before an order can be prepared.'};
-  return {ok:true,wallet:wallet-menuPrice(item),item,state:{...state,bakerySpent:(state.bakerySpent||0)+menuPrice(item),bakeryReceipts:[...(state.bakeryReceipts||[]),{id:item.id,name:item.name,price:menuPrice(item),day}].slice(-30)}};
+  return {ok:true,wallet:wallet-menuPrice(item),item,state:{...state,bakerySpent:(state.bakerySpent||0)+menuPrice(item),bakeryReceipts:[...(state.bakeryReceipts||[]),{id:item.id,name:item.name,price:menuPrice(item),day}].slice(-30),cafeService:{...(state.cafeService||freshCityLife().cafeService),held:{id:item.id,remaining:35}}}};
 }
 export function recordCrash(state,vehicle,impactSpeed){
   if(!vehicle?.id||!Number.isFinite(impactSpeed)||impactSpeed<1.2||state.incidents.some(i=>i.vehicleId===vehicle.id&&['dispatched','attending'].includes(i.status)))return {ok:false,state};
