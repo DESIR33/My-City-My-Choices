@@ -52,5 +52,7 @@ export function createCityAudio({Context=globalThis.AudioContext||globalThis.web
  }
  async function setBackground(value){background=!!value;if(background)stopHousehold();last=null;travel=0;apply();if(background&&ctx){try{await ctx.suspend();}catch{}}}
  function dispose(){disposed=true;ready=false;for(const l of Object.values(loops)){l.source.stop();l.source.disconnect();l.filter.disconnect();l.gain.disconnect();l.pan?.disconnect();}for(const v of voices){try{v.stop();}catch{}}voices.clear();houseVoices.clear();if(ctx)ctx.close().catch(()=>{});}
- return {unlock,update,cue,horn,vehicleSignal,householdEffect,setSettings,setBackground,dispose,get settings(){return {...settings}},get status(){return failed?'unavailable':!Context?'unsupported':ready?'ready':'waiting'},get voiceCount(){return voices.size}};
+ // Seconds until the next beat of the dance tune, or 0 when it cannot be heard. A beat is two entries of the tune.
+ const untilBeat=()=>ready&&ctx&&tuneStep&&!settings.muted&&!background?clamp(tuneAt-ctx.currentTime+(tuneStep%2?STEP:0),0,STEP*2):0;
+ return {unlock,update,untilBeat,cue,horn,vehicleSignal,householdEffect,setSettings,setBackground,dispose,get settings(){return {...settings}},get status(){return failed?'unavailable':!Context?'unsupported':ready?'ready':'waiting'},get voiceCount(){return voices.size}};
 }

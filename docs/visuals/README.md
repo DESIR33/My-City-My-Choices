@@ -301,3 +301,9 @@ Top: sitting at a bakery table before the fix (the plain bakery of that time). B
 Rows: walking before, walking after, running before, running after. Same moments, same speed.
 
 ![Walking and running before and after](walking-stride.webp)
+
+## Dancing at the school dance
+
+Top: Clara shows a pattern, and the last dance with other guests. Bottom, phone: watching, a hint, and the last dance.
+
+![Dancing with Clara](school-dance-dancing.webp)
