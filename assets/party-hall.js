@@ -5,8 +5,9 @@ import {decorateHall,decorateDoor} from './party-decor.js';
 import {loadRoomLight,lightPeople} from './party-light.js';
 import {dressGuest} from './party-dress.js';
 import {createFloorMirror} from './party-mirror.js';
+import {createDancer,together} from './dance-moves.js';
 const PHOTO_Z=-4.4,X=2600,Z=60,W=16,D=13,H=5.4,FLOOR=.1,at=(x,z)=>Object.freeze({x:X+x,z:Z+z});
-export const PARTY_HALL=Object.freeze({name:'Maple Hall',x:X,z:Z,door:Object.freeze({x:18,z:42.2}),inside:at(0,3.9),exit:at(0,6),photo:at(0,PHOTO_Z)});
+export const PARTY_HALL=Object.freeze({name:'Maple Hall',x:X,z:Z,door:Object.freeze({x:18,z:42.2}),inside:at(0,3.9),exit:at(0,6),photo:at(0,PHOTO_Z),dance:at(0,.5)});
 const LEFT=-Math.PI/2,RIGHT=Math.PI/2,SEAT=.465;
 const CHAIRS=[[-6.6,1.95,RIGHT],[-6.6,3.75,RIGHT],[6.6,1.95,LEFT],[6.6,3.75,LEFT]];
 // The banquet table, then a small round one between each pair of chairs.
@@ -78,6 +79,17 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
   const x=mx-dz*side*back-dx*.75,z=mz+dx*side*back-dz*.75;
   return {position:[Math.min(X+W/2-.4,Math.max(X-W/2+.4,x)),FLOOR+1.5,Math.min(Z+D/2-.4,Math.max(Z-D/2+.4,z))],target:[mx+dx*.12,FLOOR+(aspect<.8?.55:.84),mz+dz*.12],fov:aspect<.8?58:44};
  }
+ // The player and the host side by side on the floor, facing the room. The standing guests join in for the last dance.
+ function dance(player){
+  const spot=PARTY_HALL.dance,was={x:player.position.x,z:player.position.z,turn:player.rotation.y,look:player.userData.character.lookAt},moved=[],back=[];
+  const start=(a,x,z,heading)=>{a.position.x=x;a.position.z=z;a.rotation.y=heading;settle(a);const d=a.userData.character;d.lookAt=null;return d.ready?d.dance=createDancer(a,d):null;};
+  const lead=start(player,spot.x-.85,spot.z,.18),host=(id,x,z,h)=>{const a=actors.get(id);if(!a)return null;const d=a.userData.character;moved.push([id,d.interactive]);d.interactive=false;return start(a,x,z,h);},clara=host('clara',spot.x+.85,spot.z,-.18);
+  for(const id of ['chat-1','chat-2']){const g=list.find(g=>g.id===id);if(g&&actors.has(id))back.push([id,g]);}
+  let followers=null;const all=()=>[lead,clara,...(followers||[])].filter(Boolean);
+  return {get dancing(){return clara?.current?clara.left:0;},clear(){for(const d of all())d.clear();},host(moves,wait){clara?.add(moves,wait);},both(move,wait){clara?.clear();lead?.add(move,wait);clara?.add(move,wait);},
+   everyone(moves,wait){followers??=back.map(([id,g],i)=>host(id,g.x,g.z,.3-i*.1));together(all(),moves,wait);},
+   end(){for(const a of [player,...actors.values()]){const d=a.userData.character;d.dance?.release();d.dance=null;}for(const [id,talks] of moved){place(actors.get(id),list.find(g=>g.id===id));actors.get(id).userData.character.interactive=talks;}player.position.x=was.x;player.position.z=was.z;player.rotation.y=was.turn;player.userData.character.lookAt=was.look;settle(player);}};
+ }
  // Gathers the host and two guests around her under the arch. Returns the way back.
  function pose(player){
   const spot=PARTY_HALL.photo,moved=[];lively(player,'photo');player.position.set(spot.x,FLOOR,spot.z);player.rotation.y=0;settle(player);
@@ -86,5 +98,5 @@ export function createPartyHall({scene,characters,groundSurfaces,mobile=false}){
  }
  const lamps=[[-4.8,-2.6],[0,-3.4],[4.8,-2.6],[-4.8,2.4],[0,1.6],[4.8,2.4]].map(([x,z])=>({x:X+x,y:H-1.6,z:Z+z,power:24}));
  return {root,guests:list,furniture,contains,interior,blocked,update,pose,shown:()=>[...actors.values()].filter(a=>a.visible),actor:id=>actors.get(id),lampRoom:()=>({key:'party-hall',lamps}),
-  safePoint:p=>contains(p)?{...PARTY_HALL.door}:null,photoView,talk,talkView};
+  safePoint:p=>contains(p)?{...PARTY_HALL.door}:null,photoView,talk,talkView,dance,center:PARTY_HALL.dance};
 }

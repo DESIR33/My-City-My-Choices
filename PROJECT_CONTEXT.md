@@ -6,9 +6,11 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `planted-feet-street` branch, stacked on `wall-camera`, matches everyone's steps to their speed; see [Steps that match the speed](#2026-12-31-steps-that-match-the-speed).
+The proposed `party-dancing` branch adds dancing to the school dance; see [Dancing at the school dance](#2026-12-31-dancing-at-the-school-dance).
 
-The proposed `wall-camera` branch (PR #125) keeps the camera out of a seated player's head; see [Camera behind a seated player](#2026-12-30-camera-behind-a-seated-player).
+Merged 2026-12-31 (PR #126): `planted-feet-street` matches everyone's steps to their speed; see [Steps that match the speed](#2026-12-31-steps-that-match-the-speed).
+
+Merged 2026-12-31 (PR #125): `wall-camera` keeps the camera out of a seated player's head; see [Camera behind a seated player](#2026-12-30-camera-behind-a-seated-player).
 
 Merged 2026-12-30 (PR #124): `bakery-for-everyone` gives every device the finished Maple Bakery with a baker, guests, stored light and real food; see [Maple Bakery for every device](#2026-12-30-maple-bakery-for-every-device).
 
@@ -485,6 +487,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `street-water.js` | New-look puddles, damp film, raindrop rings and on-screen reflections; street-water tests |
 | `maple-cafe.js`, `cafe-light.js`, `cafe-food.js` | The cafe for every look: building, stored light by hour, guests' faces, and a model per menu item; maple-cafe/cafe-service/civic-interiors tests |
 | `cafe-shift.js`, `cafe-counter.js` | The cafe shift: rules (customers, recipes, change, pay) and the counter views, panels and staging; `freshShift`/`restoreShift` live in `city-rules.js`; `assets/cafe/menu.webp` comes from `tools/render-food-menu.mjs`; cafe-shift/cafe-counter tests |
+| `party-dance.js`, `dance-moves.js`, `dance-floor.js` | Dancing at Maple Hall: pattern rules by age, the moves on any body, and the panel; the staging is `dance()` in `party-hall.js`; party-dance tests |
 | `stride.js` | Step rate and step length for walking and running, measured from each body's own clips; stride tests |
 | `maple-shop.js`, `shop-light.js` | Shared by both food shops: the finished shop in every look, and its stored light |
 | `maple-bakery.js`, `bakery-light.js`, `bakery-people.js` | The bakery for every look, its light settings, the baker and guests; maple-bakery tests |
@@ -701,6 +704,19 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-31: Dancing at the school dance
+
+- Request / reason: owner said "merge both and continue". PRs #125 and #126 were merged. The last item on the offered list was that nobody could dance at the school dance.
+- Result and status: implemented on branch `party-dancing` from `main` `8f3e3fe`, proposed for merge. Not merged or published.
+- What it does: a "Dance with Clara" spot on the floor of Maple Hall. She dances a repeating pattern while its signs light up, and the player taps what comes next. Each right move is danced by both, on the beat of the hall's tune when it can be heard. After three patterns the standing guests join in (not on phones, which have no standing pair).
+- Learning: finding and continuing a repeating pattern. Builder's third dance and Planner's second and third ask which move lands on a later count (11 to 34), which is division with a remainder. Two hints, no clock and no score. Not recorded in the learning engine, which has no pattern skill.
+- Affected files / systems: new `assets/party-dance.js`, `dance-moves.js`, `dance-floor.js`, `tests/party-dance.test.mjs`; `party-hall.js`, `characters.js` (a dancing body keeps its own pose and facing), `city-audio.js` (`untilBeat`), `index.html`, `docs/visuals/`.
+- Decisions: optional, not part of the quest list and never paid, so the rule of one reward per attendance is untouched. Guests who still wait to talk come first in the prompt, so Clara has to be greeted before she offers a dance. Every move ends where it began. No new downloads: the moves are computed.
+- State/save/migration or compatibility impact: none. A reload while dancing returns to the door like the rest of the visit.
+- Validation actually run: `npm test` 378/378. In the running game, all three dances with deliberate mistakes: by tap at 1024x768 (Sprout) and 375x667 (Builder, Sprout), by click at 960x540 (Planner, Builder); wallet and visit unchanged; everyone back in place after finishing and after stopping halfway. The whole dance quest by tap, after a prompt-order fault it had caught was fixed.
+- Cost / limits: script only. The beat was not checked by ear, and there was no device check.
+- Remaining work / decisions: whether a pattern skill should join the parent report.
 
 ### 2026-12-31: Steps that match the speed
 
