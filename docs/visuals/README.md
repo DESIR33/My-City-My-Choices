@@ -289,3 +289,9 @@ Top row: the default computer picture before. Second row: after. Bottom: orderin
 and carrying it (phone profile), and the bakery at 9:30 PM. Full game, software renders.
 
 ![Maple Bakery before and after](maple-bakery.webp)
+
+## Camera behind a seated player
+
+Top: sitting at a bakery table before the fix (the plain bakery of that time). Bottom: the same seat and directions after.
+
+![Seated camera before and after](sitting-camera.webp)

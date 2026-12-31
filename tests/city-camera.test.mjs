@@ -17,3 +17,11 @@ console.log('Camera passed: thin walls, doorway gaps, real mesh heights, orbit s
 const hill=cameraTerrainLimit({x:0,y:2,z:0},{x:6,y:2,z:0},x=>x>3?3:0);assert(hill.x<=3&&hill.occluded,'Rising terrain cannot swallow the camera');assert.equal(cameraTerrainLimit(anchor,desired,()=>0).occluded,undefined);
 
 const nearWall={x:0,y:1.3,z:-2.59};assert.equal(cameraSegmentHit(nearWall,{x:0,y:2,z:0},wall),null,'An anchor touching the expanded wall can move away');assert.equal(cameraSegmentHit(nearWall,{x:0,y:2,z:-6},wall),0,'An anchor touching the wall cannot pass through to its far side');
+
+// A chair back touches the head of whoever sits in it. It must not hold the camera there, while a real wall still does.
+const sitter={x:0,y:1.31,z:0},chairBack={minX:-.31,maxX:.31,minY:.81,maxY:1.44,minZ:-.3,maxZ:-.19},behind={x:0,y:2.36,z:-2.7},seated=createCameraWorld([chairBack]);
+assert(!seated.resolve(sitter,behind).occluded,'The chair you sit in does not block the view from behind');
+const backWall={minX:-3,maxX:3,minY:.2,maxY:4,minZ:-1.3,maxZ:-1.1},stopped=createCameraWorld([chairBack,backWall]).resolve(sitter,behind);assert(stopped.occluded&&stopped.z>-.89&&stopped.z<-.5,'A wall behind the chair still stops the camera');
+assert.equal(createCameraWorld([{...chairBack,maxY:3}]).resolve(sitter,behind).occluded,true,'Something taller than the player still blocks');
+assert.equal(createCameraWorld([{...chairBack,minZ:-1.6,maxZ:-1.4,minY:.2,maxY:1.9}]).resolve(sitter,behind).occluded,true,'Furniture further away still blocks');
+assert(!createCameraWorld([{...chairBack,minX:-1.2,maxX:1.2,minZ:-.43,maxZ:-.32}]).resolve(sitter,behind).occluded,'Nor does the back of a deep sofa');
