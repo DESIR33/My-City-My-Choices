@@ -5,6 +5,7 @@ float shopHash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p
 float shopNoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(shopHash(i),shopHash(i+vec3(1,0,0)),f.x),mix(shopHash(i+vec3(0,1,0)),shopHash(i+vec3(1,1,0)),f.x),f.y),mix(mix(shopHash(i+vec3(0,0,1)),shopHash(i+vec3(1,0,1)),f.x),mix(shopHash(i+vec3(0,1,1)),shopHash(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
+// Phones (SHOP_LITE) skip the finest layers on the largest surfaces.
 // Each sets diffuseColor and shopRough. Fine detail fades before it gets smaller than a pixel.
 export const SURFACES=Object.freeze({
  // Dark where the oven reached it, pale underneath, a little blistered, with a dusting of flour on top.
@@ -23,15 +24,27 @@ export const SURFACES=Object.freeze({
  diffuseColor.rgb*=.92+.1*shopHash(vec3(floor(p),1.));diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.1*far*(1.-smoothstep(.0,.014,min(e.x,e.y)))),vec3(.47,.44,.39),line*.8);shopRough=mix(.15,.9,line);`,
  // Upholstery: soft ribs with worn and shaded patches.
  fabric:`float near=1.-smoothstep(.0015,.005,length(fwidth(vRoomAt)));vec3 r=sin(vRoomAt*620.),n=abs(vRoomFacing);float rib=r.x*r.z*n.y+r.x*r.y*n.z+r.z*r.y*n.x;
- diffuseColor.rgb*=(.86+.24*shopNoise(vRoomAt*7.))*(.95+.1*shopNoise(vRoomAt*46.))*(1.+.16*rib*near);shopRough=.94;`,
+ diffuseColor.rgb*=(.86+.24*shopNoise(vRoomAt*7.))*(1.+.16*rib*near);
+#ifndef SHOP_LITE
+ diffuseColor.rgb*=.95+.1*shopNoise(vRoomAt*46.);
+#endif
+shopRough=.94;`,
  // Hand-knotted rug: a faded diamond pattern in slightly uneven yarn.
  rug:`vec2 q=vRoomAt.xz/.46,d=abs(fract(vec2(q.x+q.y,q.x-q.y))-.5);float wide=length(fwidth(q)),edge=smoothstep(.035+wide,.0,abs(max(d.x,d.y)-.42)),dot2=1.-smoothstep(.07,.1+wide,max(d.x,d.y)),near=1.-smoothstep(.0015,.005,length(fwidth(vRoomAt)));
- float worn=shopNoise(vRoomAt*3.1),yarn=shopNoise(vec3(vRoomAt.x*24.,0.,vRoomAt.z*150.));diffuseColor.rgb*=(.8+.3*worn)*(.9+.2*mix(.5,yarn,1.-smoothstep(.003,.012,length(fwidth(vRoomAt)))));
+ float worn=shopNoise(vRoomAt*3.1),yarn=.5;
+#ifndef SHOP_LITE
+ yarn=shopNoise(vec3(vRoomAt.x*24.,0.,vRoomAt.z*150.));
+#endif
+ diffuseColor.rgb*=(.8+.3*worn)*(.9+.2*mix(.5,yarn,1.-smoothstep(.003,.012,length(fwidth(vRoomAt)))));
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.44,.29),(edge*.24+dot2*.2)*(.2+.9*worn));diffuseColor.rgb*=1.+.14*near*sin(vRoomAt.x*620.)*sin(vRoomAt.z*620.);shopRough=.97;`,
  // Oil paint on canvas: long uneven strokes that shift the colour a little.
  brushed:`vec3 q=vRoomAt*vec3(11.,46.,11.);float a=shopNoise(q),b=shopNoise(q*2.7+9.),c=shopNoise(vRoomAt*8.);diffuseColor.rgb*=vec3(.8,.82,.86)+vec3(.42,.36,.27)*(.45*a+.25*b+.3*c);shopRough=.5+.3*b;`,
  // Hand-finished plaster, only just uneven.
- plastered:`float a=shopNoise(vRoomAt*1.7),b=shopNoise(vRoomAt*vec3(9.,6.,9.));diffuseColor.rgb*=.95+.06*a+.035*b;shopRough=.88;`
+ plastered:`shopRough=.88;
+#ifndef SHOP_LITE
+ diffuseColor.rgb*=.95+.06*shopNoise(vRoomAt*1.7)+.035*shopNoise(vRoomAt*vec3(9.,6.,9.));
+#endif
+`
 });
 export function shopSurface(shader,kind){
  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nfloat shopRough;'+NOISE).replace('#include <color_fragment>','#include <color_fragment>\n{'+SURFACES[kind]+'}').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=shopRough;');

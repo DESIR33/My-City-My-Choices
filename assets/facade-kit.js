@@ -30,7 +30,7 @@ export function solidSpans(from,to,openings,y){
  return spans;
 }
 // Drawing tools for buildings with walls along x or z. Pieces that share a material merge by `chunk`.
-export function createFacadeKit({visualKit,name='Facade'}){
+export function createFacadeKit({visualKit,name='Facade',lite=false}){
  const parts=new Map(),panes=[],extras=[],shade=new THREE.Color();let seed=1,chunk='',glassStyle=buildingGlass(1);
  const plain=(label,roughness,metalness=0)=>new THREE.MeshStandardMaterial({name:label,color:0xffffff,roughness,metalness,vertexColors:true});
  const materials={paint:plain('Painted timber',.5),metal:plain('Metalwork',.5,.5),cloth:plain('Awning canvas',.92),plaster:plain('Plaster',.9),leaf:plain('Window box planting',.85),inside:Object.assign(plain('Lamplit interior',.85),{envMapIntensity:.4}),
@@ -46,7 +46,7 @@ export function createFacadeKit({visualKit,name='Facade'}){
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+ROOM_SHADE).replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*='+Object.values(ROOM_LAMPS).map(r=>'roomCorners('+glslBox(r.box)+')').join('*')+';');
   if(shine)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n#if defined(RE_IndirectSpecular)\n radiance=mix(radiance,dot(radiance,vec3(.3333))*vec3(1.16,1.,.78),.85)*'+shine.toFixed(2)+';\n#endif');shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(.19,.163,.12)*roomGlow;');};m.customProgramCacheKey=()=>'lamplit-room'+shine;}
  {const lit=materials.floor.onBeforeCompile;materials.floor.onBeforeCompile=shader=>{lit(shader);plankFloor(shader);};materials.floor.customProgramCacheKey=()=>'lamplit-planks';}
- for(const kind of Object.keys(SURFACES)){const m=materials[kind],lit=m.onBeforeCompile;m.onBeforeCompile=shader=>{lit(shader);shopSurface(shader,kind);};m.customProgramCacheKey=()=>'lamplit-'+kind;}
+ for(const kind of Object.keys(SURFACES)){const m=materials[kind],lit=m.onBeforeCompile;if(lite)m.defines={...m.defines,SHOP_LITE:''};m.onBeforeCompile=shader=>{lit(shader);shopSurface(shader,kind);};m.customProgramCacheKey=()=>'lamplit-'+kind;}
  // Lap siding: every board darkens towards the lip above it, and leans out a little at its foot. The pattern
  // fades to its average before boards get as small as a pixel, so distant walls don't shimmer.
  materials.boards=plain('Lap siding',.62);materials.boards.onBeforeCompile=shader=>{

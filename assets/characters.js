@@ -442,8 +442,11 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
   // Sidewalk walkers are capped by their own pool, so they are drawn on top of everyone else's limit.
   function detailedNear(player,previewTime=0) {
     const near=actors.filter(actor=>(actor.visible||(actor===player&&previewTime>0))&&actor.userData.character.ready&&(!player||actor.position.distanceTo(player.position)<=detailDrawRadius)).sort((a,b)=>a===player?-1:b===player?1:!player?0:a.position.distanceToSquared(player.position)-b.position.distanceToSquared(player.position));
-    const walking=near.filter(a=>a.userData.character.walker);
-    return new Set([...near.filter(a=>!a.userData.character.walker).slice(0,detailDrawLimit),...walking]);
+    const walking=near.filter(a=>a.userData.character.walker),others=near.filter(a=>!a.userData.character.walker);
+    // `lively` marks everyone in the finished room around the player. They stand in plain view, so they come before
+    // people out in the street, and a full cafe may go a little over the limit rather than show stand-ins.
+    const room=player?.userData.character?.lively?others.filter(a=>a.userData.character.lively).slice(0,Math.ceil(detailDrawLimit*1.75)):[];
+    return new Set([...room,...others.filter(a=>!room.includes(a)).slice(0,Math.max(0,detailDrawLimit-room.length)),...walking]);
   }
   // Load a hidden walker while nothing else is loading. True once it can be shown.
   function prepare(actor,player) {
