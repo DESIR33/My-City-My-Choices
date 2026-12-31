@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `baking-shift` branch adds a baking shift at the bakery and a fractions skill; see [A baking shift at Maple Bakery](#2026-12-31-a-baking-shift-at-maple-bakery).
+The proposed `bakery-realism` branch makes Maple Bakery look like a working bakery; see [A working bakery](#2026-12-31-a-working-bakery).
+
+Merged 2026-12-31 (PR #128): `baking-shift` adds a baking shift at the bakery and a fractions skill; see [A baking shift at Maple Bakery](#2026-12-31-a-baking-shift-at-maple-bakery).
 
 Merged 2026-12-31 (PR #127): `party-dancing` adds dancing to the school dance; see [Dancing at the school dance](#2026-12-31-dancing-at-the-school-dance).
 
@@ -492,6 +494,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `bake-shift.js`, `bakery-counter.js`, `learning/generators/kitchen.js` | The baking shift: rules in twelfths of a cup, the panels and staging, and the `fractions.measure` skill; bake-shift/bakery-counter tests |
 | `party-dance.js`, `dance-moves.js`, `dance-floor.js` | Dancing at Maple Hall: pattern rules by age, the moves on any body, and the panel; the staging is `dance()` in `party-hall.js`; party-dance tests |
 | `stride.js` | Step rate and step length for walking and running, measured from each body's own clips; stride tests |
+| `shop-surfaces.js` | Bread crust, sawn timber and marble for the food shops, worked out in the shader; bakery-realism tests |
 | `maple-shop.js`, `shop-light.js` | Shared by both food shops: the finished shop in every look, and its stored light |
 | `maple-bakery.js`, `bakery-light.js`, `bakery-people.js` | The bakery for every look, its light settings, the baker and guests; maple-bakery tests |
 | `civic-interiors.js` | New-look furniture, counters, food and fittings for the cafe and bakery; civic-interiors tests |
@@ -707,6 +710,19 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-31: A working bakery
+
+- Request / reason: owner asked to merge PR #128 and add more realism to the bakery. Close views showed bread like plastic, no equipment, bare space, flat surfaces and a baker in a plain sweater.
+- Result and status: implemented on branch `bakery-realism` from `main` `de63d3d`, proposed for merge. Not merged or published. PR #128 is merged.
+- What it does: crusted bread (tins, round loaves, baguettes in baskets), a deck oven with hood, mixer, tray rack and flour on a tiled floor, a back counter with trays and tools, a bread table, a marble counter, price cards, a chalkboard that lists the real menu, clearer front glass (shared with the cafe), and an apron and cap for the baker.
+- Affected files / systems: new `assets/shop-surfaces.js`, `tests/bakery-realism.test.mjs`; `civic-interiors.js`, `facade-kit.js` (three materials), `civic-world.js` (four colliders, glass), `bakery-people.js`, `maple-shop.js`, `assets/bakery/` (new stored light), `docs/visuals/`.
+- Also fixed: wall signs in both food shops ignored the room's stored light and were nearly unreadable in the evening.
+- Decisions: the apron is cut to the posed body when the baker is made, so it cannot sink into the clothes. The bread table stands beside the central aisle, which an existing test keeps open. The oven is not usable. Its window does not light the room.
+- State/save/migration or compatibility impact: none in the save. The new furniture is solid, so a save made on one of those spots relies on the existing safe-position handling, which was not tested here.
+- Validation actually run: `npm test` 390/390. Light baked at full quality with the final furniture; afterwards the oven's finish was already final, and only the flat chalkboard moved 0.7 m along its wall. In the running game: day, evening and touch views, a full Builder baking shift by tap at tablet size, a purchase, all 71 seats' camera views, and the cafe by day.
+- Cost / limits: no new downloads beyond the same-size light files. The room is about 220,000 triangles on computers (was 159,000) and 66,000 on phones (was 55,000, limit 75,000). Frame rate was not measured and no real device was used. New look with the full city was not checked.
+- Remaining work / decisions: check on a real iPhone and iPad.
 
 ### 2026-12-31: A baking shift at Maple Bakery
 

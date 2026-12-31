@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {plankFloor} from './ground-detail.js';
+import {SURFACES,shopSurface} from './shop-surfaces.js';
 import {ROOM_LAMPS,roomGlow} from './room-lamps.js';
 import {createRoomGlass,roomPane,roomPanesGeometry,buildingGlass} from './room-windows.js';
 // Real rooms darken where walls, floor and ceiling meet. Contact shading only reaches about a metre on screen,
@@ -36,14 +37,16 @@ export function createFacadeKit({visualKit,name='Facade'}){
   blue:new THREE.MeshStandardMaterial({name:'Police lamps',color:0x4f83d8,emissive:0x2f6fe0,emissiveIntensity:.25,roughness:.25}),
   lamp:new THREE.MeshStandardMaterial({name:'Building lamps',color:0xfff0cc,emissive:0xffc278,emissiveIntensity:.05,roughness:.4})};
  Object.assign(materials,{satin:Object.assign(plain('Lamplit varnish and glaze',.38),{envMapIntensity:.45}),steel:Object.assign(plain('Lamplit polished metal',.28,.85),{envMapIntensity:.9}),glass:new THREE.MeshStandardMaterial({name:'Display glass',color:0xe6f2ee,transparent:true,opacity:.13,roughness:.05,depthWrite:false,side:THREE.DoubleSide,vertexColors:true}),
+  crust:Object.assign(plain('Bread crust',.75),{envMapIntensity:.35}),timber:Object.assign(plain('Lamplit timber',.5),{envMapIntensity:.4}),marble:Object.assign(plain('Lamplit marble',.2),{envMapIntensity:.6}),
   floor:Object.assign(plain('Lamplit floorboards',.52),{envMapIntensity:.4}),shade:new THREE.MeshStandardMaterial({name:'Lit lampshade',color:0xe6cf9f,emissive:0xffb866,emissiveIntensity:.5,roughness:.9,side:THREE.DoubleSide}),bulb:new THREE.MeshStandardMaterial({name:'Lit bulbs',color:0xfff0d8,emissive:0xffcf8f,emissiveIntensity:2.6,roughness:.4})});
  // Rooms glow a little from their own lamps, tinted by each surface's colour, so they read warm from the street.
  // The captured light only knows the sky and street, so glossy things indoors reflect a dimmer, lamp-coloured version.
- for(const [m,shine] of [[materials.inside,0],[materials.satin,.4],[materials.floor,.35],[materials.steel,.8]]){m.onBeforeCompile=shader=>{shader.uniforms.roomGlow=roomGlow;
+ for(const [m,shine] of [[materials.inside,0],[materials.satin,.4],[materials.floor,.35],[materials.crust,.3],[materials.timber,.35],[materials.marble,.5],[materials.steel,.8]]){m.onBeforeCompile=shader=>{shader.uniforms.roomGlow=roomGlow;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRoomAt;varying vec3 vRoomFacing;').replace('#include <begin_vertex>','#include <begin_vertex>\n vRoomAt=position;vRoomFacing=normal;');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+ROOM_SHADE).replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*='+Object.values(ROOM_LAMPS).map(r=>'roomCorners('+glslBox(r.box)+')').join('*')+';');
   if(shine)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n#if defined(RE_IndirectSpecular)\n radiance=mix(radiance,dot(radiance,vec3(.3333))*vec3(1.16,1.,.78),.85)*'+shine.toFixed(2)+';\n#endif');shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(.19,.163,.12)*roomGlow;');};m.customProgramCacheKey=()=>'lamplit-room'+shine;}
  {const lit=materials.floor.onBeforeCompile;materials.floor.onBeforeCompile=shader=>{lit(shader);plankFloor(shader);};materials.floor.customProgramCacheKey=()=>'lamplit-planks';}
+ for(const kind of Object.keys(SURFACES)){const m=materials[kind],lit=m.onBeforeCompile;m.onBeforeCompile=shader=>{lit(shader);shopSurface(shader,kind);};m.customProgramCacheKey=()=>'lamplit-'+kind;}
  // Lap siding: every board darkens towards the lip above it, and leans out a little at its foot. The pattern
  // fades to its average before boards get as small as a pixel, so distant walls don't shimmer.
  materials.boards=plain('Lap siding',.62);materials.boards.onBeforeCompile=shader=>{
