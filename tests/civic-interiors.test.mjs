@@ -44,7 +44,7 @@ test('the ticket board and cups the cafe moves are never covered',()=>{
  for(const [x,y,z] of [[-25,1.47,-38.2],[-38,1.5,-96.4],[-26.5,1.47,-38.45]]){const hit=all.filter(({p})=>Math.abs(p.x-x)<.2&&p.y>1.41&&p.y<1.7&&Math.abs(p.z-z)<.14);assert.equal(hit.length,0,`an order at ${x} meets ${hit[0]?.name}`);}
 });
 test('the fittings stay inside their budget and use lamplit materials indoors',()=>{
- let triangles=all.length/3,meshes=0;built.group.traverse(m=>meshes+=!!m.isMesh);console.log('Interiors:',triangles,'triangles,',meshes,'meshes');assert.ok(triangles<420000,String(triangles));assert.ok(meshes<46,String(meshes));
+ let triangles=all.length/3,meshes=0;built.group.traverse(m=>meshes+=!!m.isMesh);console.log('Interiors:',triangles,'triangles,',meshes,'meshes');assert.ok(triangles<440000,String(triangles));assert.ok(meshes<56,String(meshes));
 });
 test('classic counter pieces are listed once, and people and service props are not',()=>{
  const list=[...civic.classic,...civic.cafeClassic,...civic.bakeryClassic,...cafe.cafeClassic,...cafe.bakeryClassic];assert.equal(new Set(list).size,list.length);assert.ok(!list.includes(cafe.cashier));assert.doesNotMatch(read('index.html'),/buildCivicInteriors/,'the finished shops build their own rooms');

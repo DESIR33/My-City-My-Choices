@@ -73,8 +73,8 @@ export function buildCivicExteriors({visualKit,document=globalThis.document,only
   for(const [x,z] of [[2,1],[6.5,3.6]]){const g=new THREE.CylinderGeometry(.13,.13,1.2,10);g.translate(s.x+x*k,R+.6,mid+z);kit.shape('metal',0x6d7371,g,.8);}
   // Inside: plaster and panelling on the wall line the furniture already stands against.
   const top=s.ceiling,wide=s.w-.6;kit.box('inside',0xe9e2d4,s.x,top,mid,s.w-.32,.1,s.d-.2,1,1,true);
-  for(const e of [-1,1]){const x=s.x+e*(half-.23);kit.box('inside',s.plaster,x,1.3,mid,.14,top-1.3,s.d-.16,.96,1);kit.box('inside',s.panel,x,F,mid,.14,1.09,s.d-.16,.8,1);}
-  const inner=back+.23;kit.box('inside',s.plaster,s.x,1.3,inner,wide+.2,top-1.3,.14,.96,1);kit.box('inside',s.panel,s.x,F,inner,wide+.2,1.09,.14,.8,1);
+  for(const e of [-1,1]){const x=s.x+e*(half-.23);kit.box('plastered',s.plaster,x,1.3,mid,.14,top-1.3,s.d-.16,.96,1);kit.box('inside',s.panel,x,F,mid,.14,1.09,s.d-.16,.8,1);}
+  const inner=back+.23;kit.box('plastered',s.plaster,s.x,1.3,inner,wide+.2,top-1.3,.14,.96,1);kit.box('inside',s.panel,s.x,F,inner,wide+.2,1.09,.14,.8,1);
   // Thread & Sole already has its own textured oak flooring under the runner.
   if(s.id!=='clothing'){
    // Boards butt together: a real gap is thinner than a pixel and only shimmers. Tone and staggered ends show the planks.

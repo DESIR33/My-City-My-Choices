@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `bakery-realism` branch makes Maple Bakery look like a working bakery; see [A working bakery](#2026-12-31-a-working-bakery).
+The proposed `shop-realism` branch adds wall tile, panelling, woven cloth and better staff clothes to both food shops; see [Real surfaces in the cafe and bakery](#2026-12-31-real-surfaces-in-the-cafe-and-bakery).
+
+Merged 2026-12-31 (PR #129): `bakery-realism` makes Maple Bakery look like a working bakery; see [A working bakery](#2026-12-31-a-working-bakery).
 
 Merged 2026-12-31 (PR #128): `baking-shift` adds a baking shift at the bakery and a fractions skill; see [A baking shift at Maple Bakery](#2026-12-31-a-baking-shift-at-maple-bakery).
 
@@ -494,7 +496,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `bake-shift.js`, `bakery-counter.js`, `learning/generators/kitchen.js` | The baking shift: rules in twelfths of a cup, the panels and staging, and the `fractions.measure` skill; bake-shift/bakery-counter tests |
 | `party-dance.js`, `dance-moves.js`, `dance-floor.js` | Dancing at Maple Hall: pattern rules by age, the moves on any body, and the panel; the staging is `dance()` in `party-hall.js`; party-dance tests |
 | `stride.js` | Step rate and step length for walking and running, measured from each body's own clips; stride tests |
-| `shop-surfaces.js` | Bread crust, sawn timber and marble for the food shops, worked out in the shader; bakery-realism tests |
+| `shop-surfaces.js` | Bread crust, timber, marble, wall tile, upholstery, rugs, painted canvas and plaster for the shops, worked out in the shader; bakery-realism tests |
 | `maple-shop.js`, `shop-light.js` | Shared by both food shops: the finished shop in every look, and its stored light |
 | `maple-bakery.js`, `bakery-light.js`, `bakery-people.js` | The bakery for every look, its light settings, the baker and guests; maple-bakery tests |
 | `civic-interiors.js` | New-look furniture, counters, food and fittings for the cafe and bakery; civic-interiors tests |
@@ -710,6 +712,19 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-31: Real surfaces in the cafe and bakery
+
+- Request / reason: owner asked to merge PR #129 and keep adding realism to the cafe and the bakery. Close views of the cafe showed slab walls, flat rugs and upholstery, plain brown tabletops, a bare espresso machine and staff in ordinary clothes.
+- Result and status: implemented on branch `shop-realism` from `main` `ce049b6`, proposed for merge. Not merged or published. PR #129 is merged.
+- What it does, both shops: glazed wall tile behind the counter, panelling with skirting boards, wood grain on tables, chairs, shelves and frames, woven rugs with a worn pattern and fringe, upholstery, brush strokes on the pictures, hand-finished plaster (the clothing store's walls share it) and tulips instead of round-ball flowers. Cafe: buttons, gauges, steam knobs, cup rail and grate on the espresso machine, milk jugs, a knock box and an apron for the cashier.
+- Affected files / systems: `shop-surfaces.js`, `facade-kit.js` (five more materials), `civic-interiors.js`, `civic-exteriors.js` (plaster), `bakery-people.js` (straps follow the shoulders, waistband sewn on), `maple-cafe.js`, `cafe-activity.js`, tests, `docs/visuals/`.
+- Also fixed: the steam over the espresso machine was three solid grey balls; it is now soft drifting vapour.
+- Decisions: patterns come from the shader, so there is nothing to download. Test budgets for the two rooms together went from 420,000 to 440,000 triangles (now 420,548) and from 46 to 56 meshes (now 50).
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 391/391. In the running game: day and evening views, touch views, a whole Builder cafe shift and a whole Sprout baking shift by tap at tablet size. Drawing cost against `main` in software rendering: phone mode cafe 280 to 308 ms and bakery 285 to 296 ms; computer mode unchanged within 1%. Those times only compare versions; they are not real frame rates.
+- Cost / limits: the stored room light was not baked again. The new pieces are thin and lie on the walls, but light bounced from the paler tile is not in it. No real device was used. New look with the full city was not checked.
+- Remaining work / decisions: check on a real iPhone and iPad.
 
 ### 2026-12-31: A working bakery
 
