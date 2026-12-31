@@ -468,7 +468,7 @@ data.tone=CHARACTER_TONES[model];data.uniforms=avatarUniforms(data.tone);
       else if(!data.renderRoot.visible&&data.ready)data.renderRoot.removeFromParent();
       data.detailRoot.visible=rich;data.fallback.visible=!rich;
       if((!actor.visible&&!(actor===player&&previewTime>0))||!data.renderRoot.visible)continue;
-      actor.position.y=actor===player&&actor.userData.vertical?.managed?actor.userData.vertical.y:groundHeight(x,z,actor.position.y);
+      actor.position.y=(actor===player&&actor.userData.vertical?.managed?actor.userData.vertical.y:groundHeight(x,z,actor.position.y-(data.stool||0)))+(data.stool||0);
       const jumping=advanceJumpPose(data.jumpPose||(data.jumpPose={}),data.riding||data.seated||data.resting?null:actor.userData.vertical,dt);
       // The lightweight mobile fallback must lie on the mattress too, including
       // while the detailed rig is still loading or has been released at distance.

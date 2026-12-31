@@ -307,3 +307,9 @@ Rows: walking before, walking after, running before, running after. Same moments
 Top: Clara shows a pattern, and the last dance with other guests. Bottom, phone: watching, a hint, and the last dance.
 
 ![Dancing with Clara](school-dance-dancing.webp)
+
+## A baking shift at Maple Bakery
+
+Top: measuring for 18 from a card for 6, and the finished batch. Bottom, phone: measuring, a hint, the oven, the result.
+
+![Baking shift](baking-shift.webp)
