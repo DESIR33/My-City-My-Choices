@@ -18,7 +18,8 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
   const prepCup=stand(orderModel('coffee'),-25.85,1.402,-39.05);root.add(prepCup);
   let ready=null;function showReady(id){if((ready?.userData.id??null)===id)return;if(ready)root.remove(ready);ready=null;if(id){ready=stand(orderModel(id),-26.5,1.37,-38.45);ready.userData.id=id;root.add(ready);}}
   old(box(root,green,-26.5,1.35,-38.45,.8,.04,.5));
-  const steam=new THREE.Group();for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.035,6,4),new THREE.MeshBasicMaterial({color:0xe9e6dc,transparent:true,opacity:.3,depthWrite:false}));steam.add(m);}root.add(steam);steam.position.set(-25.85,1.55,-39.05);
+  const steam=new THREE.Group();{const n=32,soft=new Uint8Array(n*n*4);for(let i=0;i<n*n;i++){const d=Math.hypot(i%n-15.5,Math.floor(i/n)-15.5)/15.5;soft.set([255,255,255,255*Math.max(0,1-d)**2],i*4);}const map=new THREE.DataTexture(soft,n,n);map.magFilter=map.minFilter=THREE.LinearFilter;map.needsUpdate=true;
+   for(let i=0;i<6;i++){const m=new THREE.Sprite(new THREE.SpriteMaterial({map,color:0xe9e6dc,transparent:true,opacity:0,depthWrite:false}));m.name='Steam';steam.add(m);}}root.add(steam);steam.position.set(-25.85,1.55,-39.05);
   const boardCanvas=document.createElement('canvas');boardCanvas.width=768;boardCanvas.height=192;const ctx=boardCanvas.getContext('2d'),texture=new THREE.CanvasTexture(boardCanvas);texture.colorSpace=THREE.SRGBColorSpace;
   const board=new THREE.Mesh(new THREE.PlaneGeometry(3.8,.95),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));board.position.set(-26.2,2.85,-40.64);root.add(board);
   let lastBoard='';function showBoard(a,b){const key=a+'|'+b;if(key===lastBoard)return;lastBoard=key;ctx.fillStyle='#173a36';ctx.fillRect(0,0,768,192);ctx.textAlign='center';ctx.fillStyle='#f3daab';ctx.font='bold 40px Arial';ctx.fillText(a,384,67);ctx.font='30px Arial';ctx.fillText(b,384,133);texture.needsUpdate=true;}
@@ -83,7 +84,7 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
         }else if(phase==='handoff'&&active.time<=0){if(reserve(c))path(c,seatRoute(c),'toSeat');else path(c,[...BACK,[-30,-30.4],[-30,-24]],'leaving');active=null;}
       }
       phase=active?.phase||'idle';const cashierX=phase==='prepare'?-25.5:phase==='handoff'?-24:-22,delta=cashierX-cashier.position.x;cashier.position.x+=Math.sign(delta)*Math.min(Math.abs(delta),dt*1.4);cashier.rotation.y=0;activity(cashier,phase==='prepare'?'brew':phase==='handoff'?'handoff':phase==='payment'?'pay':'idle');
-      prepCup.visible=steam.visible=phase==='prepare';steam.children.forEach((m,i)=>{m.position.set(Math.sin(clock*2+i)*.025,((clock*.15+i*.1)%.42),0);});
+      prepCup.visible=steam.visible=phase==='prepare';steam.children.forEach((m,i)=>{const t=(clock*.38+i/6)%1;m.position.set(Math.sin(clock*1.3+i*1.7)*.05*t,t*.42,.03*t);m.scale.setScalar(.06+t*.2);m.material.rotation=i+clock*.3;m.material.opacity=.34*Math.min(1,t*6)*(1-t);});
       const pending=service.pending;showReady(pending?.status==='ready'?pending.id:null);
       showBoard(pending?.status==='ready'?'PICKUP • TICKET '+pending.ticket:phase==='prepare'?'FRESHLY PREPARING':phase==='payment'?'TAKING PAYMENT':'MAPLE CAFE',pending?.status==='ready'?'Press E at the counter to collect':queue.length+' waiting • Coffee & fresh food');
       for(const c of customers){

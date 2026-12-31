@@ -319,3 +319,9 @@ Top: measuring for 18 from a card for 6, and the finished batch. Bottom, phone: 
 Rows 1 to 3: before and after. Below: the oven corner, the bread table, the baker, and the room in the evening.
 
 ![Bakery before and after](bakery-realism.webp)
+
+## Real surfaces in the cafe and bakery
+
+Before on the left and after on the right. Last row: the cashier's apron and the cafe in the evening.
+
+![Cafe and bakery surfaces](shop-realism.webp)

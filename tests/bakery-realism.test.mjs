@@ -27,7 +27,7 @@ test('Crust, timber and marble keep the room light they had, and take the stored
  const {materials}=createFacadeKit({visualKit}),light=createShopLight(BAKERY_LIGHT),keys=new Set();
  for(const kind of Object.keys(SURFACES)){const m=materials[kind];keys.add(m.customProgramCacheKey());light.surface(m);const s={uniforms:{},vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader};m.onBeforeCompile(s);
   assert.ok(s.fragmentShader.includes(SURFACES[kind])&&s.fragmentShader.includes('roughnessFactor=shopRough'));assert.match(s.fragmentShader,/mix\(roomCorners/,'dark corners give way to the stored light');assert.match(s.fragmentShader,/cafeLight\(vCafe,cn\)/);assert.equal(s.fragmentShader.match(/varying vec3 vRoomAt/g).length,1);}
- assert.equal(keys.size,3,'each needs its own program');
+ assert.equal(keys.size,Object.keys(SURFACES).length,'each needs its own program');
 });
 
 test('The apron is cut to the body and never sinks into it',()=>{
@@ -41,4 +41,12 @@ test('Signs and the chalkboard are lit by the room, so they can be read in the e
  const {createMapleBakery}=await import('../assets/maple-bakery.js'),{createCafeActivity}=await import('../assets/cafe-activity.js'),scene=new THREE.Scene(),civicWorld=createCivicWorld({scene,visualKit,obstacles:[],buildings:[],groundSurfaces:[],characters}),b=createMapleBakery({scene,visualKit,characters,civicWorld,cafeActivity:createCafeActivity({scene,characters,civicWorld}),document,load:async()=>false}),signs=[];
  b.group.traverse(m=>{if(m.isMesh&&m.material.name==='Mounted letters')signs.push(m);});assert.ok(signs.length>=7);
  for(const m of signs){assert.match(m.material.customProgramCacheKey(),/^stored-/);m.geometry.computeBoundingBox();const c=m.geometry.boundingBox.getCenter(new THREE.Vector3());assert.ok(c.x>-48.7&&c.x<-35.3&&c.z>-99.7&&c.z<-80,m.name+' at '+c.toArray());assert.equal(m.position.lengthSq(),0);}
+});
+
+test('The cafe cashier puts on an apron once, when she stands still and someone is near',async()=>{
+ const {createMapleCafe}=await import('../assets/maple-cafe.js'),{createCafeActivity}=await import('../assets/cafe-activity.js'),scene=new THREE.Scene(),civicWorld=createCivicWorld({scene,visualKit,obstacles:[],buildings:[],groundSurfaces:[],characters}),cafeActivity=createCafeActivity({scene,characters,civicWorld}),maya=cafeActivity.cashier,visual=new THREE.Group(),torso=new THREE.Group();
+ visual.add(new THREE.Mesh(new THREE.SphereGeometry(.2,30,30)));maya.add(visual,torso);const cafe=createMapleCafe({scene,visualKit,characters:{...characters,actors:[]},civicWorld,cafeActivity,document,load:async()=>false}),player=new THREE.Group();player.userData.character={};
+ maya.userData.character={visual,accessories:{torso},activity:{type:'brew'}};player.position.set(-25,.21,-36);cafe.update(player);assert.equal(torso.children.length,0,'not with her arms out');
+ maya.userData.character.activity.type='idle';player.position.set(80,.21,0);cafe.update(player);assert.equal(torso.children.length,0,'not from far away');
+ player.position.set(-25,.21,-36);cafe.update(player);cafe.update(player);assert.equal(torso.children.length,1);
 });
