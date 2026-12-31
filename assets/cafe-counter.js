@@ -1,6 +1,6 @@
-// What happens at the Maple Cafe counter: ordering face to face, watching an order being made, and working a shift.
+// What happens at the counter of Maple Cafe and Maple Bakery: ordering face to face, watching an order being made, and working a shift.
 // Rules are in cafe-shift.js. `game` is how this file reaches the player's wallet, learning record and panels.
-import {CAFE_MENU,menuPrice} from './city-rules.js';
+import {CAFE_MENU,BAKERY_MENU,menuPrice} from './city-rules.js';
 import {orderModel} from './cafe-food.js';
 import {shiftCustomer,shiftMoney,shiftSteps,startShift,missShift,advanceShift,shiftDone,shiftWage,shiftTip,shiftTips,SHIFT_LENGTH,RECIPES,SAID} from './cafe-shift.js';
 import {numberQuestion} from './learning/question.js';
@@ -15,6 +15,7 @@ const VIEWS={
  order:{from:[-20.55,1.62,-35.75],to:[-22.15,1.16,-39.1],fov:44,focus:3.6},
  watch:{from:[-27.1,1.85,-36.9],to:[-25.95,1.12,-39.05],fov:44,focus:2.5},
  serve:{from:[-19.62,1.78,-38.6],to:[-22.1,.86,-38.72],fov:58,focus:2.4},
+ bakery:{from:[-37.05,1.72,-93.05],to:[-37.95,.88,-97.5],fov:42,focus:4.4},
  make:{from:[-28.2,1.95,-36.75],to:[-26.45,.98,-39.3],fov:44,focus:3},
 };
 // On a tall phone the panel covers the lower part, so these look down to lift everyone into the upper part.
@@ -22,9 +23,12 @@ const TALL={
  order:{from:[-20.85,1.8,-36.2],to:[-21.95,.3,-39.9],fov:66,focus:3.7},
  watch:{from:[-27,1.95,-36.8],to:[-26.05,.85,-39.05],fov:62,focus:2.5},
  serve:{from:[-20.98,2,-40.36],to:[-21.85,.6,-37.6],fov:66,focus:3},
+ bakery:{from:[-37,1.95,-92.9],to:[-37.95,.05,-97.2],fov:56,focus:4.5},
  make:{from:[-28.15,2.05,-36.7],to:[-26.55,.4,-39.35],fov:64,focus:3},
 };
-export const foodPicture=id=>'<span class="foodPic" aria-hidden="true" style="--food:'+Math.max(0,CAFE_MENU.findIndex(m=>m.id===id))+'"></span>';
+// The pictures stand side by side in assets/cafe/menu.webp in this order; see tools/render-food-menu.mjs.
+export const PICTURED=Object.freeze([...CAFE_MENU,...BAKERY_MENU].map(m=>m.id));
+export const foodPicture=id=>'<span class="foodPic" aria-hidden="true" style="--food:'+Math.max(0,PICTURED.indexOf(id))+'"></span>';
 export function createCafeCounter(game){
  const {player,characters,cafeActivity,civicWorld,modal}=game,cashier=cafeActivity.cashier,data=a=>a.userData.character;
  const people=[],props=[],aside=[];let picked=[],given=[],made=0,question=null,offer=0,showing=null;
@@ -42,8 +46,9 @@ export function createCafeCounter(game){
  }
  function set(id,x,y,z){const o=orderModel(id);o.position.set(x,y+o.userData.foot,z);cafeActivity.root.add(o);props.push(o);return o;}
  function stage(kind,{who=null,items=[],holding=null}={}){
-  const was={x:player.position.x,y:player.position.y,z:player.position.z,turn:player.rotation.y,till:cashier.position.x,look:data(player).lookAt,maya:data(cashier).lookAt},eyes=(a,y)=>player.position.clone().set(a.position.x,a.position.y+y,a.position.z);
+  let other=cashier;const was={x:player.position.x,y:player.position.y,z:player.position.z,turn:player.rotation.y,till:cashier.position.x,look:data(player).lookAt,maya:data(cashier).lookAt},eyes=(a,y)=>player.position.clone().set(a.position.x,a.position.y+y,a.position.z);
   if(kind==='order'){put(player,TILL,FRONT,Math.PI);cashier.position.x=TILL;data(player).lookAt=eyes(cashier,1.5);data(cashier).lookAt=eyes(player,1.15);}
+  if(kind==='bakery'){const baker=globalThis.mapleBakery.baker();other=baker;put(player,-38,-95.55,Math.PI);data(player).lookAt=eyes(baker,1.5);data(baker).lookAt=eyes(player,1.15);}
   if(kind==='serve'){put(player,TILL,STAFF,0);player.position.y=was.y+STOOL;cashier.position.x=-25.5;const g=guest(who);g.visible=true;for(const {actor:o} of cafeActivity.customers)if(o.visible&&Math.hypot(o.position.x-TILL,o.position.z-FRONT)<1.4){o.visible=false;aside.push(o);}put(g,TILL,FRONT,Math.PI);data(g).lookAt=eyes(player,1.15);data(g).lively=true;data(player).lookAt=eyes(g,1.45);data(g).lookAt.y=was.y+STOOL+1.12;if(holding){const o=orderModel(holding);g.add(o);props.push(o);characters.setActivity(g,'carry',o);}else characters.setActivity(g,'idle');items.forEach((id,i)=>set(id,TILL+.12-i*.25,TOP,-38.36));}
   if(kind==='make'){put(player,-27.02,STAFF+.1,.35);player.position.y=was.y+STOOL;cashier.position.x=TILL;characters.setActivity(player,'brew');if(items[1])set(items[0],-26.5,1.372,-38.45);}
   const live=kind==='watch';let status=live?ticketText():null;
@@ -53,7 +58,7 @@ export function createCafeCounter(game){
     const w=aspect<.9?TALL[kind]:VIEWS[kind],wide=Math.tan(w.fov*Math.PI/360)*1.5;return {position:w.from,target:w.to,fov:aspect<.9||aspect>=1.5?w.fov:Math.min(78,2*Math.atan(wide/aspect)*180/Math.PI),focus:w.focus};},
    end(){
     while(aside.length)aside.pop().visible=true;while(props.length){const o=props.pop();o.removeFromParent();}for(const g of people)if(g){g.visible=false;data(g).lively=false;}
-    if(!live){put(player,was.x,was.z,was.turn);player.position.y=was.y;cashier.position.x=was.till;data(player).lookAt=was.look;data(cashier).lookAt=was.maya;characters.setActivity(player,'idle');}
+    if(!live){put(player,was.x,was.z,was.turn);player.position.y=was.y;cashier.position.x=was.till;data(player).lookAt=was.look;data(cashier).lookAt=was.maya;if(other!==cashier)data(other).lookAt=null;characters.setActivity(player,'idle');}
    }};
   modal.classList.add('party-talk','at-counter');
  }
@@ -138,6 +143,6 @@ export function createCafeCounter(game){
   save(cents){const amount=Math.min(offer,cents);offer=0;if(amount>0)game.saveForGoal(amount);else game.close();},
   pause(){game.close();game.notify('Maya will watch the counter. Come back to finish your shift.');},
   // Views for the ordinary menu and ticket panels.
-  face(kind){if(civicWorld.cafeInside(player.position)&&!data(player).seated)stage(kind);},ahead,
+  face(kind){const here=kind==='bakery'?civicWorld.bakeryInside(player.position)&&globalThis.mapleBakery?.baker():civicWorld.cafeInside(player.position);if(here&&!data(player).seated)stage(kind);},ahead,
   shiftButton(){const a=active();return a?'<button class="primary" onclick="cafeCounter.next()">Back to my shift · customer '+(a.index+1)+'</button>':shiftDone(shift(),game.day())?'':'<button onclick="cafeCounter.shift()">Work a shift</button>';}};
 }

@@ -14,9 +14,9 @@ export function furnitureShadows(dark,name){
    fragmentShader:'varying vec2 vAcross;varying vec2 vSoft;void main(){vec2 e=max(abs(vAcross)-vSoft.y,0.)/(1.-vSoft.y);float d=min(1.,length(e));gl_FragColor=vec4(.012,.007,.004,vSoft.x*(1.-d)*(1.-d)*(1.+2.*d));}'});
   const mesh=new THREE.Mesh(g,m);mesh.name=name;mesh.renderOrder=1;return mesh;
 }
-// `only` and `without` name one room. `lite` keeps every piece but rounds it with about half the sides, for phones.
-export function buildCivicInteriors({visualKit,document=globalThis.document,furniture,only=null,without=null,lite=false,name='New look cafe and bakery'}){
- const wanted=id=>only?id===only:id!==without,seg=(n,least=4)=>lite?Math.max(least,Math.round(n*.45)):n;
+// `only` names one room. `lite` keeps every piece but rounds it with about half the sides, for phones.
+export function buildCivicInteriors({visualKit,document=globalThis.document,furniture,only=null,lite=false,name='New look cafe and bakery'}){
+ const wanted=id=>!only||id===only,seg=(n,least=4)=>lite?Math.max(least,Math.round(n*.45)):n;
  const kit=createFacadeKit({visualKit,name}),letters=kit.lettering(document,[{text:'ORDER HERE',colour:'#f0dfb6'},{text:'FRESHLY BAKED',colour:'#f0dfb6'},{text:'COFFEE  TEA  LUNCH',colour:'#f0dfb6'}]);
  const dark=[];let at=new THREE.Matrix4(),n=11;const rnd=()=>{n=(n*16807+11)%2147483647;return n/2147483647;};
  const place=(x,y,z,turn=0)=>{at=new THREE.Matrix4().makeRotationY(turn).setPosition(x,y,z);};

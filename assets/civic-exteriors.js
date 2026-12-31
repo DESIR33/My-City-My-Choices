@@ -14,10 +14,10 @@ const SHOPS=[
  {id:'clothing',x:CLOTHING_STORE.x,front:40,w:14,d:20,glass:[1.42,6.87],glassTop:3.61,ceiling:4.28,top:5.9,wall:['brick',0xd5a076],trim:0xcfc5b0,paint:0x193632,awning:[0x193632,0xf1e4cc],stock:'fashion',plaster:0xe0d8ca,panel:0xcfc3b0,floor:0x9b8264,pendants:ROOM_LAMPS.clothing.pendants,backShop:true},
 ];
 export const CIVIC_SHOPS=Object.freeze(SHOPS.map(s=>Object.freeze(s)));
-// `only` builds one shop by itself; `without` builds everything but one.
-export function buildCivicExteriors({visualKit,document=globalThis.document,only=null,without=null,name='New look civic'}){
+// `only` builds one shop by itself; `without` builds everything but the named ones.
+export function buildCivicExteriors({visualKit,document=globalThis.document,only=null,without=[],name='New look civic'}){
  const kit=createFacadeKit({visualKit,name}),letters=kit.lettering(document,[{text:'MAPLE CAFE',colour:'#f0dfb6'},{text:'MAPLE BAKERY',colour:'#f0dfb6'},{text:'MAPLE STREET POLICE',colour:'#1f2c3a'},{text:'MAPLE FIRE & RESCUE',colour:'#6d1d16'},{text:'EMERGENCY? CALL 911',colour:'#f3efe4'}]);
- for(const s of SHOPS)if(only?s.id===only:s.id!==without)shop(s);
+ for(const s of SHOPS)if(only?s.id===only:!without.includes(s.id))shop(s);
  if(only){const result=kit.finish();result.materials=kit.materials;return result;}
  police();fire();
  const result=kit.finish();
