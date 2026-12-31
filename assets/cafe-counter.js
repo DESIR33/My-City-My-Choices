@@ -49,8 +49,8 @@ export function createCafeCounter(game){
   let other=cashier;const was={x:player.position.x,y:player.position.y,z:player.position.z,turn:player.rotation.y,till:cashier.position.x,look:data(player).lookAt,maya:data(cashier).lookAt},eyes=(a,y)=>player.position.clone().set(a.position.x,a.position.y+y,a.position.z);
   if(kind==='order'){put(player,TILL,FRONT,Math.PI);cashier.position.x=TILL;data(player).lookAt=eyes(cashier,1.5);data(cashier).lookAt=eyes(player,1.15);}
   if(kind==='bakery'){const baker=globalThis.mapleBakery.baker();other=baker;put(player,-38,-95.55,Math.PI);data(player).lookAt=eyes(baker,1.5);data(baker).lookAt=eyes(player,1.15);}
-  if(kind==='serve'){put(player,TILL,STAFF,0);player.position.y=was.y+STOOL;cashier.position.x=-25.5;const g=guest(who);g.visible=true;for(const {actor:o} of cafeActivity.customers)if(o.visible&&Math.hypot(o.position.x-TILL,o.position.z-FRONT)<1.4){o.visible=false;aside.push(o);}put(g,TILL,FRONT,Math.PI);data(g).lookAt=eyes(player,1.15);data(g).lively=true;data(player).lookAt=eyes(g,1.45);data(g).lookAt.y=was.y+STOOL+1.12;if(holding){const o=orderModel(holding);g.add(o);props.push(o);characters.setActivity(g,'carry',o);}else characters.setActivity(g,'idle');items.forEach((id,i)=>set(id,TILL+.12-i*.25,TOP,-38.36));}
-  if(kind==='make'){put(player,-27.02,STAFF+.1,.35);player.position.y=was.y+STOOL;cashier.position.x=TILL;characters.setActivity(player,'brew');if(items[1])set(items[0],-26.5,1.372,-38.45);}
+  if(kind==='serve'){put(player,TILL,STAFF,0);player.position.y=was.y+STOOL;data(player).stool=STOOL;cashier.position.x=-25.5;const g=guest(who);g.visible=true;for(const {actor:o} of cafeActivity.customers)if(o.visible&&Math.hypot(o.position.x-TILL,o.position.z-FRONT)<1.4){o.visible=false;aside.push(o);}put(g,TILL,FRONT,Math.PI);data(g).lookAt=eyes(player,1.15);data(g).lively=true;data(player).lookAt=eyes(g,1.45);data(g).lookAt.y=was.y+STOOL+1.12;if(holding){const o=orderModel(holding);g.add(o);props.push(o);characters.setActivity(g,'carry',o);}else characters.setActivity(g,'idle');items.forEach((id,i)=>set(id,TILL+.12-i*.25,TOP,-38.36));}
+  if(kind==='make'){put(player,-27.02,STAFF+.1,.35);player.position.y=was.y+STOOL;data(player).stool=STOOL;cashier.position.x=TILL;characters.setActivity(player,'brew');if(items[1])set(items[0],-26.5,1.372,-38.45);}
   const live=kind==='watch';let status=live?ticketText():null;
   window.partyTalk={live,view(aspect){
     // The panel changes by itself when the order moves on.
@@ -58,7 +58,7 @@ export function createCafeCounter(game){
     const w=aspect<.9?TALL[kind]:VIEWS[kind],wide=Math.tan(w.fov*Math.PI/360)*1.5;return {position:w.from,target:w.to,fov:aspect<.9||aspect>=1.5?w.fov:Math.min(78,2*Math.atan(wide/aspect)*180/Math.PI),focus:w.focus};},
    end(){
     while(aside.length)aside.pop().visible=true;while(props.length){const o=props.pop();o.removeFromParent();}for(const g of people)if(g){g.visible=false;data(g).lively=false;}
-    if(!live){put(player,was.x,was.z,was.turn);player.position.y=was.y;cashier.position.x=was.till;data(player).lookAt=was.look;data(cashier).lookAt=was.maya;if(other!==cashier)data(other).lookAt=null;characters.setActivity(player,'idle');}
+    if(!live){put(player,was.x,was.z,was.turn);player.position.y=was.y;data(player).stool=0;cashier.position.x=was.till;data(player).lookAt=was.look;data(cashier).lookAt=was.maya;if(other!==cashier)data(other).lookAt=null;characters.setActivity(player,'idle');}
    }};
   modal.classList.add('party-talk','at-counter');
  }

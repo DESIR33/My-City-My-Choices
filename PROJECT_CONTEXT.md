@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `party-dancing` branch adds dancing to the school dance; see [Dancing at the school dance](#2026-12-31-dancing-at-the-school-dance).
+The proposed `baking-shift` branch adds a baking shift at the bakery and a fractions skill; see [A baking shift at Maple Bakery](#2026-12-31-a-baking-shift-at-maple-bakery).
+
+Merged 2026-12-31 (PR #127): `party-dancing` adds dancing to the school dance; see [Dancing at the school dance](#2026-12-31-dancing-at-the-school-dance).
 
 Merged 2026-12-31 (PR #126): `planted-feet-street` matches everyone's steps to their speed; see [Steps that match the speed](#2026-12-31-steps-that-match-the-speed).
 
@@ -487,6 +489,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `street-water.js` | New-look puddles, damp film, raindrop rings and on-screen reflections; street-water tests |
 | `maple-cafe.js`, `cafe-light.js`, `cafe-food.js` | The cafe for every look: building, stored light by hour, guests' faces, and a model per menu item; maple-cafe/cafe-service/civic-interiors tests |
 | `cafe-shift.js`, `cafe-counter.js` | The cafe shift: rules (customers, recipes, change, pay) and the counter views, panels and staging; `freshShift`/`restoreShift` live in `city-rules.js`; `assets/cafe/menu.webp` comes from `tools/render-food-menu.mjs`; cafe-shift/cafe-counter tests |
+| `bake-shift.js`, `bakery-counter.js`, `learning/generators/kitchen.js` | The baking shift: rules in twelfths of a cup, the panels and staging, and the `fractions.measure` skill; bake-shift/bakery-counter tests |
 | `party-dance.js`, `dance-moves.js`, `dance-floor.js` | Dancing at Maple Hall: pattern rules by age, the moves on any body, and the panel; the staging is `dance()` in `party-hall.js`; party-dance tests |
 | `stride.js` | Step rate and step length for walking and running, measured from each body's own clips; stride tests |
 | `maple-shop.js`, `shop-light.js` | Shared by both food shops: the finished shop in every look, and its stored light |
@@ -704,6 +707,20 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-31: A baking shift at Maple Bakery
+
+- Request / reason: owner approved merging PR #127 and starting the suggested baking shift.
+- Result and status: implemented on branch `baking-shift` from `main` `d03bdae`, proposed for merge. Not merged or published. PR #127 is merged.
+- What it does: "Work a baking shift" in the bakery menu. Three batches: read a card written for 6, work out each amount for the number ordered, pour it into a jug with real cup sizes, then say when the tray comes out of the oven. Sprout uses whole and half cups and doubles; Builder doubles, triples and halves; Planner uses thirds, scales by one half, one and a half and two and a half, and times two trays.
+- Learning: new skill `fractions.measure` (from Sprout, five levels) in the registry, so it appears in the parent report. Each batch records one attempt there and one in `time.order`. The business pools do not use it.
+- Affected files / systems: new `assets/bake-shift.js`, `assets/bakery-counter.js`, `assets/learning/generators/kitchen.js`, `tests/bake-shift.test.mjs`, `tests/bakery-counter.test.mjs`; `learning/skills.js`, `learning/content.en.js`, `city-rules.js`, `cafe-food.js` (mixing bowl), `characters.js`, `cafe-counter.js`, `index.html`, two learning tests, `docs/visuals/`.
+- Also fixed: the step stool behind the counter never lifted the player, at the cafe either, because the character update put them back on the floor each frame. Height now comes from `character.stool`. The earlier cafe test used a stand-in player; the new one runs the real character system.
+- Decisions: amounts are whole twelfths of a cup, so every answer is exact and can be measured with the cups shown. Same pay as the cafe shift, once per business day and separate from it, so a player can earn both in one day. Mistakes give a hint and lower only that batch's bonus. Pay is saved together with the last batch.
+- State/save/migration or compatibility impact: new optional `cityLife.bakeryShift`, the same shape as `cafeShift`; older saves start without one. A reload returns to the start of the same step.
+- Validation actually run: `npm test` 385/385. Whole shifts in the running game with deliberate mistakes: Builder by tap at 1024x768 and by click at 960x540, Planner at 960x540 and by tap at 375x667, Sprout and Builder at 375x667. Taking a break and coming back, one shift a day, another the next day, everyone back in place, hints visible. The cafe shift by click again with the working stool.
+- Cost / limits: script only, no new downloads. No device check. Reload was tested through the save rules, not in the running game.
+- Remaining work / decisions: watch whether two paid shifts a day are too generous.
 
 ### 2026-12-31: Dancing at the school dance
 

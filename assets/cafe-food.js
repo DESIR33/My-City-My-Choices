@@ -44,6 +44,8 @@ const MODELS={
  croissant:t=>{plate(t,.092);croissant(t,.006);},
  muffin:t=>{plate(t);muffin(t,.006);},
  milk:t=>{t.turned(0xdfeaea,[[0,0],[.028,0],[.029,.008]]);t.turned(0xfbf8f0,[[.029,.008],[.0335,.084],[0,.084]]);t.turned(0xdfeaea,[[.0335,.084],[.035,.105],[.033,.105],[.032,.084]]);const g=new THREE.CylinderGeometry(.0305,.0298,.02,22,1,true);t.add(g,0x4f7f96,0,.04,0);},
+ // On the baker's board during a shift.
+ bowl:t=>{t.turned(0xe9e2d2,[[0,0],[.055,0],[.06,.008],[.105,.05],[.125,.095],[.128,.1],[.12,.1],[.1,.055],[0,.05]],0,30);t.turned(0xf3e6c8,[[0,.078],[.05,.082],[.09,.072],[.108,.068]],0,24);const g=new THREE.CylinderGeometry(.006,.006,.24,8);g.rotateZ(-.75);t.add(g,0xb98a52,.09,.135,.02);},
  // What a hand lifts to the mouth, while the plate stays on the table.
  'bite-sandwich':t=>half(t,0,-.018,0,0),
  'bite-fruit':t=>{const f=new THREE.CylinderGeometry(.0028,.004,.13,6);f.rotateZ(Math.PI/2-.35);t.add(f,0xb9bdb8,.03,-.01,0);strawberry(t,-.035,-.03,0,.015);},

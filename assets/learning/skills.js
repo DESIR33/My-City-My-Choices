@@ -3,6 +3,7 @@ import {coinsValue,coinsCount,changeMake} from './generators/money-basics.js';
 import {pricesAdd,affordCompare,bizProfit} from './generators/spending.js';
 import {saveGoal,budgetPlan,riskChoose,borrowCost} from './generators/planning.js';
 import {readDetail,timeOrder} from './generators/everyday.js';
+import {fractionsMeasure} from './generators/kitchen.js';
 import {tierAtLeast} from './tiers.js';
 import {setMoneyUnit} from './format.js';
 
@@ -18,7 +19,8 @@ export const SKILLS=Object.freeze([
   {id:'risk.choose',name:'Risk and choices',minTier:'builder',generate:riskChoose},
   {id:'borrow.cost',name:'Cost of paying over time',minTier:'planner',generate:borrowCost},
   {id:'read.detail',name:'Reading for detail',minTier:'sprout',generate:readDetail},
-  {id:'time.order',name:'Time and order',minTier:'sprout',generate:timeOrder}
+  {id:'time.order',name:'Time and order',minTier:'sprout',generate:timeOrder},
+  {id:'fractions.measure',name:'Fractions and measuring',minTier:'sprout',generate:fractionsMeasure}
 ].map(Object.freeze));
 
 export const skillById=id=>SKILLS.find(s=>s.id===id)||null;
