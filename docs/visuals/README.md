@@ -313,3 +313,9 @@ Top: Clara shows a pattern, and the last dance with other guests. Bottom, phone:
 Top: measuring for 18 from a card for 6, and the finished batch. Bottom, phone: measuring, a hint, the oven, the result.
 
 ![Baking shift](baking-shift.webp)
+
+## A working bakery
+
+Rows 1 to 3: before and after. Below: the oven corner, the bread table, the baker, and the room in the evening.
+
+![Bakery before and after](bakery-realism.webp)

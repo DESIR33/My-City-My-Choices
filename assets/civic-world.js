@@ -27,7 +27,7 @@ export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurf
   // The café is a real shell: the doorway and the room remain open for walking.
   const floor=box(scene,visualKit.concrete,-30,.08,-34,22,.13,14);groundSurfaces.push({minX:-41,maxX:-19,minZ:-41,maxZ:-27,top:.21});
   box(scene,visualKit.concrete,-30,.08,-18,28,.13,14);groundSurfaces.push({minX:-44,maxX:-16,minZ:-25,maxZ:-11,top:.21});
-  const walls=new THREE.Group();scene.add(walls);const brick=visualKit.brick(0x784635),glass=new THREE.MeshPhysicalMaterial({color:0xd5ebe4,transparent:true,opacity:.16,roughness:.05,metalness:.02,depthWrite:false,side:THREE.DoubleSide});
+  const walls=new THREE.Group();scene.add(walls);const brick=visualKit.brick(0x784635),glass=new THREE.MeshPhysicalMaterial({color:0xdfeae6,transparent:true,opacity:.09,roughness:.05,metalness:.02,depthWrite:false,side:THREE.DoubleSide});
   const sconce=new THREE.MeshStandardMaterial({color:0xffefc4,emissive:0xffb35a,emissiveIntensity:.06,roughness:.28});
   visualKit.atmosphere?.registerGlow(sconce,{day:.04,night:6.5,color:0xffc56a});
   for(const side of [-1,1]){old(box(walls,brick,-30+side*10.85,.21,-34,.3,4,14));obstacle(-30+side*10.85,-34,.3,14);box(walls,glass,-30+side*6.1,.21,-27,9.4,3.7,.12);obstacle(-30+side*6.1,-27,9.4,.12);}
@@ -75,7 +75,9 @@ export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurf
   for(const x of [-50,-34]){table(x,-74.5,true);chair(x-1.45,-74.5,Math.PI/2);chair(x+1.45,-74.5,-Math.PI/2);}
   table(-45,-88);chair(-46.45,-88,Math.PI/2);chair(-43.55,-88,-Math.PI/2);chair(-45,-95,0,'bench');
   bistro(-46.5,-83.8);bistro(-37.6,-84);bistro(-37.6,-89.5);
-  old(box(scene,wood,-38.5,.21,-97,5,1.05,1.3));obstacle(-38.5,-97,5,1.3);old(box(scene,cream,-38.5,1.26,-97,5.2,.1,1.4));old(box(scene,glass,-38.5,1.36,-97,5,.55,1.2));old(label(scene,'FRESHLY BAKED • ORDER HERE',-40,2.5,-99.6,8,.6));
+  old(box(scene,wood,-38.5,.21,-97,5,1.05,1.3));obstacle(-38.5,-97,5,1.3);
+  // Oven, back counter, the row along the west wall and the bread table of the finished room (civic-interiors.js).
+  obstacle(-46.75,-99.15,2.3,1.1);obstacle(-40.65,-99.4,9.1,.65);obstacle(-48.2,-96.6,.95,3);obstacle(-43.72,-92,2.3,1.02);old(box(scene,cream,-38.5,1.26,-97,5.2,.1,1.4));old(box(scene,glass,-38.5,1.36,-97,5,.55,1.2));old(label(scene,'FRESHLY BAKED • ORDER HERE',-40,2.5,-99.6,8,.6));
   for(let i=0;i<7;i++){const bun=new THREE.Mesh(new THREE.SphereGeometry(.16,16,10),pastry);bun.scale.set(1,.6,.8);bun.position.set(-40+i*.5,1.48,-96.8);scene.add(old(bun));}
   buildings.push({x:-42,z:-90,w:14,d:20,shop:false,height:8.91});
   const bakeryInside=p=>p.x>-48.5&&p.x<-35.5&&p.z>-99.5&&p.z<-80;

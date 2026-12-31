@@ -14,6 +14,8 @@ export function createMapleShop({id,name,at,inside,light,classic,root,onLit=()=>
   room=buildCivicInteriors({visualKit,document,furniture,only:id,lite:mobile,name:name+' room'});
  }catch(error){console.warn(name+' could not be finished; keeping the plain one.',error);return {update(){},lampRoom:()=>null,group:null,classic};}
  for(const set of [shop,room])for(const [key,m] of Object.entries(set.materials))if(!['brick','stucco','stone','roof','concrete'].includes(key)&&m.isMeshStandardMaterial&&!UNLIT.test(m.name))light.surface(m);
+ // Indoor signs take the room's light too. It is looked up by position, so their letters are moved into place first.
+ {const lit=new Set();room.group.traverse(m=>{if(!m.isMesh||m.material.name!=='Mounted letters')return;m.updateMatrix();m.geometry.applyMatrix4(m.matrix);m.position.set(0,0,0);m.rotation.set(0,0,0);lit.add(m.material);});for(const m of lit)light.surface(m);}
  scene.add(shop.group,room.group);for(const o of classic)o.visible=false;
  let frame=0,asked=false,night=-1;const lively=new Set(),me={d:Infinity,leave(){wake(false);}};
  // Indoors, faces blink and look about in every graphics mode, as at the school dance.
