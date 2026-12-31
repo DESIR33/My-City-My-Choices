@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `cafe-for-everyone` branch gives every device the finished Maple Cafe, with stored light, real food and better guests; see [Maple Cafe for every device](#2026-12-30-maple-cafe-for-every-device).
+The proposed `cafe-shift` branch, stacked on `cafe-for-everyone`, adds a counter view, a picture menu and a work shift at the cafe; see [A shift at the Maple Cafe](#2026-12-30-a-shift-at-the-maple-cafe).
+
+The proposed `cafe-for-everyone` branch (PR #122) gives every device the finished Maple Cafe, with stored light, real food and better guests; see [Maple Cafe for every device](#2026-12-30-maple-cafe-for-every-device).
 
 Merged 2026-12-30 (PR #121): `ballroom-people` makes the people at the dance livelier; see [Livelier people at the dance](#2026-12-30-livelier-people-at-the-dance).
 
@@ -476,6 +478,7 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `street-reflection.js` | New-look street stand-in for captured light, and easing between captures; street-reflection tests |
 | `street-water.js` | New-look puddles, damp film, raindrop rings and on-screen reflections; street-water tests |
 | `maple-cafe.js`, `cafe-light.js`, `cafe-food.js` | The cafe for every look: building, stored light by hour, guests' faces, and a model per menu item; maple-cafe/cafe-service/civic-interiors tests |
+| `cafe-shift.js`, `cafe-counter.js` | The cafe shift: rules (customers, recipes, change, pay) and the counter views, panels and staging; `freshShift`/`restoreShift` live in `city-rules.js`; `assets/cafe/menu.webp` comes from `tools/render-cafe-menu.mjs`; cafe-shift/cafe-counter tests |
 | `civic-interiors.js` | New-look furniture, counters, food and fittings for the cafe and bakery; civic-interiors tests |
 | `room-lamps.js` | New-look lamp positions and the shared spotlight pool for the cafe and bakery; civic-interiors and layered-sun tests |
 | `maple-block.js`, `downtown-styles.js`, `room-windows.js` | New-look downtown buildings, one style per building, rooms and shop stock behind glass; maple-block tests |
@@ -689,6 +692,18 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-30: A shift at the Maple Cafe
+
+- Request / reason: owner said to continue with the second approved cafe step: ordering that feels like a cafe, and a work shift.
+- Result and status: implemented on branch `cafe-shift`, stacked on `cafe-for-everyone` (PR #122), proposed for merge. Neither is merged or published.
+- What it does: ordering faces the cashier and shows a picture of each item; the paid ticket shows the place in the queue and a live view of the machine. A shift serves 3 customers (Sprout) or 4: read the order, make it in three steps, add it up (Builder and Planner) and count out the change.
+- Affected files / systems: new `assets/cafe-shift.js`, `assets/cafe-counter.js`, `assets/cafe/menu.webp` (50 KB), `tools/render-cafe-menu.mjs`, `tests/cafe-shift.test.mjs`, `tests/cafe-counter.test.mjs`; `assets/city-rules.js`, `index.html` (cafe panels, conversation camera, styles), `docs/visuals/`.
+- Decisions: one shift per business day. Mistakes give a hint and only lower that customer's tip. Whole dollars for the youngest at first; coins, two-item orders and a 10% cafe card for older players. Wage follows the existing payroll, so Planner wages arrive with the next paycheck and tips are paid at once. Wage and tips are paid and saved together with the last customer. The player can put half or all of it into goal savings. The child stands on a step so the counter does not hide them. Buttons act only on the step on screen, so a double tap cannot affect the next one.
+- State/save/migration or compatibility impact: new optional `cityLife.cafeShift` (day, customer, step, mistakes, last receipts); older saves start without one. No amounts are stored in it.
+- Validation actually run: `npm test` 361/361. Whole shifts in the running game with deliberate mistakes: by mouse as Builder at computer size, by tap as Builder and Planner at 1024x768 and as Sprout on the phone profile. Each also closed the panel mid-shift and came back, tried a second shift the same day and worked again the next day. A reload mid-order returned the same customer and order. Hints and buttons measured as visible at 960x540, 1024x768, 375x667 and 844x390. An own order bought, watched and collected on the phone profile. The dance conversations again, because they share the camera. The tablet and phone shifts ran before the pinned buttons and hint scrolling, which were then checked by the measurement above.
+- Cost / limits: 50 KB more to download, two extra people at the counter only during a shift, no new light bake. All software renders: no GPU or device frame rate, New look with the whole city not checked, no Site parity check.
+- Remaining work / decisions: device checks on iPhone and iPad.
 
 ### 2026-12-30: Maple Cafe for every device
 

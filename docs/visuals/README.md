@@ -275,3 +275,10 @@ player's juice and a latte on the pick-up tray (phone profile for the last two),
 Full game, software renders.
 
 ![Maple Cafe before and after](maple-cafe.webp)
+
+## A shift at the Maple Cafe
+
+Top: taking an order and handing it over (computer profile). Bottom, phone profile: the picture menu, taking
+an order, counting out change, and collecting the player's own latte. Full game, software renders.
+
+![Ordering and working at the Maple Cafe](cafe-shift.webp)
