@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `bakery-for-everyone` branch gives every device the finished Maple Bakery with a baker, guests, stored light and real food; see [Maple Bakery for every device](#2026-12-30-maple-bakery-for-every-device).
+The proposed `wall-camera` branch keeps the camera out of a seated player's head; see [Camera behind a seated player](#2026-12-30-camera-behind-a-seated-player).
+
+Merged 2026-12-30 (PR #124): `bakery-for-everyone` gives every device the finished Maple Bakery with a baker, guests, stored light and real food; see [Maple Bakery for every device](#2026-12-30-maple-bakery-for-every-device).
 
 Merged 2026-12-30 (PR #123): `cafe-shift` adds a counter view, a picture menu and a work shift at the cafe; see [A shift at the Maple Cafe](#2026-12-30-a-shift-at-the-maple-cafe).
 
@@ -416,7 +418,7 @@ City scans, second pass (proposed, every desktop look): asphalt now uses Poly Ha
 
 New look wet streets (proposed): `street-water.js` takes over road wetness while New look is on. Asphalt gets a damp film, puddles that grow with wetness to about a quarter of a soaked road, raindrop rings near the player while it rains, and reflections. Reflections are traced per road pixel through `MirrorCapture`, a half-size copy of the scene just drawn (distance in alpha), placed directly after the render pass; keep it first, because later passes swap buffers. The copy shows the previous frame and is reprojected, so off-screen things cannot reflect; there the captured street and sky show. A planar `Reflector` was not used because it would draw the city a second time. Concrete below .26 m turns damp and road paint is soaked through `water.soak`. Dry streets skip the copy and the tracing. Basic picture mode has no copy, so it shows puddles with captured street and sky only. The classic look keeps the old even sheen, and phones compile none of this. Wetness still comes from `pbr.setWetness`, so weather, the Wet streets button and tyre grip are unchanged.
 
-Maple Cafe and Maple Bakery (every look and device; the bakery is proposed): `maple-shop.js` builds a shopfront and room from `civic-exteriors.js` and `civic-interiors.js` (`only`, with `lite` rounding on phones) and hides the plain pieces that `civic-world.js` and `cafe-activity.js` list in `cafeClassic` and `bakeryClassic`; those come back if it cannot be built. `maple-cafe.js` and `maple-bakery.js` say which shop. New look builds the rest with `without:['cafe','bakery']`. `shop-light.js` lights the room, its people and their orders from `assets/cafe/` or `assets/bakery/`: lamps and window daylight are stored apart, so daylight follows the hour. No real lamps are used there. People can be lit by one room at a time, so the nearest shop has them. After moving tables, seats, lamps or fittings run `tools/bake-shop-light.mjs cafe` or `bakery`; a test catches moved furniture and lamps, but not changed fittings. `cafe-food.js` models each menu item of both shops. Orders stand on the table and are lifted now and then.
+Maple Cafe and Maple Bakery (every look and device): `maple-shop.js` builds a shopfront and room from `civic-exteriors.js` and `civic-interiors.js` (`only`, with `lite` rounding on phones) and hides the plain pieces that `civic-world.js` and `cafe-activity.js` list in `cafeClassic` and `bakeryClassic`; those come back if it cannot be built. `maple-cafe.js` and `maple-bakery.js` say which shop. New look builds the rest with `without:['cafe','bakery']`. `shop-light.js` lights the room, its people and their orders from `assets/cafe/` or `assets/bakery/`: lamps and window daylight are stored apart, so daylight follows the hour. No real lamps are used there. People can be lit by one room at a time, so the nearest shop has them. After moving tables, seats, lamps or fittings run `tools/bake-shop-light.mjs cafe` or `bakery`; a test catches moved furniture and lamps, but not changed fittings. `cafe-food.js` models each menu item of both shops. Orders stand on the table and are lifted now and then.
 
 New look cafe and bakery interiors (proposed): `civic-interiors.js` builds furniture, counters, food and wall fittings from the `furniture` list that `civic-world.js` records as it places seats and tables, so a moved seat moves its replacement. Seat, table and counter heights are unchanged and tested, because people and served orders rest on them. Classic furniture and counter equipment are now in the `classic` lists of `civic-world.js` and `cafe-activity.js`; cups, meals, people and the cafe ticket board are never replaced. New low pieces must stay within .4 m of a collider. The `satin` and `steel` materials in `facade-kit.js` dim and warm captured reflections, since the capture only knows the street.
 
@@ -697,6 +699,18 @@ This requirement comes directly from the owner: the context must be updated afte
 
 ## Change ledger and history
 
+### 2026-12-30: Camera behind a seated player
+
+- Request / reason: owner approved merging PR #124 and then fixing the camera that pressed into the player's head while seated.
+- Result and status: implemented on branch `wall-camera` from `main` `aa5ec2b`, proposed for merge. Not merged or published. PR #124 is merged.
+- Cause: the back of the player's own chair. Its camera box touches the player's head, so the view had no room in the directions behind it. It was first reported as a wall problem, which was wrong.
+- Affected files / systems: `assets/city-camera.js` (`leansOn`), `tests/city-camera.test.mjs`, `docs/visuals/`.
+- Decisions: the camera ignores a box only when it already touches the player (within .42 m) and ends less than .35 m above the camera's anchor. Walls, tall furniture and furniture further away block as before.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: the new checks failed before the fix and pass after it; `npm test` 369/369. In the running game, all 71 seats in the shared public seat list from 8 directions each: views closer than .75 m to the player's head went from 221 to 0 of 568. One bakery seat inspected by eye before and after. Seats inside homes use the same camera but were not measured.
+- Cost: one comparison per nearby box. No device check.
+- Remaining work / decisions: none known.
+
 ### 2026-12-30: Maple Bakery for every device
 
 - Request / reason: owner said "merge and continue". PRs #122 and #123 were merged, which finished the cafe plan. The next listed gap was the bakery, which stayed an empty blue room with block furniture outside New look.
@@ -707,7 +721,7 @@ This requirement comes directly from the owner: the context must be updated afte
 - State/save/migration or compatibility impact: no new field. A bakery purchase now uses the existing held order (`cafeService.held`), which also accepts bakery items. Prices and receipts are unchanged. An older build would drop a held bakery item on load.
 - Validation actually run: `npm test` 369/369. In the running game: a croissant bought by click at 960x540 and by tap at 430x800, a muffin eaten at a table until it was gone, room views at 1 PM and 9:30 PM, the cafe room again, and a whole cafe shift by tap. New look was checked with the rest of the city hidden, because the software renderer runs out of memory with all of it.
 - Cost: bakery room 54,734 triangles on phones and 159,374 on computers, about 630 KB more to download near the shop. No frame times measured, no GPU or device check and no Site parity check.
-- Known issue, not caused here: sitting against a wall can press the camera into the player's head. `main` does the same at the same bakery seat.
+- Known issue, not caused here: while seated the camera can press into the player's head. The cause was the chair back, not the wall; fixed in the entry above.
 - Remaining work / decisions: device checks on iPhone and iPad; the wall camera.
 
 ### 2026-12-30: A shift at the Maple Cafe
