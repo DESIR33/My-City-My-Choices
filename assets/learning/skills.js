@@ -2,6 +2,7 @@
 import {coinsValue,coinsCount,changeMake} from './generators/money-basics.js';
 import {pricesAdd,affordCompare,bizProfit} from './generators/spending.js';
 import {bizPrice} from './generators/pricing.js';
+import {sharesValue} from './generators/shares.js';
 import {saveGoal,budgetPlan,riskChoose,borrowCost} from './generators/planning.js';
 import {readDetail,timeOrder} from './generators/everyday.js';
 import {fractionsMeasure} from './generators/kitchen.js';
@@ -19,6 +20,7 @@ export const SKILLS=Object.freeze([
   {id:'save.goal',name:'Saving for a goal',minTier:'sprout',generate:saveGoal},
   {id:'budget.plan',name:'Budget planning',minTier:'planner',generate:budgetPlan},
   {id:'risk.choose',name:'Risk and choices',minTier:'builder',generate:riskChoose},
+  {id:'shares.value',name:'Shares and their value',minTier:'builder',generate:sharesValue},
   {id:'borrow.cost',name:'Cost of paying over time',minTier:'planner',generate:borrowCost},
   {id:'read.detail',name:'Reading for detail',minTier:'sprout',generate:readDetail},
   {id:'time.order',name:'Time and order',minTier:'sprout',generate:timeOrder},
