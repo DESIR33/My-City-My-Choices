@@ -55,7 +55,7 @@ test('parent model shows status, stuck skills and try-at-home prompts',async()=>
   for(const d of [2,2,3,3])l=recordAttempt(l,'change.make',miss,d);
   for(let i=0;i<5;i++)l=recordAttempt(l,'read.detail',{correct:true,firstTry:true},3);
   const m=parentModel(l,{name:'Desi',day:4,cash:3,saved:2,shopping:1.5,gardenPlan:'Steady Garden'});
-  assert.equal(m.skills.length,13);
+  assert.equal(m.skills.length,14);
   assert.equal(m.stuck.map(s=>s.id).join(),'change.make');
   assert.equal(m.suggestion,'Planner');
   assert.equal(m.rate,56);

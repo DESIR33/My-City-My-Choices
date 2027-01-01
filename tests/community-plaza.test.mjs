@@ -41,7 +41,7 @@ for(const p of world.COMMUNITY_PARKED_CARS){const home=world.COMMUNITY_HOMES.fin
 }
 for(const tree of planted)assert.equal(world.worldDrivable(tree.x,tree.z),false,'Designed trees stay outside roads and drives');
 const html=await readFile(new URL('../index.html',import.meta.url),'utf8'),streetTrees=[];
-const context={...world,streets:world.MAPLE_STREETS,CLOTHING_STORE:{x:42,z:45},MARKET,obstacles,tree:(x,z)=>streetTrees.push({x,z})};vm.createContext(context);vm.runInContext(html.slice(html.indexOf('function safeTree('),html.indexOf('// Detailed corner fixtures')),context);
+const context={...world,streets:world.MAPLE_STREETS,CLOTHING_STORE:{x:42,z:45},MARKET,GREENHOUSE:{x:32,z:-36},obstacles,tree:(x,z)=>streetTrees.push({x,z})};vm.createContext(context);vm.runInContext(html.slice(html.indexOf('function safeTree('),html.indexOf('// Detailed corner fixtures')),context);
 assert.ok(streetTrees.every(p=>!world.communityReserved(p.x,p.z)&&!world.plazaReserved(p.x,p.z,3)&&!world.worldDrivable(p.x,p.z)),'The actual legacy tree loop respects new roads and plaza boundaries');
 for(const p of [{x:-155,z:60},{x:-145,z:120},{x:-132,z:-90}])assert.equal(world.worldDrivable(p.x,p.z),false,'Removed west road stubs are no longer drivable');
 for(const p of [{x:-140,z:-120},{x:-140,z:-60},{x:-140,z:0}])assert.equal(world.worldDrivable(p.x,p.z),true,'All three actual subdivision entries stay connected');
