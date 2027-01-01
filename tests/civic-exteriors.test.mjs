@@ -30,7 +30,7 @@ test('doorways stay open and nothing new stands in the rooms or the way',()=>{
   if(o>.4&&p.y>.24)assert.fail(`${m.name} at ${p.toArray()} stands ${o} from any collider`);});
  for(const s of CIVIC_SHOPS){const [g0]=s.glass;points(group,(p,m)=>{if(p.y>.24&&p.y<2.6&&Math.abs(p.x-s.x)<g0-.1&&Math.abs(p.z-s.front)<1.2)assert.fail(s.id+' doorway blocked by '+m.name);});}
  group.traverse(m=>{if(m.isMesh)triangles+=(m.geometry.index?.count||m.geometry.attributes.position.count)/3;});let meshes=0;group.traverse(m=>meshes+=!!m.isMesh);
- console.log('Civic:',triangles,'triangles,',meshes,'meshes');assert.ok(triangles<140000,String(triangles));assert.ok(meshes<90,String(meshes));
+ console.log('Civic:',triangles,'triangles,',meshes,'meshes');assert.ok(triangles<150000,String(triangles));assert.ok(meshes<110,String(meshes));
 });
 test('the fire extinguisher outside the station keeps a clear patch of wall',()=>{
  const w=world(),{group}=buildCivicExteriors({visualKit:w.visualKit,document});

@@ -17,7 +17,7 @@ test('Every device gets the finished cafe, lighter on phones, and the plain furn
  const count={};for(const mobile of [false,true]){const w=world(),cafe=createMapleCafe({...w,document,mobile,load:async()=>false});assert.ok(cafe.group.parent&&cafe.shop.parent);assert.ok(cafe.classic.length>40&&cafe.classic.every(o=>!o.visible));assert.ok(w.civicWorld.bakeryClassic.every(o=>o.visible),'the bakery keeps its own');count[mobile]=triangles(cafe.group);
   const player=new THREE.Group();player.position.set(-300,0,0);cafe.update(player);assert.equal(cafe.group.visible,false,'not drawn from far away');player.position.set(-30,.21,-32);cafe.update(player);assert.equal(cafe.group.visible,true);}
  console.log('Cafe room triangles:',count);assert.ok(count.true<75000&&count.true<count.false*.45);assert.ok(count.false<230000);
- assert.match(html,/createMapleCafe\(\{[^}]*mobile:mobileGraphics\}\)/);assert.match(html,/without:\['cafe','bakery'\]/);
+ assert.match(html,/createMapleCafe\(\{[^}]*mobile:mobileGraphics\}\)/);assert.match(html,/without:\['cafe','bakery','market'\]/);
 });
 
 test('If the finished cafe cannot be built, the plain one stays',()=>{

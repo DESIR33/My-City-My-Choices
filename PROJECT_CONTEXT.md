@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `shop-finish` branch draws everyone in the room properly on phones and re-bakes both shops' light; see [Real people in the phone cafe](#2026-12-31-real-people-in-the-phone-cafe).
+The proposed `hands-on-shops` branch replaces the market-stall story with owning a cafe, bakery or grocery store, worked by hand, and gives everyone one price list; see [A shop of your own](#2027-01-01-a-shop-of-your-own).
+
+Merged (PR #131): `shop-finish` draws everyone in the room properly on phones and re-bakes both shops' light; see [Real people in the phone cafe](#2026-12-31-real-people-in-the-phone-cafe).
 
 Merged 2026-12-31 (PR #130): `shop-realism` adds wall tile, panelling, woven cloth and better staff clothes to both food shops; see [Real surfaces in the cafe and bakery](#2026-12-31-real-surfaces-in-the-cafe-and-bakery).
 
@@ -96,6 +98,9 @@ The current source tree, runtime imports, module code, README and PR history thr
 | Jump, correct foot placement and different footsteps by surface | Physical height and grounding must agree with animation and sound | Jump integration, calibrated foot contact and surface sound profiles |
 | Congestion, horns and other city activity | City time affects bounded traffic demand and queues | Rush/quiet modes, queue horns, pedestrian yielding, manual horns/bells |
 | Door interaction feedback and attractive front-wall addresses on every house | Players must recognize an interactive entrance and identify properties from the street | 27 shared-atlas front-wall plaques, addressed Open/Close prompts and an address directory; physical-device visual acceptance remains open |
+| Hands-on shops like Burger Simulator and My Supermarket Simulator 3D, and a grocery store (Jan 2027) | Use real stations, shelves and a checkout instead of panels | All three shops are worked first person (proposed, `hands-on-shops`) |
+| Start with $10,000 and buy a cafe, bakery or grocery store for $5,000; be responsible for sales, restocking and investing; hire people and buy the other shops with time (Jan 2027) | Entrepreneurship, finance and consequences are the main story, not a job at someone else's counter | Proposed, `hands-on-shops`; replaces the market-stall chapter |
+| Prices and costs are the same regardless of age (Jan 2027) | One price list. Age and level change only how hard the math and reading are | Proposed, `hands-on-shops`; replaces tier-scaled money |
 | Keep full project context updated after every change | Future people and agents should not repeat research or lose decisions | This document, root AGENTS instructions, PR checklist and CI policy |
 
 The design references are inspiration, not a claim of affiliation or a licensed recreation. The 18 uploaded images (`IMG_5227` through `IMG_5247`, selected filenames) and `IMG_5260.jpeg` informed prior discussions. They are user-provided reference material, not guaranteed repository assets or a reusable production asset license. Temporary `/workspace/scratch/...` paths are not durable project references. If a source image is missing, recover or request the relevant reference; do not invent visual details or block unrelated code work.
@@ -118,8 +123,8 @@ The design references are inspiration, not a claim of affiliation or a licensed 
 
 1. Choose name, appearance and a savings goal on the welcome screen; start or continue a local story.
 2. Meet Mom near the original Maple Street front door for the wallet/money lesson. This original story home is distinct from 101 Maple Grove.
-3. Meet Maya, compare startup kits and select one of four businesses. Serve scripted customers using reading, matching and change-counting tasks.
-4. Review revenue, costs and profit. Save, improve the business or choose a fictional garden/investment plan. Open another day deliberately.
+3. Receive $10,000 from Grandma and buy Maple Cafe, Maple Bakery or Maple Market for $5,000. Work the morning rush by hand.
+4. Order stock, set prices, invest, hire, and close up. Read the day's books, then start the next day deliberately. Later, buy the other shops.
 5. Explore shops, café/bakery, cities, beach, parks/plaza, vehicles and delivery opportunities. Optional earnings help players recover from an empty wallet.
 6. After business day two, compare housing and car choices. Renting/buying connects the player to the furnished Maple House. Tour it freely before committing.
 7. Optionally follow Help me settle in: arrive home → enter → upstairs wardrobe → rest → stand → daily review. The guide never gives money, charges bills or advances time automatically.
@@ -136,7 +141,7 @@ A validated existing primary save gets a prominent Continue card, revalidated on
 
 ### Gameplay controls
 
-During the first two story stages, the existing objective line now gives rounded distance and one of eight world directions to Mom or Maya (north is negative Z). When the actual nearby selection is that person, it changes to Press E · Talk to Mom/Maya or Tap Talk to Mom/Maya, with the same named touch button. Door priority stays intact: a selected nearby door produces a nearby/move-clear hint instead of telling the player to talk. Sitting and vehicles give stand/step-out hints. This is guidance derived from existing stage, actor positions and nearby selection, not navigation, automatic interaction or a new saved field. It runs at most five times per second during active play and changes DOM text only when needed; later business objectives retain their existing behavior. PR #63's fading world markers remain intact.
+During the first story stage, the existing objective line now gives rounded distance and one of eight world directions to Mom (north is negative Z). When the actual nearby selection is that person, it changes to Press E · Talk to Mom/Maya or Tap Talk to Mom/Maya, with the same named touch button. Door priority stays intact: a selected nearby door produces a nearby/move-clear hint instead of telling the player to talk. Sitting and vehicles give stand/step-out hints. This is guidance derived from existing stage, actor positions and nearby selection, not navigation, automatic interaction or a new saved field. It runs at most five times per second during active play and changes DOM text only when needed; later business objectives retain their existing behavior. PR #63's fading world markers remain intact.
 
 | Situation | Desktop | Touch |
 | --- | --- | --- |
@@ -243,15 +248,29 @@ Shared subdivision layout defines the same driveways/roads used by physics/navig
 
 ## Economy and persistent life
 
-### Businesses, plans and earning
+### Owning a shop
 
-Four businesses: Saturday market, small restaurant, neighborhood store and neighborhood-help/service business. Each has a location, startup/supply plans and customer task. Market activity teaches bills/coins and change; restaurant, store and service customers ask generated learning questions (see Learning layer below). Customer templates safely cycle over longer queues. Each completed order pays once, including zero-change sales.
+Status: proposed on `hands-on-shops`. `shop-business.js` holds every rule in whole cents, `owner.js` the desk and books.
 
-Business days continue beyond the tutorial. Morning stories cycle through a street fair, supplier prices, equipment repairs, rain and new neighbors. Quotes show costs, sale price, customers, revenue and profit before paying. Upgrades add two customers; repairs can add one and change later repair stories. Chosen plans do not reroll just by reopening menus. The latest 20 day results are kept. Garden returns mature when the promised business day starts, not on a menu preview. A day off records zero sales/costs.
+- **Start.** Mom's money lesson ends with $10,000 once (`cityLife.business.gift`). Each of the three shops costs $5,000 and comes with about a day of stock. The rest is for stock, upgrades, clothes, a home or anything else. Talking to Maya, the City menu (My businesses) or entering a shop opens the offers.
+- **A day.** Open for the morning rush (4 or 5 cafe customers, 3 bakery batches with a customer each, 3 store customers), then close up. The rest of the day runs on the stock, prices, team, rating and upgrades she left. The day repeats exactly after a reload. An evening question (profit, or every second or third evening saving, comparing, borrowing or budgeting) can be skipped. The report shows sales, stock used, rent, wages and one piece of advice. Without a shop the day can still be ended.
+- **Consequences.** Running out loses sales and reputation. Dear prices bring fewer people. Baked goods do not keep overnight. A closed shop still pays rent ($70 to $80 a day). Every other day brings a decision with a free option.
+- **Growth.** Four upgrades ($400 to $1,200), flyers, up to three workers per shop from the third day at 2.5 stars ($60 to $115 a day each), and the other two shops at $5,000 each. A team keeps a shop open when the player is elsewhere.
+- **Money trouble.** The bank lends $1,000 for $100, up to $3,000. Bills larger than the wallet become a loan with the same 10% fee, so the wallet never goes below zero and there is no game over.
+- **Tuning.** In `tests/shop-business.test.mjs` twenty careful days earn $165 to $210 a day alone and $195 to $300 with one worker, depending on the shop. Neglect loses $55 to $70 a day and falls to one star.
 
-My city plan reserves wallet money for supplies, home/bills, car care, treats and unexpected needs. Reservations are labels over existing wallet cash, not extra balances. Matching expenses reduce their own reservation first. If a purchase leaves other plans short, the player can wait or deliberately accept the shortfall; the journal records the choice. Goal changes preserve savings. Startup grants are one-time; startup supplies use actual available cash. Optional neighbor work offers a $2 recovery path after a completed day; first-shift clothing/job-board work also exists. Preserve each job's eligibility and one-time protections rather than treating every $2 reward as interchangeable.
+### Working in the shop
 
-Courier contracts are nearby on-foot pickup and explicit handoff: Maple Bakery → Cafe ($1.25), Cafe → Northstar Motors ($3.25), Bakery → Flamingo ($3.75). One active contract, free cancellation, no deposit/deadline/penalty, one reward per contract per business day. Parcel, phase, receipts and side-job earnings persist. Choosing another route does not cancel the job. Rewards enter wallet cash, not goal savings or business sales.
+`shop-hands.js` is a first-person mode shared by the three shops: look around, tap, click or press E on a real thing, and the player walks over and uses it. Sessions supply the floor, the targets and the guide arrow. X takes a break, U undoes. A break or a reload returns to the same customer.
+
+- **Cafe:** take the order, pour to the line, squeeze, grill and flip, serve, add up, give change from a drawer of real money. The first ingredient that goes in is used up, so what ends in the bin is lost. Sold-out items need a "Sorry, sold out".
+- **Bakery:** choose what to bake (36 per batch), measure with real cups, mix, shape, set the timer, take it out when golden (24 if it got too dark), fill the shelf, bag the order, give change.
+- **Maple Market:** unpack deliveries onto 18 products' shelves, scan, and give change. Shelves show the real stock. In a store she does not own she can shop with a basket; apples, yogurt and cheese refill the fridge at 101 Maple Grove.
+- **Level.** Sprout has one-item orders, a register that adds up and arrows at once. Builder adds up and gets arrows after a pause. Planner gets longer orders, a 10% card on some bills, hidden items and late arrows.
+
+My city plan reserves wallet money for supplies, home/bills, car care, treats and unexpected needs. Reservations are labels over existing wallet cash, not extra balances. Matching expenses reduce their own reservation first. If a purchase leaves other plans short, the player can wait or deliberately accept the shortfall; the journal records the choice. Goal changes preserve savings. The $10,000 gift is one-time. Optional neighbor work offers a $20 recovery path once a day; first-shift clothing/job-board work also exists. Preserve each job's eligibility and one-time protections rather than treating every small reward as interchangeable.
+
+Courier contracts are nearby on-foot pickup and explicit handoff: Maple Bakery → Cafe ($25), Cafe → Northstar Motors ($65), Bakery → Flamingo ($75). One active contract, free cancellation, no deposit/deadline/penalty, one reward per contract per business day. Parcel, phase, receipts and side-job earnings persist. Choosing another route does not cancel the job. Rewards enter wallet cash, not goal savings or business sales.
 
 ### Learning layer: adaptive skills, Garden Club and Parents page
 
@@ -261,22 +280,20 @@ Status: merged to main in PR #50; not verified as published to the private Site.
 - **Tiers.** Sprout 6 to 7, Builder 8 to 9, Planner 10 to 12, chosen from the child's age on the welcome screen (grown-up section with optional 4-digit PIN). Planner types numeric answers; younger tiers choose. Saves without learning data default to Builder.
 - **Placement.** On first launch Mom's wallet lesson becomes three warm-up questions (coins, change, prices). Results nudge starting levels and may suggest a tier on the Parents page; the tier changes only when a parent switches it (owner decision).
 - **Mastery.** Three first-try answers raise a skill's level; two misses lower it and show a worked example next time. Mastered = 4 of the last 5 first-try correct at the tier target level (Sprout 2, Builder 3, Planner 4). Mastered skills return to Needs review after two misses or seven in-game days; two first-try answers restore them. Hint ladder: strategy hint, partial work, then the worked solution which the child enters. Mistakes never block story progress.
-- **Customers.** Restaurant/store/service customers ask a question picked from that business's skill pool, weakest skill first (about 70% practice, 30% review). The market stall keeps the coin tray; the customer's payment scales with the change level (from the next quarter up to a $20 bill), and $5/$10 bills joined the tray. Story price, earnings and costs are unchanged.
-- **Garden Club.** Replaces the one-coin-flip investment with three pretend plans: Seed Jar (+2% always), Steady Garden (70%: +6%, 30%: −3%) and Weather Garden (50%: +30%, 50%: −20%). Kids run 20-season test charts before choosing, answer a `risk.choose` question (Builder+), commit $1 for five seasons that settle when the next business day starts, then answer a reflection question. Legacy `patient`/`weather` investments still settle with their original payouts.
+- **Practice.** The shops record `read.detail`, `prices.add`, `change.make`, `fractions.measure`, `time.order` and `biz.profit`. Evening questions cover `save.goal`, `afford.compare`, `borrow.cost` and `budget.plan`.
+- **Garden Club.** Replaces the one-coin-flip investment with three pretend plans: Seed Jar (+2% always), Steady Garden (70%: +6%, 30%: −3%) and Weather Garden (50%: +30%, 50%: −20%). Kids run 20-season test charts before choosing, answer a `risk.choose` question (Builder+), commit $10 for five seasons that settle when the next day starts, then answer a reflection question. Legacy `patient`/`weather` investments still settle with their original payouts.
 - **Parents page.** City menu → Parents, behind the PIN when set (SHA-256 with the child id). Shows tier, questions answered, first-try rate, each skill's status/level, stuck skills with the missed question and a try-at-home prompt, money choices and settings (age, tier, skill reset, PIN, progress export via the existing save download).
-- **Not done.** No Spanish file, read-aloud, play-time tracking or cloud/parent account sync yet. Story money is now tier-scaled (next section).
+- **Not done.** No Spanish file, read-aloud, play-time tracking or cloud/parent account sync yet. Story money is the same for every tier (next section).
 
-### Tier-scaled story money
+### One price list
 
-Status: merged in PR #51 and included in private Site version 73. Owner decisions (2026-10-22): a price sheet per tier (not one flat multiplier), the same days-to-goal pacing in every tier, all four Planner systems (paycheck with tax, savings interest, loan interest, monthly bills), Builder gets bigger numbers plus savings interest only, and a parent's tier change converts balances so progress carries over. Read-aloud was explicitly declined.
+Status: proposed on `hands-on-shops`. Owner decision (2027-01-01): "Prices and costs should be the same regardless of age." This replaces the tier-scaled money of PR #51.
 
-- **Where money lives.** `assets/economy.js` holds the tier tables. Module catalogues (cars, clothes, food, courier pay, home projects, business-day events) keep their original values, which are Sprout money, and scale them through `scaled(cents, category)` at the active tier. The entry point writes every original amount as Sprout dollars through `S(d)` (`usS` and `usd` format it), so Sprout output is unchanged.
-- **Categories.** Factors by Sprout/Builder/Planner: core 1/10/100 (start wallet, goals, supplies, sale prices, restock, upgrades, neighbor job, first shift, Garden Club, plan steps); rent 1/10/150; home projects 1/10/100; clothes 1/10/15; food 1/3/4; courier 1/10/20; car price 1/10/1000; fuel 1/10/25; service 1/10/100. Planner housing is its own table: $25,000 price, $1,000 down, $500 installments, and loan interest. Tests keep goals and business pacing identical and rent and down payment within twice the original pace.
-- **Planner examples.** $500 start, $300 starter supplies, $100 per sale, $200 restock, $600 bike goal, $300/week rent, $4,000 or $6,000 cars, $50 fuel fills, $30 to $60 clothes, $25 to $75 deliveries.
-- **Weekly money.** `assets/money-life.js` runs at each new in-game week (every seven business days, when a business day starts, next to the Garden result). Savings interest: Builder 2% and Planner 1% per week. Planner only: courier pay waits for payday with 10% tax withheld and a pay stub; the home loan grows 0.5% and a car loan 1% per week; phone ($50) and, when housed, utilities ($150) bills arrive every fourth week. Bills and loan payments are always by choice; nothing adds late fees or pays automatically. Neighbor-job pay stays immediate in every tier because it is the restock recovery path. Rates are larger than real ones on purpose so the change is visible.
-- **UI.** My city plan gains a "This week’s money" section (interest, waiting pay, tax, loans, last pay stub) and bill buttons. Maple Motors computes its comparison table, and Planner can pay 20% down and borrow the rest, with loan payments in the garage. Housing shows tier rent, price, installments and interest. The change tray, customer payments, plan steps and Garden Club stake follow the tier. The Parents page explains the money scale.
-- **Learning questions.** `generateQuestion(..., {moneyUnit})` renders money skills (prices, afford, profit, saving, budget, risk, borrowing, reading) at the tier's core factor. Coin, change and time skills stay unscaled. The generators are linear in money, so tests prove every scaled question equals the original at ×10 and ×100.
-- **Not done.** No real-world rate accuracy, credit scores or late fees by design. Planner tax is a flat pretend 10%. The story journal keeps old entries in the amounts they were written in.
+- **Where money lives.** `economy.js` has a fourth tier, `town`, which is always active. Catalogues keep their original cents and scale through `scaled(cents, category)`. Factors: core 10 (neighbor job $20, Garden Club $10), rent 150 ($300 a week), home projects 100, clothes 15, food 4, courier 20, cars 1000 ($4,000 and $6,000), fuel 25, service 100. A home costs $25,000 with $1,000 down. Savings goals are $600, $500 and $800.
+- **Weekly money.** Everyone earns 1% a week on savings, owes 0.5% a week on a home loan and 1% on a car loan. Nobody has payday, tax or monthly bills any more: rent and wages in the shop took that place. `money-life.js` still reads and pays out old entries.
+- **Level.** `learning.tier` (Sprout, Builder, Planner) only changes how hard questions, orders and counting are. Question amounts still grow with it (`moneyUnit(learning.tier)`). A Parents change moves no money.
+- **Older saves.** `convertStoryMoney` turns Sprout, Builder and Planner amounts into town money once on load. `economy.tier` records it.
+- **Not done.** No real-world rate accuracy, credit scores or late fees by design.
 
 ### The school dance (merged, PR #119 to #121)
 
@@ -304,19 +321,19 @@ Closet tabs put owned items first and show shop prices for the rest. The home cl
 
 Cafe NPCs have separate wallets, queue, pay, wait while the cashier prepares orders, collect food, occupy seats, consume and leave. Player tickets join paid service and survive saves with preparation time/receipts. Collection cannot charge or fulfill twice. NPC register income does not enter the player's wallet. Bakery orders use the existing food system; do not assume all café simulation behavior exists in every shop.
 
-Maple Motors offers fictional used/refreshed coupes ($4/$6), fuel/service and an owned Mustang while free loaners remain available. Driving consumes fuel/condition; warnings and service affect handling/pace. An empty tank stops the engine. Fuel/service payments use wallet cash and transport plans. Roadside recovery relocates without gifting fuel, condition or money. Crash recovery is a separate free release of old disabled states, not a general upkeep refund.
+Maple Motors offers fictional used/refreshed coupes ($4,000/$6,000), fuel/service and an owned Mustang while free loaners remain available. Driving consumes fuel/condition; warnings and service affect handling/pace. An empty tank stops the engine. Fuel/service payments use wallet cash and transport plans. Roadside recovery relocates without gifting fuel, condition or money. Crash recovery is a separate free release of old disabled states, not a general upkeep refund.
 
 ### Housing, improvements and daily review
 
-Rent/buy becomes available after business day two. Tours remain free. All prices below are fictional learning prices in Sprout money; Builder multiplies them by 10, and Planner uses $300/week rent, a $25,000 home ($1,000 down, $500 installments, 0.5% weekly loan interest) and ×100 projects (see Tier-scaled story money):
+Rent/buy becomes available after business day two. Tours remain free. All prices are fictional learning prices (see [One price list](#one-price-list)):
 
 | Action | Price / effect | Constraints |
 | --- | --- | --- |
-| Rent / renew | $2 for seven business days including signing day | Explicit choice; no auto-renewal, late fees or automatic eviction |
-| Buy | $5 down + five optional $1 installments | Existing remaining debt/payments preserved; owner cannot switch to renting accidentally |
-| Ocean blue textiles | $1 | One-time actual rug/sofa/bedding change; unlocks three free textile styles |
-| Backyard container garden | $1.50 | One-time three terracotta planters |
-| Upstairs study | $1.25 | One-time books/plant on actual desk |
+| Rent / renew | $300 for seven business days including signing day | Explicit choice; no auto-renewal, late fees or automatic eviction |
+| Buy | $25,000: $1,000 down + optional $500 installments, 0.5% a week on what is owed | Existing remaining debt/payments preserved; owner cannot switch to renting accidentally |
+| Ocean blue textiles | $100 | One-time actual rug/sofa/bedding change; unlocks three free textile styles |
+| Backyard container garden | $150 | One-time three terracotta planters |
+| Upstairs study | $125 | One-time books/plant on actual desk |
 | Daily review | Free, optional, once per business day | Must be inside; reports results/earnings/savings/upcoming plans; no reward, deduction or auto-time advance |
 
 `home-life.js` assigns the local story to `maple-grove-1`. Legacy paid rent/purchase migrates without charging again; an old rental gets seven days from its saved business day. Buying retains projects and does not credit prior rent toward the purchase. Project quotes use cents and reject stale, canceled, repeated or unaffordable confirmation; preserve planned-spending review, business profit and protected savings.
@@ -481,8 +498,11 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `sofa-sets.js`, `assets/sofa-set/` | Owner-supplied living-room set: every-other-home choice, house-local placement, piece colliders, streamed shared clones and distance culling; sofa-sets tests |
 | `house-target-visuals.js` | Saved-guide approach marker, floor/range/occlusion visibility and reusable scene resources; house-target-visuals tests execute the actual frame integration |
 | `city-rules.js`, `civic-world.js`, `cafe-activity.js`, `interior-visits.js` | Café/bakery/services, food tickets, NPC service/visitors and seats; city-life/cafe-service/local-life tests |
-| `economy.js`, `money-life.js` | Tier money tables, conversion, formatting and change trays; weekly interest, payday, loans and bills; economy/story-flow tests |
-| `business-days.js`, `money-planner.js`, `city-errands.js` | Morning quotes/results, reservations/transfers and work steps; business-days/money-planner/local-life/story-flow tests |
+| `economy.js`, `money-life.js` | The town price list, the three older lists for converting saves, formatting; weekly interest, payday, loans and bills; economy/story-flow tests |
+| `shop-business.js`, `owner.js` | Owning a shop: prices, stock, team, rating, the day and its books; the desk, orders, bank and evening report; shop-business/story-flow tests |
+| `shop-hands.js`, `shop-till.js`, `shop-props.js` | First-person work shared by the three shops, the cash drawer and the things to hold; `tests/shop-play.mjs` plays a session without a screen |
+| `maple-market.js`, `market-hands.js`, `market-rules.js`, `market-goods.js`, `market-light.js` | The grocery store: room and people, unpacking, checkout and shopping, products and customers, shelves and price cards, stored light; maple-market tests |
+| `business-days.js`, `money-planner.js`, `city-errands.js` | The last business days, reservations/transfers and work steps; business-days/money-planner/local-life/story-flow tests |
 | `wardrobe.js`, `clothing-world.js`, `boutique.js`, `shop-gallery.js`, `shop-lighting.js`, `shop-type.js`, `shop-collection.js`, `shop-salon.js`, `tailoring.js`, `dressmaking.js`, `gowns.js`, `gown-fabric.js`, `gown-trim.js`, `gown-motion.js`, `gown-cloth.js`, `gown-contact.js`, `hem-shadow.js`, `formal-body.js`, `formal-jewels.js` | Catalogue and ownership, Thread & Sole, home closet, fitting room, skinned clothing detail and adjustment gestures. Covered by wardrobe, boutique, gown cloth, character and story tests |
 | `courier-jobs.js`, `courier-visuals.js`, `city-navigation.js` | Delivery state/receipts, parcel/markers, road/sidewalk routing; courier-jobs/courier-visuals/city-navigation tests |
 | `crowd-life.js` | Ambient and seated clip lists, loner/conversation/seated schedules, phone crowd limits; crowd-life and seated-life tests |
@@ -494,8 +514,8 @@ Running tap/shower water shares one fixed filtered-noise layer; the washer uses 
 | `street-reflection.js` | New-look street stand-in for captured light, and easing between captures; street-reflection tests |
 | `street-water.js` | New-look puddles, damp film, raindrop rings and on-screen reflections; street-water tests |
 | `maple-cafe.js`, `cafe-light.js`, `cafe-food.js` | The cafe for every look: building, stored light by hour, guests' faces, and a model per menu item; maple-cafe/cafe-service/civic-interiors tests |
-| `cafe-shift.js`, `cafe-counter.js` | The cafe shift: rules (customers, recipes, change, pay) and the counter views, panels and staging; `freshShift`/`restoreShift` live in `city-rules.js`; `assets/cafe/menu.webp` comes from `tools/render-food-menu.mjs`; cafe-shift/cafe-counter tests |
-| `bake-shift.js`, `bakery-counter.js`, `learning/generators/kitchen.js` | The baking shift: rules in twelfths of a cup, the panels and staging, and the `fractions.measure` skill; bake-shift/bakery-counter tests |
+| `cafe-shift.js`, `cafe-kitchen.js`, `cafe-hands.js`, `cafe-counter.js` | The cafe rush: customers and change, how each thing is made, the work by hand, and the counter views and panels; `assets/cafe/menu.webp` comes from `tools/render-food-menu.mjs`; cafe-shift/cafe-counter tests |
+| `bake-shift.js`, `bakery-hands.js`, `bakery-counter.js`, `learning/generators/kitchen.js` | The bakery morning: recipes in twelfths of a cup and customers, the work by hand, and the `fractions.measure` skill; bake-shift/bakery-counter tests |
 | `party-dance.js`, `dance-moves.js`, `dance-floor.js` | Dancing at Maple Hall: pattern rules by age, the moves on any body, and the panel; the staging is `dance()` in `party-hall.js`; party-dance tests |
 | `stride.js` | Step rate and step length for walking and running, measured from each body's own clips; stride tests |
 | `shop-surfaces.js` | Bread crust, timber, marble, wall tile, upholstery, rugs, painted canvas and plaster for the shops, worked out in the shader; bakery-realism tests |
@@ -553,7 +573,9 @@ Primary local story key: `mapleStreetChapter1`. Story serialization includes sta
 
 Optional `houseGuide: {targetId}` stores only a whitelisted furnished-object ID, independently from city navigation and settling progress. Old saves default to no target; invalid/removed/door IDs are dropped. The existing portable backup format carries it without a version change. Selecting, canceling and successfully using the target use normal story saves, and New story clears it. Tours and guidance are free; no ownership, wallet, savings or business-day change occurs.
 
-Tier money adds `economy: {version: 1, tier}` and `moneyLife` (version 1: `lastWeek`, pending pay and the last 10 pay stubs, `carLoan`, `bills`, interest/tax/loan totals). `economy.tier` records which tier's money the stored amounts are in. Saves without it are read as Sprout amounts (all money before this change) and convert to the child's tier on load; older saves default to Builder, so their amounts multiply by 10. A saved `moneyLife` absent from old saves starts at the current week, so no interest is backdated. A Parents tier change converts every stored amount once (wallet, savings, plan reserves, business history, loans, receipts and car/clothes/food/courier totals), pays out waiting Planner pay in full when leaving Planner, and logs a journal entry.
+Owning shops adds `cityLife.business` (version 1: `shops` by id with stock, shelf, orders, boxes, prices, upgrades, team, rating, history and `today`; `loan`; `gift`) and `cityLife.market` (groceries spent and receipts). `restoreBusiness` and `restoreMarket` validate both and drop anything unknown. On load, an older story in any stage after Mom goes to `done`, its money is converted to the town list once, and it gets the $10,000 once. Its market stall, `cafeShift` and `bakeryShift` are dropped, and the business-day history stays. `business`, `earned`, `spent` and the other stall fields are no longer written; `save-backups.js` still accepts files that have them. A story saved by this version cannot be continued by older code.
+
+Tier money adds `economy: {version: 1, tier}` and `moneyLife` (version 1: `lastWeek`, pending pay and the last 10 pay stubs, `carLoan`, `bills`, interest/tax/loan totals). `economy.tier` records which tier's money the stored amounts are in. Saves without it are read as Sprout amounts (all money before this change). A saved `moneyLife` absent from old saves starts at the current week, so no interest is backdated. Since `hands-on-shops` a Parents change moves no money.
 
 `homeLife.textileStyle` is an optional whitelisted string (`ocean`, `sage`, `clay`), default `ocean`. It uses the existing home-life version 1 and portable save format. Missing/invalid values restore the original palette; non-owners and stories without the textile project discard any saved alternate selection. Legacy textile purchases are not charged again. Expired rentals retain their palette and project list. New story resets the field, and serializer/export/import already include the complete home-life object.
 
@@ -656,7 +678,8 @@ For a requested runtime update, use the supported Sites source opening/credentia
 | Physics/camera | Assisted kinematic simulation and conservative architecture bounds; not full rigid-body realism or automatic safety around all dynamic vehicles |
 | Persistence | Browser-local plus manual backups; no multiplayer authoritative state or cross-device automatic sync |
 | Learning layer playtest | Merged in PR #50, not yet playtested. Simulated-DOM story flow and generator/mastery tests pass; needs a real playthrough at Sprout and Planner tiers, mobile layout checks of question/Garden/Parents panels, and tuning of level thresholds and hint wording |
-| Tier money playtest | Merged in PR #51, not yet playtested. Needs a real Planner and Builder playthrough to check amounts read naturally, payday and bills feel fair, and phone layout of the planner money section and garage loan rows |
+| Owning a shop, playtest | Proposed. Simulated only for the long run. Needs a real child's playthrough to check that the first profitable days feel fair, that running out is understood, and that the bank is not used carelessly |
+| Mouse look in the normal view | On desktop the third-person camera appears to turn left when the mouse moves right (`yaw-=e.movementX`). Read from the code, not confirmed by the owner. The first-person shops use the usual direction |
 | Documentation gate | Checks that the context actually changes per commit; cannot judge semantic completeness. Merge blocking requires the repository owner to mark the workflow check required in branch protection/rulesets |
 
 ### Regression checklist for the next runtime edit
@@ -672,7 +695,7 @@ Run targeted tests first, then the appropriate full suite once inputs settle. Va
 - Lifelike people (proposed 2026-12-28): owner check of faces, hair and skin tones on the M4 MacBook and an iPhone, then consider lip movement while story characters speak to the player.
 - Maple Street test block (approved 2026-12-28): after steps 1 to 4, decide on optional bounce light, one PR each. Before step 1 is published, check first load, car entry and house entry on an iPhone, because phones share the Three.js upgrade, and measure frame rate on the owner's M4 MacBook.
 
-1. Learning and tier money are merged (PRs #50/#51): playtest Chapter 1 with one younger (Sprout) and one older (Planner) child, then tune thresholds, hints, weekly rates and Planner prices. Both are already in the private playtest; keep parity verified as new changes ship.
+1. Playtest the first week of owning a shop with one younger (Sprout) and one older (Planner) child, then tune demand, wages, hints and level thresholds.
 2. Review the house pilot, city scans and the new people/pets on a real desktop GPU and phone (load time, memory, frame rate). Decide whether to buy realistic animated pets.
 3. Confirm the new neighborhood door/prompt behavior on the reporting device; the source now supports addressed Open/Close actions and visible mobile guidance. Do not declare a device-specific issue resolved solely from native tests.
 4. Playtest exterior address readability, door animations, directory guidance and empty-shell entry at day/night and phone/desktop sizes. The 27 front-wall plaque and address-data pass is implemented.
@@ -714,6 +737,20 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2027-01-01: A shop of your own
+
+- Request / reason: owner asked for a hands-on cafe and bakery, in the spirit of Burger Simulator and My Supermarket Simulator 3D, and a grocery store. Then changed the plan: instead of working for others, the player starts with $10,000, buys a cafe, a bakery or a grocery store for $5,000 with a little stock, and is responsible for sales, restocking and investing. With time she can hire people and buy the other shops. Prices and costs are the same for every age.
+- Result and status: implemented on branch `hands-on-shops` from `main` `b0ceba2`, proposed for merge. Not merged or published.
+- What it does: a third finished shop, Maple Market. A first-person "hands" mode in all three shops: make orders, measure and bake, unpack boxes, scan, and count change out of the drawer. An owner's desk in each: order supplies, set prices, invest in upgrades and flyers, hire up to the team limit from the third day, read the books, borrow from the bank, and close the day with one question and a report. Selling out, high prices, mistakes and closed days cost sales and stars. Rent and wages are due every day.
+- One price list: everyone uses the town list. The age level only changes how hard the questions are.
+- Removed: the market-stall story, wage shifts at the cafe and bakery, and the payday, tax and monthly-bill rules that only the oldest level had.
+- Affected files / systems: new `owner.js`, `shop-business.js`, `shop-hands.js`, `shop-till.js`, `shop-props.js`, `cafe-kitchen.js`, `cafe-hands.js`, `bakery-hands.js`, `market-rules.js`, `market-goods.js`, `market-light.js`, `maple-market.js`, `market-hands.js`, `assets/market/`; changed shop rooms, counters, economy, onboarding, first steps, save backups, `index.html`, `tools/bake-shop-light.mjs` and tests. Stored light baked again for all three shops.
+- State/save/migration or compatibility impact: older saves move to the town prices, keep their progress and receive the $10,000 once. An old market stall is closed, and pay for an unfinished old cafe or bakery shift is dropped.
+- Validation actually run: `npm test` 407/407, then one lighting test was added and passed with its file. In the running game with software rendering: a new story from the setup screens through Mom's gift; buying; a full cafe rush, bakery morning and grocery morning at the middle level; closing days; continuing a saved story; hiring and the staffed counter; buying a second shop; a sold-out order; desk panels and the grocery checkout at phone size. The youngest and oldest levels were played through by automated tests only. A 20-day simulation: a careful owner earns about $170 to $210 a day alone and $190 to $300 with one worker; neglect loses $55 to $71 a day.
+- Found and fixed while checking: the "Take a break" button was missing at the grocery checkout, the route card covered the order card, and a street tree stood inside the store.
+- Limits: the block now uses more geometry, so the exterior test budgets went from 140,000 to 150,000 triangles and from 90 to 110 meshes. No real phone, tablet or frame rate was checked. The New look with the full city and loading a real older save in a browser were not checked.
+- Remaining work / decisions: play on a real iPhone and iPad; tune prices and difficulty after a child has played; decide whether taxes should return for everyone.
 
 ### 2026-12-31: Real people in the phone cafe
 

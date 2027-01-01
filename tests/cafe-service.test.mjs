@@ -1,3 +1,4 @@
+import {setEconomyTier} from '../assets/economy.js';
 import * as cameraRules from '../assets/city-camera.js';
 import {cameraArchitectureBoxes} from '../assets/camera-geometry.js';
 import assert from 'node:assert/strict';
@@ -7,6 +8,7 @@ import * as THREE from 'three';
 import {createCivicWorld} from '../assets/civic-world.js';
 import {createCafeActivity} from '../assets/cafe-activity.js';
 import {freshCityLife,restoreCityLife,buyCafeOrder,progressCafeOrder,collectCafeOrder,payCafeCustomer} from '../assets/city-rules.js';
+setEconomyTier('sprout'); // The amounts below are the catalogue's own, before the town's prices.
 
 let state=freshCityLife(),r=buyCafeOrder(state,175,'latte');assert.ok(r.ok);state=r.state;assert.equal(r.wallet,0);assert.equal(state.cafeService.till,175);assert.equal(state.cafeService.pending.status,'queued');
 assert.equal(buyCafeOrder(state,500,'coffee').ok,false,'A pending ticket prevents duplicate payments');assert.equal(collectCafeOrder(state).ok,false,'Paid does not mean prepared');

@@ -1,4 +1,4 @@
-const names={parent:{name:'Mom',verb:'Meet',marker:'green',place:'the front of your original Maple Street home',lesson:'Mom will introduce your wallet and help you practice with money.'},maya:{name:'Maya',verb:'Find',marker:'gold',place:'the Saturday Market',lesson:'Maya will help you compare businesses and choose your first startup plan.'}};
+const names={parent:{name:'Mom',verb:'Meet',marker:'green',place:'the front of your original Maple Street home',lesson:'Mom will introduce your wallet and help you practice with money before you get your start money.'}};
 const directions=['north','northeast','east','southeast','south','southwest','west','northwest'];
 // Presentation only: readiness comes from the actual nearby target selected by
 // findNear(), including its doorway priority. This never activates an action.

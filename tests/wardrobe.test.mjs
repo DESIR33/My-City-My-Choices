@@ -1,3 +1,4 @@
+import {setEconomyTier} from '../assets/economy.js';
 import * as cameraRules from '../assets/city-camera.js';
 import {cameraArchitectureBoxes} from '../assets/camera-geometry.js';
 import assert from 'node:assert/strict';
@@ -6,6 +7,7 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {CLOTHES,isWorn,shopDepartment,freshWardrobe,restoreWardrobe,buyClothes,wearClothing,wardrobeAppearance} from '../assets/wardrobe.js';
 import {createClothingWorld} from '../assets/clothing-world.js';
+setEconomyTier('sprout'); // The amounts below are the catalogue's own, before the town's prices.
 const paid=CLOTHES.filter(i=>i.price>0);assert.equal(paid.length,41);for(const slot of ['top','bottom','shoes','hat','backpack'])assert.ok(paid.filter(i=>i.slot===slot).length>=5,'At least five actual items in '+slot);
 for(const item of paid){const s=freshWardrobe(),r=buyClothes(s,item.price,[item.id,item.id]);assert.ok(r.ok);assert.equal(r.wallet,0);assert.equal(r.total,item.price);assert.equal(r.state.owned.filter(id=>id===item.id).length,1);assert.equal(r.state.equipped[item.slot],item.id);assert.equal(buyClothes(r.state,999,[item.id]).ok,false);assert.equal(buyClothes(s,item.price-1,[item.id]).ok,false);assert.equal(buyClothes(s,NaN,[item.id]).ok,false);const saved=restoreWardrobe(JSON.parse(JSON.stringify(r.state)));assert.equal(saved.equipped[item.slot],item.id);assert.equal(saved.receipts[0].total,item.price);}
 let s=freshWardrobe({shirt:0x80698e});assert.equal(wardrobeAppearance(s).shirt,0x80698e);assert.equal(wearClothing(s,'shirt-stripe').ok,false);

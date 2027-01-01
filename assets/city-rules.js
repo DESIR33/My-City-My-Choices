@@ -19,16 +19,7 @@ export const BAKERY_MENU=Object.freeze([
 export const BAKERY=Object.freeze({x:-42,z:-90,entry:{x:-42,z:-78},counter:{x:-38,z:-96}});
 export const CAFE = Object.freeze({x:-30,z:-34,entry:{x:-30,z:-25},counter:{x:-25,z:-38}});
 export const FIRE_STATION = Object.freeze({x:150,z:-90,entry:{x:137,z:-90}});
-// Saved part of a shift at the cafe (cafe-shift.js) or the bakery (bake-shift.js): how it went, never an amount of money.
-export const freshShift=()=>({active:null,receipts:[]});
-const whole=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
-export function restoreShift(saved){
- const s=freshShift();if(!saved||typeof saved!=='object')return s;
- for(const r of Array.isArray(saved.receipts)?saved.receipts.slice(-30):[])if(r&&whole(r.day,1,1e5)&&whole(r.served,1,4)&&whole(r.neat,0,r.served)&&!s.receipts.some(q=>q.day===r.day))s.receipts.push({day:r.day,served:r.served,neat:r.neat});
- const a=saved.active;if(a&&whole(a.day,1,1e5)&&whole(a.index,0,3)&&whole(a.level,1,5)&&whole(a.step,0,3)&&whole(a.neat,0,a.index)&&!s.receipts.some(q=>q.day===a.day))s.active={day:a.day,index:a.index,level:a.level,step:a.step,neat:a.neat,misses:whole(a.misses,0,999)?a.misses:0};
- return s;
-}
-export const freshCityLife = () => ({cafeReceipts:[],cafeSpent:0,cafeService:{nextTicket:1,pending:null,till:0,customerSales:0,ledger:[]},bakeryReceipts:[],bakerySpent:0,disabledVehicles:[],incidents:[],cafeShift:freshShift(),bakeryShift:freshShift()});
+export const freshCityLife = () => ({cafeReceipts:[],cafeSpent:0,cafeService:{nextTicket:1,pending:null,till:0,customerSales:0,ledger:[]},bakeryReceipts:[],bakerySpent:0,disabledVehicles:[],incidents:[]});
 export function restoreCityLife(saved) {
   const s=freshCityLife();if(!saved||typeof saved!=='object')return s;
   s.cafeReceipts=Array.isArray(saved.cafeReceipts)?saved.cafeReceipts.slice(-30).filter(r=>CAFE_MENU.some(m=>m.id===r.id)&&Number.isSafeInteger(r.price)&&r.price>0):[];
@@ -37,7 +28,6 @@ export function restoreCityLife(saved) {
   s.bakerySpent=Number.isSafeInteger(saved.bakerySpent)&&saved.bakerySpent>=0?saved.bakerySpent:0;
   s.disabledVehicles=Array.isArray(saved.disabledVehicles)?saved.disabledVehicles.filter(v=>typeof v.id==='string'&&Number.isFinite(v.x)&&Number.isFinite(v.z)&&Number.isFinite(v.heading)).slice(0,30):[];
   s.incidents=Array.isArray(saved.incidents)?saved.incidents.filter(i=>typeof i.vehicleId==='string'&&Number.isFinite(i.x)&&Number.isFinite(i.z)).slice(-20):[];
-  s.cafeShift=restoreShift(saved.cafeShift);s.bakeryShift=restoreShift(saved.bakeryShift);
   const service=saved.cafeService;
   if(service&&typeof service==='object'){
     const n=v=>Number.isSafeInteger(v)&&v>=0?v:0;

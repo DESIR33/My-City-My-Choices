@@ -58,7 +58,10 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
   function start(c){active={customer:c,phase:'payment',time:1.8};c.phase='serving';c.bill.visible=true;activity(c.actor,'pay',c.bill);}
   // With stored light (maple-shop.js) a room needs no lamps of its own.
   const stored={cafe:false,bakery:false};
-  return {bakeryClassic,cafeClassic,setStoredLight(value,shop='cafe'){stored[shop]=value;},service:{give,take,enjoy},lights,cashier,customers,queue,seats,root,
+  // Closed while the player owns the cafe and has no team yet: nobody at the till and nobody in line.
+  let closed=false;
+  function setClosed(value){if(closed===value)return;closed=value;cashier.visible=!value;for(const c of customers)if(c.phase!=='dining'||!value)c.actor.visible=!value;}
+  return {bakeryClassic,cafeClassic,setClosed,get closed(){return closed;},setStoredLight(value,shop='cafe'){stored[shop]=value;},service:{give,take,enjoy},lights,cashier,customers,queue,seats,root,
     update(dt,state,playerActor){
       const player=playerActor.position;
       clock+=dt;const service=state.cafeService;if(!service)return;
@@ -69,6 +72,7 @@ export function createCafeActivity({scene,characters,civicWorld,onReady=()=>{}})
       }
       if(!held||held.remaining<=0){if(guest.order){take(guest);heldId=null;activity(playerActor,'idle');}if(held)delete service.held;}
       const inCafe=civicWorld.cafeInside(player),inBakery=civicWorld.bakeryInside(player);lights.forEach((l,i)=>l.visible=i===2?inBakery&&!stored.bakery:inCafe&&!stored.cafe);
+      if(closed&&initialized){for(const c of customers)if(c.phase==='dining')enjoy(c,c.seat,Math.sin(clock*.7+customers.indexOf(c))>.1);return;}
       if(!initialized){initialized=true;for(const c of customers.filter(c=>c.phase==='initialSeat')){if(reserve(c)&&payCafeCustomer(state,c,c.item))sit(c);else {c.phase='queue';queue.push(c);}}}
       if(service.pending&&service.pending.ticket!==seenTicket){seenTicket=service.pending.ticket;if(service.pending.status==='preparing')queue.unshift({player:true,ticket:seenTicket});else if(service.pending.status==='queued')queue.push({player:true,ticket:seenTicket});}
       // Guests advance one place at a time instead of stacking at the register.

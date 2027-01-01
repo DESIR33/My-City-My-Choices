@@ -43,11 +43,11 @@ export function createBakeryPeople({characters,civicWorld,cafeActivity,mobile=fa
    seat.occupiedBy='bakery-guest-'+i;actor.position.set(seat.x,.21,seat.z);actor.rotation.y=seat.heading;characters.setSeated(actor,{height:seat.height});
    const c={actor,seat,item:g.item,order:null,bite:null};give(c,g.item);guests.push(c);});
  }
- return {baker:()=>baker,guests,
+ return {baker:()=>baker,guests,away:false,closed:false,
   handOver(){busy=2.2;},
   update(dt,player){
    const d=Math.hypot(player.x-AT.x,player.z-AT.z);if(!baker){if(d>MAKE)return;make();}
-   const near=d<SEEN;baker.visible=near;for(const c of guests)c.actor.visible=near;if(!near)return;
+   const near=d<SEEN;baker.visible=near&&!this.away&&!this.closed;for(const c of guests)c.actor.visible=near;if(!near)return;
    const worn=baker.userData.character?.accessories;if(worn&&!dressed){dressed=bakerClothes(bodyFront(baker.userData.character.visual,worn.torso));worn.head.add(dressed.cap);worn.torso.add(dressed.apron);}
    clock+=dt;busy=Math.max(0,busy-dt);characters.setActivity(baker,busy?'handoff':'idle');
    const data=baker.userData.character,close=Math.hypot(player.x-TILL,player.z-COUNTER)<4.5;if(!globalThis.partyTalk&&data)data.lookAt=close?new THREE.Vector3(player.x,(player.y??.21)+1.15,player.z):null;

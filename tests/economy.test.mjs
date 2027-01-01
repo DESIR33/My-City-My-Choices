@@ -3,9 +3,16 @@ import assert from 'node:assert/strict';
 import * as E from '../assets/economy.js';
 import * as L from '../assets/money-life.js';
 
-test('sprout is the original story economy and the default tier',()=>{
-  E.setEconomyTier('nope');
-  assert.equal(E.economyTier(),'sprout');
+test('everyone plays with the town prices, and nothing else can become the active list by accident',()=>{
+  assert.equal(E.economyTier(),'town');E.setEconomyTier('nope');assert.equal(E.economyTier(),'town');
+  assert.deepEqual([0,1,2].map(i=>E.goalTarget(i)),[60000,50000,80000]);assert.equal(E.rentPrice(),30000);
+  assert.deepEqual(E.homePurchase(),{price:2500000,down:100000,installment:50000});assert.equal(E.core('neighborJob'),2000);
+  for(const k of Object.keys(E.FACTORS))assert.ok(E.factor(k)>=1,k);
+});
+
+const OLD=['sprout','builder','planner'];
+test('the three older price lists are still there to convert saves from',()=>{
+  E.setEconomyTier('sprout');
   assert.equal(E.core('startWallet'),500);
   assert.equal(E.core('restock'),200);
   assert.deepEqual([0,1,2].map(i=>E.goalTarget(i)),[600,500,800]);
@@ -13,10 +20,11 @@ test('sprout is the original story economy and the default tier',()=>{
   assert.deepEqual(E.homePurchase(),{price:1000,down:500,installment:100});
   assert.equal(E.moneyUnit(),1);
   for(const k of Object.keys(E.FACTORS))assert.equal(E.factor(k,'sprout'),1,k);
+  E.setEconomyTier('town');
 });
 
 test('core money keeps the same days-to-goal pacing in every tier',()=>{
-  for(const tier of E.ECONOMY_TIERS){
+  for(const tier of OLD){
     const f=E.factor('core',tier);
     for(const [key,value] of Object.entries(E.CORE))assert.equal(E.core(key,tier),value*f,tier+' '+key);
     for(let i=0;i<3;i++){
@@ -29,7 +37,7 @@ test('core money keeps the same days-to-goal pacing in every tier',()=>{
 test('rent and the home purchase stay within twice the original pacing',()=>{
   const dayProfit=t=>E.core('starterSale',t)*3-E.core('restock',t);
   const base=E.rentPrice('sprout')/dayProfit('sprout'),down=E.homePurchase('sprout').down/dayProfit('sprout');
-  for(const tier of E.ECONOMY_TIERS){
+  for(const tier of OLD){
     const r=E.rentPrice(tier)/dayProfit(tier)/base,d=E.homePurchase(tier).down/dayProfit(tier)/down;
     assert.ok(r>=.5&&r<=2,tier+' rent '+r);
     assert.ok(d>=.5&&d<=2,tier+' down '+d);

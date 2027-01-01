@@ -1,7 +1,9 @@
+import {setEconomyTier} from '../assets/economy.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {existsSync} from 'node:fs';
+setEconomyTier('sprout'); // The amounts below are the catalogue's own, before the town's prices.
 const economyUrl=['../assets/economy.js','../dist/assets/economy.js'].map(p=>new URL(p,import.meta.url)).find(u=>existsSync(u)),withEconomy=s=>s.replace(/(from\s*['"])\.\/economy\.js(['"])/g,'$1'+economyUrl.href+'$2');
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8').catch(()=>readFile(new URL('../dist/'+path,import.meta.url),'utf8'));
 const source=await read('assets/city-rules.js');const {CAFE_MENU,freshCityLife,restoreCityLife,buyCafeOrder,recordCrash,repairCrash,policeResponseRoute,advanceResponse}=await import('data:text/javascript;base64,'+Buffer.from(withEconomy(source)).toString('base64'));
@@ -11,7 +13,7 @@ const legacy={...crashed.state,disabledVehicles:[{id:'test-car',x:62,z:38,headin
 
 for(const target of [{x:62,z:38},{x:-62,z:-28},{x:36,z:-2},{x:-100,z:122}]){const path=policeResponseRoute({x:136.4,z:-39},target);for(const p of path.slice(4))assert.ok([-120,-60,0,60,120].some(n=>Math.abs(p.x-n)<.1||Math.abs(p.z-n)<.1),'Response waypoints follow road centerlines');const response={x:path[0].x,z:path[0].z,heading:0,index:1,path};const stopped={...response};advanceResponse(response,.1,()=>false);assert.equal(response.x,stopped.x,'A blocked responder waits');let arrived=false;for(let i=0;i<2000&&!arrived;i++)arrived=advanceResponse(response,.1).arrived;assert.ok(arrived,'The responder reaches the crash scene by travelling its route');assert.ok(Math.hypot(response.x-target.x,response.z-target.z)>=6,'The responder leaves room around the disabled car');}
 // Evaluate the actual district placement calls, then inspect their footprints and door approaches.
-const html=await read('index.html'),footprints=[];const context={building:(x,z,w,d)=>footprints.push({x,z,w,d}),house:(x,z,v,w=14,d=13)=>footprints.push({x,z,w,d}),glassTower:(x,z)=>footprints.push({x,z,w:17.6,d:17.6}),cube(){},scene:{},C:{},concrete:{}};vm.createContext(context);vm.runInContext(html.split('\n').find(l=>l.startsWith('const coords=')),context);vm.runInContext(html.split('\n').find(l=>l.startsWith('/* Taller downtown')),context);
+const html=await read('index.html'),footprints=[];const context={buildings:{push:b=>footprints.push(b)},building:(x,z,w,d)=>footprints.push({x,z,w,d}),house:(x,z,v,w=14,d=13)=>footprints.push({x,z,w,d}),glassTower:(x,z)=>footprints.push({x,z,w:17.6,d:17.6}),cube(){},scene:{},C:{},concrete:{}};vm.createContext(context);vm.runInContext(html.split('\n').find(l=>l.startsWith('const coords=')),context);vm.runInContext(html.split('\n').find(l=>l.startsWith('/* Taller downtown')),context);
 for(let i=0;i<footprints.length;i++)for(let j=i+1;j<footprints.length;j++){const a=footprints[i],b=footprints[j];assert.ok(Math.abs(a.x-b.x)>=(a.w+b.w)/2||Math.abs(a.z-b.z)>=(a.d+b.d)/2,'Buildings have separate physical footprints');}
 for(const a of footprints){const front=a.z+a.d/2,next=[-120,-60,0,60,120,167].find(n=>n>front),end=next-9;for(const b of footprints){if(a===b||Math.abs(a.x-b.x)>=b.w/2+.6)continue;assert.ok(b.z+b.d/2<front||b.z-b.d/2>end,'A building does not block another building’s front approach');}}
 console.log('City life passed: exact café payments, empty-wallet refusal, driveable crash reports and legacy repair, responder travel, and clear building footprints/approaches.');

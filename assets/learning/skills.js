@@ -40,10 +40,3 @@ export function generateQuestion(skillId,level,seed,opts){
   if(q.kind==='number'&&(q.format==='money'||q.format==='cents'))q={...q,answer:q.answer*k,distractors:q.distractors.map(d=>d*k),unit:k};
   return q;
 }
-// Skills each business practices for its customers, besides counting change.
-// The market stall (0) practices change.make only.
-export const BUSINESS_SKILLS=Object.freeze({
-  1:['read.detail','prices.add','afford.compare'],
-  2:['read.detail','prices.add','afford.compare'],
-  3:['time.order','save.goal','biz.profit']
-});

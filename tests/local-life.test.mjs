@@ -1,8 +1,10 @@
+import {setEconomyTier} from '../assets/economy.js';
 import assert from 'node:assert/strict';
 import {cityLightingAt} from '../assets/city-time.js';
 import {clockHour, skyFromDate, skyHourForLocal, sunInstants} from '../assets/local-sky.js';
 import {clockInForJob, freshErrand, jobSteps, readJobBoard, restoreErrand, wearOutfit} from '../assets/city-errands.js';
 import {createVisitor, stepVisitor, visitorInside} from '../assets/interior-visits.js';
+setEconomyTier('sprout'); // The amounts below are the catalogue's own, before the town's prices.
 
 const nyc = sunInstants(new Date(Date.UTC(2026, 9, 19, 16, 0, 0)), 40.7128, -74.006);
 const sunset = clockHour(nyc.sunset, -4 * 60);

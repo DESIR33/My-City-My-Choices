@@ -33,7 +33,7 @@ export function buildCivicInteriors({visualKit,document=globalThis.document,furn
 
  for(const f of furniture){if(!wanted(f.z<-60?'bakery':'cafe'))continue;const indoor=f.z<-27&&f.z>-41||f.z<-80;kit.start(f.z<-60?'bakery':'cafe');place(f.x,F,f.z,f.heading||0);
   if(f.kind==='table'){if(f.umbrella)terraceTable(f.z<-60);else{const small=f.size<1.2;small?bistroTable(f.z<-60):roomTable();shade(f.x,f.z,small?.62:1.12,small?.62:1.12,.62,0);}}else if(f.kind==='sofa'){sofa();shade(f.x,f.z,1.5,.72,.7,.6);}else if(f.kind==='bench')bench(indoor);else if(indoor){roomChair();shade(f.x,f.z,.42,.42,.4,.1);}else terraceChair(f.z<-60);}
- if(wanted('cafe'))cafe();if(wanted('bakery'))bakery();
+ if(wanted('cafe'))cafe();if(wanted('bakery'))bakery();if(only==='market')market();
  const set=kit.finish(),shadows=furnitureShadows(dark,name+': contact shadows');set.group.add(shadows);return {...set,shadows,materials:kit.materials};
 
  // Soft dark patches where furniture meets the floor: the lamps above cast no shadow maps, and these are what
@@ -159,8 +159,10 @@ export function buildCivicInteriors({visualKit,document=globalThis.document,furn
   const n=11,p=cw/n;for(let k=0;k<n;k++){const x=cx-cw/2+(k+.5)*p;soft('inside',0x3f646a,x,F+.13,cz+.285,p-.04,.42,.02,.008);soft('inside',0x3f646a,x,F+.58,cz+.285,p-.04,.16,.02,.008);rod('steel',0xb08d57,V(x-.07,F+.66,cz+.315),V(x+.07,F+.66,cz+.315),.007);ball('steel',0xb08d57,x+(k%2?-.3:.3)*p/.83,F+.44,cz+.305,.013);}
   const top=F+.82;for(let k=0;k<4;k++){const x=-44.6+k*.86;soft('steel',0x9da29f,x,top,cz+.1,.62,.014,.36,.006);soft('inside',0xeee6d3,x,top+.013,cz+.1,.58,.003,.32,.001);for(let i=0;i<(lite?6:12);i++){const u=x-.23+(i%(lite?3:4))*(lite?.23:.153),w=cz-.0+Math.floor(i/(lite?3:4))*(lite?.18:.1);[croissant,(a,b,c)=>ball('crust',CRUST,a,b+.026,c,.047,1,.64,1),tart,(a,b,c)=>ball('crust',GOLD,a,b+.026,c,.047,1,.64,1)][k](u,top+.016,w,.4,.72);}}
   turned('satin',0xe9e2d2,-40.95,top,cz+.1,[[0,0],[.07,0],[.13,.08],[.15,.12],[.14,.12],[.1,.05],[0,.03]],24);disc('inside',0xf4ecd8,-40.95,top+.09,cz+.1,.125,.006,20);rod('timber',0xc59a63,V(-40.6,top+.03,cz+.2),V(-40.15,top+.03,cz+.12),.028);for(const [a,b] of [[-40.68,.214],[-40.07,.106]])ball('timber',0xc59a63,a,top+.03,cz+b,.017,1.6,1,1);
-  soft('satin',0xb9483b,-39.7,top,cz+.1,.24,.07,.2,.02);disc('steel',0xc4c8c4,-39.7,top+.085,cz+.1,.12,.012,22);for(let k=0;k<3;k++)turned('steel',0xb9bdb8,-39.25+k*.24,top,cz+.08,[[0,0],[.075-k*.008,0],[.105-k*.01,.12-k*.015],[.1-k*.01,.12-k*.015]],20);
-  wicker(-38.2,top,cz+.1,.5,.12,.32);for(let k=0;k<7;k++)ball('crust',CRUST,-38.36+k%4*.11,top+.13+(k>3?.05:0),cz+.04+(k%2)*.1,.055,1,.7,1);for(let k=0;k<4;k++)soft('inside',[0xb48a5c,0xc49a6a][k%2],-37.4,top+k*.03,cz+.1,.34,.028,.26,.003);for(let k=0;k<2;k++)jar(-36.85+k*.18,top,cz+.1,[0xe3d6b6,0x8f2f35][k]);
+  // The rest of the back counter stays clear for the trays that are sold from (bakery-hands.js).
+  // Baker's bench: a scrubbed top on turned legs, with sacks on the shelf below.
+  {const x=-44.4,z=-96.75,y=1.15;shade(x,z,1.3,.55,.62,.45);soft('timber',0xc59a63,x,y-.06,z,2.4,.06,.8,.014);soft('inside',0x35575d,x,y-.17,z,2.2,.11,.64,.008,.82);for(const e of [-1,1])for(const f of [-1,1])soft('inside',0x35575d,x+e*1.05,F,z+f*.28,.09,y-.17-F,.09,.01);soft('timber',0xc59a63,x,F+.16,z,2.16,.03,.62,.008);
+   for(let k=0;k<2;k++){const g=new RoundedBoxGeometry(.5,.24,.4,lite?1:3,.07);g.translate(x-.62+k*.62,F+.31,z);put('inside',0xdccfb2,g,.72);}for(let k=0;k<3;k++)turned('steel',0xb9bdb8,x+.72,F+.19+k*.05,z,[[0,0],[.1,0],[.16,.09],[.15,.09]],20);}
   // Floor mixer.
   const mx=-48.05,mz=-96.55;soft('satin',0xd9dcd6,mx,F,mz,.58,.09,.66,.03);soft('satin',0xd9dcd6,mx-.17,F+.09,mz,.2,1.05,.3,.05);soft('satin',0xd9dcd6,mx+.02,F+1.05,mz,.62,.3,.34,.09);rod('steel',0xb9bdb8,V(mx+.17,F+1.06,mz),V(mx+.17,F+.62,mz),.026);turned('steel',0xbfc3bf,mx+.17,F+.34,mz,[[0,0],[.12,0],[.19,.08],[.215,.26],[.225,.4],[.235,.41],[.222,.41],[.2,.24],[0,.2]],lite?16:30);disc('inside',0xf1e2c2,mx+.17,F+.6,mz,.2,.02,20);for(const e of [-1,1])rod('steel',0x9da29f,V(mx-.12,F+.62,mz+e*.24),V(mx+.17,F+.62,mz+e*.24),.016);soft('satin',0xb9483b,mx+.2,F+1.12,mz+.175,.07,.07,.012,.006);shade(mx,mz,.55,.6,.6,.4);
   // Rack on wheels with the next trays.
@@ -214,20 +216,22 @@ export function buildCivicInteriors({visualKit,document=globalThis.document,furn
 
  function cafe(){
   kit.start('cafe');place(0,0,0);const B=-40.7,top=1.35;
-  counter(-24,-38.8,6,1.25,top,0x2f4d41,WALNUT,'timber');hanging(kit.face(-22.1,-39.6,[0,1]),0,-22.1,2.62,-39.6,2.3,.42,.3,4.1);
-  // Espresso machine: the two spouts stay above the cups cafe-activity.js moves about.
+  counter(-24,-38.8,6,1.25,top,0x2f4d41,WALNUT,'timber');
+  // The kitchen along the back wall; what stands on it is in cafe-hands.js.
+  counter(-29.7,-40.42,3.6,.56,1.2,0x2f4d41,WALNUT,'timber');plank('tile',0xeae5d8,-29.7,1.3,B+.006,3.1,.4,.012);hanging(kit.face(-22.1,-39.6,[0,1]),0,-22.1,2.62,-39.6,2.3,.42,.3,4.1);
+  // Espresso machine, turned to face whoever works it: the two spouts stay above the cups cafe-activity.js moves about.
+  place(-51,0,-78.16,Math.PI);
   soft('steel',0xb9beba,-25.5,1.46,-39.5,1.42,.5,.52,.05);soft('satin',0x7d2a26,-25.5,1.93,-39.48,1.5,.1,.58,.03);soft('steel',0x9aa09c,-25.5,top,-39.24,1.4,.045,.74,.012);soft('satin',0x20201f,-25.5,top+.04,-39.07,1.2,.012,.32,.004);
   for(const x of [-25.95,-25.05])rod('steel',0x7e8480,V(x-.2,top,-39.62),V(x-.2,1.5,-39.62),.03);
   for(const x of [-25.85,-25.2]){rod('steel',0xc9ccc8,V(x,1.74,-39.26),V(x,1.74,-39.05),.045);rod('steel',0xc9ccc8,V(x,1.76,-39.05),V(x,1.66,-39.05),.05);rod('satin',0x1d1815,V(x,1.675,-39.02),V(x,1.655,-38.84),.013,.017);rod('steel',0xc9ccc8,V(x,1.66,-39.05),V(x,1.61,-39.05),.014);}
   for(const e of [-26.12,-24.88])bend('steel',0xc9ccc8,[V(e,1.8,-39.24),V(e,1.76,-39.1),V(e,1.5,-39.06)],.008,8,6);
   for(let k=0;k<12;k++)mug(-26.05+k%6*.2,2.03,-39.6+Math.floor(k/6)*.17,[CREAM,0xdcd2bd,0x7f9488][k%3]);
+  place(0,0,0);
   // Grinder, tray, till and card reader.
   soft('satin',0x262c2b,-26.72,top,-39.2,.2,.36,.26,.03);turned('glass',0xffffff,-26.72,1.71,-39.2,[[.05,0],[.1,.12],[.1,.24]],18);disc('satin',CHOC,-26.72,1.72,-39.2,.05,.13,14,.09);disc('satin',0x262c2b,-26.72,1.95,-39.2,.104,.02,18);
-  soft('timber',OAK,-26.5,top,-38.45,.76,.018,.46,.008);for(const e of [-1,1])soft('timber',OAK,-26.5+e*.37,top,-38.45,.02,.045,.46,.008);
+  soft('timber',OAK,-26.5,top,-38.45,.5,.018,.46,.008);for(const e of [-1,1])soft('timber',OAK,-26.5+e*.24,top,-38.45,.02,.045,.46,.008);
   soft('satin',0x20262a,-22,top,-38.72,.24,.03,.2,.01);rod('steel',0x9a9f9b,V(-22,top,-38.74),V(-22,1.58,-38.78),.018);soft('satin',0x191d20,-22,1.5,-38.79,.42,.28,.025,.012,1,.32);soft('lamp',0xffffff,-22,1.525,-38.806,.37,.23,.006,.002,1,.32);
-  soft('satin',0x191d20,-21.6,top,-38.4,.09,.035,.16,.01,1,.12);
   displayCase(-24.35,-22.5,-38.95,-38.38,top,.52);
-  for(const [x,c] of [[-21.35,BERRY],[-21.22,MUSTARD]])jar(x,top,-38.95,c);
   // Shelves behind the counter, in reach but clear of the cashier.
   for(const [y,x,w] of [[1.62,-22,3.3],[2.12,-22,3.3]])shelf(x,y,B,w);shelf(-26.2,1.62,B,3.4);shelf(-26.2,2.05,B,3.4);
   for(let k=0;k<9;k++)bag(-23.45+k*.19,1.62,B+.13,[0x6b4630,0x2f4d41,0x8a5a3a][k%3]);for(let k=0;k<6;k++)jar(-21.55+k*.2,1.62,B+.13,[CHOC,GOLD,0xd9c7a0,0x6f7f4a][k%4]);for(let k=0;k<11;k++)mug(-23.4+k*.16,2.12,B+.13,[CREAM,0x7f9488,MUSTARD][k%3]);plant(-20.75,2.12,B+.13,.075,.12,16);plant(-21.25,2.12,B+.13,.06,.1,12,0x7f9488);
@@ -239,15 +243,17 @@ export function buildCivicInteriors({visualKit,document=globalThis.document,furn
   for(const [x,z,w,d,k,f] of [[-24,-38.75,3.5,1.15,.78,.72],[-30,-40.9,10.9,.75,.5,.2],[-40.9,-34,.75,7,.5,.2],[-19.1,-34,.75,7,.5,.2]])shade(x,z,w,d,k,f);
   // Glazed tiles behind the counter, up to the ticket board, and panelling round the room.
   plank('tile',0xeae5d8,-24.1,1.3,B+.006,8.3,1.95,.012);plank('timber',WALNUT,-24.1,3.25,B+.014,8.36,.04,.028);panelling(-40.7,-19.3,B,-27.3,0x6b523c);
+  place(-51,0,-78.16,Math.PI);
   // The machine's working parts: a dark front with buttons over each spout, steam knobs, a rail round the cups and feet.
   soft('satin',0x23211f,-25.5,1.77,-39.232,1.24,.13,.014,.006);for(const x of [-25.85,-25.2])for(let k=0;k<4;k++)dial('steel',0xd6d8d4,x-.09+k*.06,1.81,-39.222,.016);for(const x of [-25.62,-25.4]){dial('steel',0xb08d57,x,1.87,-39.222,.043);dial('satin',CREAM,x,1.87,-39.216,.036);const g=new THREE.BoxGeometry(.004,.03,.003);g.rotateZ(.7);g.translate(x,1.875,-39.206);put('satin',0xb4382c,g);}
   for(const e of [-26.12,-24.88]){rod('satin',0x1d1815,V(e,1.8,-39.24),V(e,1.8,-39.16),.032,.032,12);}for(const z of [-39.72,-39.24])rod('steel',0xd4d6d2,V(-26.22,2.1,z),V(-24.78,2.1,z),.008);for(const x of [-26.22,-24.78]){rod('steel',0xd4d6d2,V(x,2.1,-39.72),V(x,2.1,-39.24),.008);for(const z of [-39.72,-39.24])rod('steel',0xd4d6d2,V(x,2.02,z),V(x,2.1,z),.007);}
   if(!lite)for(let k=0;k<22;k++)plank('steel',0x9aa09c,-26.06+k*.0533,top+.052,-39.07,.012,.005,.3);
+  place(0,0,0);
   // Milk jugs, a knock box and a folded cloth beside it.
   for(const [x,k] of [[-24.72,1],[-24.6,.8]])turned('steel',0xc9ccc8,x,top,-38.98,[[0,0],[.045*k,0],[.05*k,.05*k],[.036*k,.1*k],[.042*k,.12*k],[.038*k,.12*k],[.032*k,.1*k]],20);soft('timber',WALNUT,-26.72,top,-38.86,.16,.09,.14,.01);rod('satin',0x1d1815,V(-26.79,top+.1,-38.86),V(-26.65,top+.1,-38.86),.012);soft('fabric',0xd9cfba,-24.95,top,-38.55,.2,.018,.14,.006);
-  // Counter clutter. The pick-up tray and the spot where the player's order appears stay clear.
-  for(let k=0;k<3;k++){for(let i=0;i<5+k;i++)turned('inside',CREAM,-24.5+k*.12,top+i*.028,-39.2,[[.034,0],[.045,.1],[.047,.1]],12);}
-  place(-21.24,0,-38.5);posy(top);place(0,0,0);jar(-22.32,top,-38.37,GOLD);soft('satin',0x20262a,-21.62,top,-38.62,.16,.1,.11,.01);soft('inside',CREAM,-21.62,top+.1,-38.62,.13,.012,.08,.003);menu(-21.42,top,-38.36,0);
+  // Counter clutter. The pick-up tray, the spot beside the till where customers are served (cafe-hands.js) and the strip
+  // behind the case where the cups stand stay clear.
+  place(-21.05,0,-38.72);posy(top);place(0,0,0);soft('satin',0x20262a,-22.3,top,-38.62,.13,.1,.11,.01);soft('inside',CREAM,-22.3,top+.1,-38.62,.1,.012,.08,.003);
   basket(-24.05,1.87,-38.72,.19);for(let k=0;k<6;k++)ball('satin',[0xb4382c,0x8fa648,0xd58f35][k%3],-24.05+Math.cos(k*1.05)*.1,1.99,-38.72+Math.sin(k*1.05)*.07,.048);cake(-23.5,1.87,-38.72,CHOC,CREAM);basket(-22.95,1.87,-38.72,.2);for(let k=0;k<4;k++)loaf(-23.02+k*.05,1.95+k%2*.03,-38.72,.26,.3+k*.5);
   // West wall: a bookcase with games to borrow. Back wall: water, cups and cutlery to help yourself.
   bookcase(-40.5,-35.7,Math.PI/2);sideboard(-32.9,-40.46);
@@ -256,7 +262,7 @@ export function buildCivicInteriors({visualKit,document=globalThis.document,furn
   turned('metal',IRON,-38.37,F,-38.3,[[0,.025],[.15,.015],[.02,.03],[.012,1.55],[0,1.55]],18);const g=new THREE.CylinderGeometry(.13,.21,.26,24,1,true);g.translate(-38.37,1.83,-38.3);put('shade',0xffffff,g);ball('bulb',0xffffff,-38.37,1.8,-38.3,.06);
   coatStand(-32.05,-27.32);
   // Plants: tall ones by walls and furniture, trailing ones along the window.
-  for(const [x,z,h,c] of [[-40.52,-32.4,.5,0xb8673f],[-19.48,-28.1,.52,0x5f7a66],[-28.4,-40.58,.48,0xcabda5],[-19.5,-33.5,.42,0xb8673f]]){plant(x,F,z,h*.38,h,38,c);shade(x,z,.42,.42,.55,.1);}
+  for(const [x,z,h,c] of [[-40.52,-32.4,.5,0xb8673f],[-19.48,-28.1,.52,0x5f7a66],[-19.5,-33.5,.42,0xb8673f]]){plant(x,F,z,h*.38,h,38,c);shade(x,z,.42,.42,.55,.1);}
   for(const x of [-39.3,-36.5,-33.7,-26.3,-23.4,-20.7])hangingPlant(x,3.05,-27.75,4.05);
   // Small warm bulbs along the window head.
   for(const [a,b] of [[-40.4,-31.6],[-28.4,-19.6]]){const n=12,p=[];for(let k=0;k<=n;k++)p.push(V(a+(b-a)*k/n,3.62-(k%2?.13:0),-27.42));bend('metal',IRON,p,.006,n*3,4);for(let k=1;k<n;k+=2)ball('bulb',0xffffff,p[k].x,p[k].y-.05,p[k].z,.035);}
@@ -266,6 +272,38 @@ picture(-38.1,1.9,B,0,1.25,.95,[0xb9cfd2,0x7f9a86,0x4e6b51]);picture(-36.2,1.9,B
   for(let k=0;k<6;k++)kit.box('inside',0x6e5138,-39+k*3.6,3.9,-34,.2,.2,13.6,1,1,false);
   for(const x of [-40.52,-19.48])plant(x,F,-40.52,.15,.34,26,0xcabda5);
   soft('satin',0x213530,-30.2,1.72,B+.015,1.1,.62,.03,.01);letters(kit.face(-30.2,B+.03,[0,1]),2,0,2.12,.012,.12);for(let k=0;k<4;k++){soft('inside',0xd8cfb8,-30.45,1.8+k*.07,B+.033,.42,.012,.004,.001);soft('inside',GOLD,-29.86,1.8+k*.07,B+.033,.1,.012,.004,.001);}
+ }
+// Maple Market's fittings. The goods, boxes and price cards on them are in maple-market.js. Built on its own only.
+ function market(){
+  kit.start('market');place(0,0,0);const B=-99.7,W=-24.7,E=-11.3,STEEL=0xd5d8d2,GREEN=0x2f5a48;
+  // Shelving: a dark foot, a back, four boards with a pale lip for the price strip, and end panels.
+  const unit=(x,z0,z1,depth,faces)=>{const z=(z0+z1)/2,l=z1-z0;soft('inside',0x23302a,x,F,z,depth-.06,.14,l-.06,.006);for(const e of [z0,z1])soft('satin',GREEN,x,F,e+(e===z0?.02:-.02),depth,1.72,.04,.01);
+   for(const f of faces){const back=faces.length>1?x:x-f*(depth/2-.02),d=faces.length>1?depth/2:depth;soft('inside',0xe7e6dc,back+f*.012,F+.14,z,.02,1.56,l-.08,.003);for(const y of [.14,.55,.96,1.37]){soft('satin',STEEL,back+f*d/2,F+y,z,d-.02,.03,l-.08,.006);plank('inside',0xf7f4e8,back+f*(d-.004),F+y-.012,z,.014,.05,l-.1);}}};
+  unit(-24.4,-95.45,-88.75,.56,[1]);unit(-20.2,-95.45,-88.75,.9,[1,-1]);unit(-15.9,-95.45,-88.75,.9,[1,-1]);
+  // Fridges along the east wall: a white body, four shelves, light from above, and a glass edge in front.
+  {const x=-11.7,z=-90.6,l=9.6;soft('satin',0xeef0ec,x,F,z,.74,.3,l,.02);soft('satin',0xeef0ec,x+.33,F+.3,z,.08,1.62,l,.01);soft('satin',0xeef0ec,x,F+1.86,z,.74,.24,l,.03);for(const y of [.3,.7,1.1,1.5]){soft('satin',0xdfe3df,x+.02,F+y,z,.62,.02,l-.1,.004);plank('inside',0xf7f4e8,x-.3,F+y-.012,z,.014,.05,l-.12);}
+   for(let k=0;k<=4;k++)soft('satin',0xeef0ec,x,F+.3,z-l/2+.02+k*(l-.04)/4,.68,1.58,.035,.006);soft('lamp',0xffffff,x-.28,F+1.84,z,.05,.02,l-.3,.004);soft('satin',0x2a4b3a,x-.38,F+1.9,z,.02,.16,l-.1,.004);}
+  // Produce stand: a sloping timber table with three crates.
+  {const x=-14.4,z=-84.2;for(const e of [-1,1])for(const f of [-1,1])soft('timber',WALNUT,x+e*1.68,F,z+f*.45,.1,.72,.1,.01);soft('timber',OAK,x,F+.66,z,3.6,.06,1.14,.012);soft('timber',OAK,x,F+.18,z,3.4,.04,.96,.01);
+   for(let k=0;k<3;k++){const u=x-1.2+k*1.2;for(const e of [-1,1]){soft('timber',0xb98a55,u+e*.55,F+.72,z,.03,.2,1.06,.006);soft('timber',0xb98a55,u,F+.72,z+e*.53,1.13,e>0?.24:.13,.03,.006);}soft('inside',0x3f5a3a,u,F+.722,z,1.08,.02,1.04,.003);}
+   for(let k=0;k<4;k++)wicker(x-1.25+k*.82,F+.22,z,.56,.24,.5);}
+  // Checkout: counter, black belt, scanner glass and till.
+  {const x=-22.6,z=-83.6,y=F+.9;soft('inside',0x23302a,x,F,z,.8,.1,3.3,.006);soft('inside',GREEN,x,F+.1,z,.86,y-F-.16,3.36,.012,.82);soft('satin',STEEL,x,y-.06,z,.94,.06,3.46,.014);soft('inside',0x16191a,x+.06,y,-84.32,.6,.012,1.78,.004);for(const e of [-.33,.45])soft('satin',0xb9bdb8,x+e,y,-84.32,.05,.03,1.8,.008);
+   soft('satin',0x23292b,x+.06,y,-83.14,.5,.014,.42,.006);soft('glass',0xffffff,x+.06,y+.013,-83.14,.36,.004,.28,.001);plank('inside',0xb4382c,x+.06,y+.0145,-83.14,.3,.002,.012);
+   rod('steel',0x9a9f9b,V(x+.36,y,-82.7),V(x+.36,y+.34,-82.7),.018);place(x+.34,0,-82.7,-Math.PI/2);soft('satin',0x191d20,0,y+.24,0,.36,.25,.025,.012,1,.2);soft('lamp',0xffffff,0,y+.262,.014,.31,.2,.006,.002,1,.2);place(0,0,0);soft('satin',0x191d20,x+.3,y,-82.3,.1,.05,.16,.012);
+   rod('steel',0xb9bdb8,V(x+.42,y,-81.98),V(x+.42,2.7,-81.98),.014);soft('satin',GREEN,x+.42,2.5,-81.98,.34,.34,.05,.02);}
+  // Back wall: a place for deliveries, a staff door and a long sign.
+  soft('timber',0xb98a55,-21.6,F,-99.15,2.5,.14,.95,.01);for(let k=0;k<5;k++)soft('timber',0xa67846,-21.6,F+.14,-99.52+k*.19,2.5,.03,.13,.004);
+  soft('paint',0x3f6a55,-15.2,F,B+.02,1.1,2.15,.05,.01);soft('steel',0xb9bdb8,-15.6,1.2,B+.06,.04,.22,.05,.01);soft('glass',0xffffff,-15.2,1.55,B+.05,.42,.5,.01,.002);
+  soft('satin',0x213530,-19.2,2.62,B+.03,6.4,.66,.05,.012);for(let k=0;k<14;k++)ball('satin',[0xb4382c,0xf0a02c,0x7fa048,0xd9c04a][k%4],-22+k*.43,2.95+Math.sin(k*1.7)*.07,B+.07,.13,1,1,.4);
+  // Baskets by the door, mats, plants and pictures of the farm.
+  for(let k=0;k<5;k++){const y=F+k*.075;for(const e of [-1,1]){soft('satin',0xb4382c,-20.6+e*.2,y,-80.9,.02,.2,.3,.004);soft('satin',0xb4382c,-20.6,y,-80.9+e*.14,.42,.2,.02,.004);}}soft('satin',0xb4382c,-20.6,F,-80.9,.4,.02,.28,.004);
+  rug(-18,-81.3,2.4,1.3,0x3a342c,0x57493a);rug(-21.2,-83.6,.9,2.6,0x3f6a55,0xd9cfba);
+  panelling(W,E,B,-80.3,0x6f8a72);kit.box('satin',0x52705c,-18,1.28,B+.02,13.3,.07,.06);for(const x of [W+.02,E-.02])kit.box('satin',0x52705c,x,1.28,-90,.06,.07,19.5);
+  picture(W,1.75,-86.4,Math.PI/2,1.5,1.05,[0xf0d8b0,0xc9b45a,0x6d8a45]);picture(W,1.75,-83.6,Math.PI/2,1.5,1.05,[0xb9cfd2,0x8fa75e,0x5b7a3e]);picture(E,1.75,-83.4,-Math.PI/2,1.5,1.05,[0xe3b98a,0xb59a4c,0x6d7a3a]);clock(-12.6,2.9,B,0);
+  for(const [x,z,h,c] of [[-24.5,-80.9,.5,0xb8673f],[-11.5,-81,.52,0x7f9488],[-12.2,-99.4,.46,0xcabda5]]){plant(x,F,z,h*.38,h,38,c);shade(x,z,.42,.42,.55,.1);}
+  for(const x of [-23.6,-21.6,-14.4,-12.4])hangingPlant(x,3,-80.75,3.93);for(let k=0;k<5;k++)kit.box('inside',0x8b6a4a,-18,3.78,-96.5+k*3.6,13.4,.2,.2,1,1,false);
+  for(const [x,z,w,d,k,f] of [[-24.4,-92.1,.75,3.7,.7,.6],[-20.2,-92.1,.85,3.7,.75,.6],[-15.9,-92.1,.85,3.7,.75,.6],[-11.6,-90.6,.8,5.1,.7,.6],[-14.4,-84.2,2.2,.9,.55,.5],[-22.6,-83.6,.8,2.1,.75,.65],[-21.6,-99.2,1.6,.8,.6,.5],[-18,-99.9,6.8,.75,.5,.2],[-24.9,-90,.75,10,.5,.2],[-11.1,-90,.75,10,.5,.2]])shade(x,z,w,d,k,f);
  }
  function bakery(){
   kit.start('bakery');place(0,0,0);const B=-99.7,top=1.36;

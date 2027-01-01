@@ -77,7 +77,7 @@ const originalGeometry=body.geometry;
 const skirt=data.detailRoot.getObjectByName('Fitted skirt');
 assert.equal(skirt.visible,false);
 for(const ids of [['dress-ruby','heels-cherry'],['dress-night','heels-pearl'],['skirt-pleat','heels-onyx']]){
- const look=wardrobeAppearance(buyClothes(freshWardrobe(),2000,ids).state);
+ const look=wardrobeAppearance(buyClothes(freshWardrobe(),200000,ids).state);
  characters.setAppearance(model,look);
  assert.equal(skirt.visible,true);
  assert.ok(body.geometry.index.count<originalGeometry.index.count);
@@ -102,7 +102,7 @@ assert.equal(data.detailRoot.getObjectByName('boot'),undefined);
 const details={emerald:'Fan shoulder',ruby:'Organza edges',ice:'Tulle veil',gold:'Chiffon cape',amethyst:'Orchid petals',black:'Satin bow'};
 const little=data.source.getObjectByName('Bip02_L_Finger41');
 const priorRotation=little.quaternion.clone();
-characters.setAppearance(model,wardrobeAppearance(buyClothes(freshWardrobe(),2000,['gown-ice']).state));
+characters.setAppearance(model,wardrobeAppearance(buyClothes(freshWardrobe(),200000,['gown-ice']).state));
 assert.ok(little.quaternion.angleTo(priorRotation)>.01);
 characters.setAppearance(model,wardrobeAppearance(freshWardrobe()));
 assert.ok(little.quaternion.equals(priorRotation));
@@ -110,7 +110,7 @@ for(const wearer of [model,second]){
  const rig=wearer.userData.character;
  let prior,waistIndices;
  for(const [style,detail] of Object.entries(details)){
-  const purchase=buyClothes(freshWardrobe(),2000,['gown-'+style,'heels-pearl']);
+  const purchase=buyClothes(freshWardrobe(),200000,['gown-'+style,'heels-pearl']);
   assert.equal(purchase.ok,true);
   characters.setAppearance(wearer,wardrobeAppearance(purchase.state));
   assert.equal(skirt.visible,false);
