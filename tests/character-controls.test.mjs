@@ -25,4 +25,8 @@ nearly(characterFacingYaw(-1, 0), -Math.PI / 2);
 nearly(Math.abs(characterFacingYaw(0, -1)), Math.PI);
 assert.equal(characterFacingYaw(0, 0), null);
 
+// The view direction is (-sin yaw, cos yaw), so a larger yaw turns right, and a larger pitch looks down.
+const {readFileSync}=await import('node:fs'),page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+assert.match(page,/yaw\+=e\.movementX\*[^;]+;pitch=Math\.max\(-\.35,Math\.min\(\.65,pitch\+e\.movementY\*/,'mouse right turns right and mouse up looks up');
+
 console.log('Character movement and facing passed: movement follows the camera axes and moving characters face their travel direction.');

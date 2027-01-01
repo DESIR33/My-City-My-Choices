@@ -123,10 +123,10 @@ export function createCafeHands({game,hands,guest,looks,picture,root,panel}){
   if(s==='total'){phase='total';refresh();total(c,a);return;}
   phase='change';openTill(c,a);
  }
- const list=c=>'<div class="receipt">'+c.items.map(id=>'<div><span>'+item(id).name+'</span><b>'+game.money(price(id))+'</b></div>').join('')+(c.off?'<div><span>Cafe card</span><b>'+c.off+'% off</b></div>':'');
+ const list=c=>'<div class="receipt">'+c.items.map(id=>'<div><span>'+item(id).name+'</span><b>'+game.money(price(id))+'</b></div>').join('');
  function total(c,a){
-  const s=skillState(game.learning(),'prices.add'),tenth=Math.round(c.full/10);
-  question=startQuestion(numberQuestion({skill:'prices.add',level:s.level,prompt:c.off?c.name+' has a cafe card: '+c.off+'% off. What is the total?':'What is the total?',answer:c.total,format:'money',distractors:c.off?[c.full,c.full-c.off*10,c.total+tenth]:[c.total+100,c.total-100,c.total+75],hints:c.off?['Add the prices first. Then find '+c.off+'% of that and take it away.','The prices add up to '+game.money(c.full)+'. Ten percent of that is '+game.money(tenth)+'.']:['Start with the biggest price and count on.',c.items.map(id=>game.money(price(id))).join(' + ')+'.']}),{tier:tier(),seed:'cafe:'+game.day()+':'+a.index,now:performance.now(),workedExample:s.workedExample});
+  const s=skillState(game.learning(),'prices.add');
+  question=startQuestion(numberQuestion({skill:'prices.add',level:s.level,prompt:'What is the total?',answer:c.total,format:'money',distractors:[c.total+100,c.total-100,c.total+75],hints:['Start with the biggest price and count on.',c.items.map(id=>game.money(price(id))).join(' + ')+'.']}),{tier:tier(),seed:'cafe:'+game.day()+':'+a.index,now:performance.now(),workedExample:s.workedExample});
   panel('<div class="label">Your cafe · Customer '+(a.index+1)+' of '+shop.length()+'</div><h2>Ring it up</h2>'+list(c)+'</div>'+questionHtml(question,'cafeCounter.answer')+'<div class="actions"><button onclick="cafeCounter.pause()">Take a break</button></div>');
  }
  function answer(response){
