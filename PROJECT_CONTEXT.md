@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `shop-check` branch fixes the mouse direction and removes a cafe discount only older players got; see [Checking the shops](#2027-01-01-checking-the-shops).
+The proposed `shop-strategy` branch makes pricing a real decision, with plans, news and goals; see [Strategy for the shop owner](#2027-01-01-strategy-for-the-shop-owner).
+
+Merged 2027-01-01 (PR #133): `shop-check` fixes the mouse direction and removes a cafe discount only older players got; see [Checking the shops](#2027-01-01-checking-the-shops).
 
 Merged 2027-01-01 (PR #132): `hands-on-shops` replaces the market-stall story with owning a cafe, bakery or grocery store, worked by hand, and gives everyone one price list; see [A shop of your own](#2027-01-01-a-shop-of-your-own).
 
@@ -257,9 +259,13 @@ Status: merged in PR #132. `shop-business.js` holds every rule in whole cents, `
 - **Start.** Mom's money lesson ends with $10,000 once (`cityLife.business.gift`). Each of the three shops costs $5,000 and comes with about a day of stock. The rest is for stock, upgrades, clothes, a home or anything else. Talking to Maya, the City menu (My businesses) or entering a shop opens the offers.
 - **A day.** Open for the morning rush (4 or 5 cafe customers, 3 bakery batches with a customer each, 3 store customers), then close up. The rest of the day runs on the stock, prices, team, rating and upgrades she left. The day repeats exactly after a reload. An evening question (profit, or every second or third evening saving, comparing, borrowing or budgeting) can be skipped. The report shows sales, stock used, rent, wages and one piece of advice. Without a shop the day can still be ended.
 - **Consequences.** Running out loses sales and reputation. Dear prices bring fewer people. Baked goods do not keep overnight. A closed shop still pays rent ($70 to $80 a day). Every other day brings a decision with a free option.
+- **Prices** (proposed, `shop-strategy`). She sets each price in 25 or 50 cent steps, from a quarter of usual to 180%, or moves all by 5%. Selling below cost is possible. `shop-strategy.js` holds the demand curve. The best price is not fixed: it depends on how many people she can serve, her plan, her stars and the news. The price screen shows cost, what is left on each item, demand, capacity and how many sales pay the day's bills, and never says what to charge.
+- **Plans** (proposed). Low prices and many customers, the best in town, or everybody knows your name. Each needs three days to take effect and fits different prices. Regulars (up to 8, or 16) leave after a price jump, empty shelves or a closed day.
+- **News** (proposed). From day 4, about every six days: a rival cuts prices or closes, supplies cost more or less, a festival, or families saving. Shown a day ahead and worked out from the day, so a reload never changes it.
+- **Goals** (proposed). One of three for five days, $200 when reached, no cost when missed. The evening report compares today with yesterday: price change, customers, what was left on each, profit. The books keep the same as a table.
 - **Growth.** Four upgrades ($400 to $1,200), flyers, up to three workers per shop from the third day at 2.5 stars ($60 to $115 a day each), and the other two shops at $5,000 each. A team keeps a shop open when the player is elsewhere.
 - **Money trouble.** The bank lends $1,000 for $100, up to $3,000. Bills larger than the wallet become a loan with the same 10% fee, so the wallet never goes below zero and there is no game over.
-- **Tuning.** In `tests/shop-business.test.mjs` twenty careful days earn $165 to $210 a day alone and $195 to $300 with one worker, depending on the shop. Neglect loses $55 to $70 a day and falls to one star.
+- **Tuning.** In `tests/shop-business.test.mjs` and `tests/shop-strategy.test.mjs`, twenty well-stocked days at usual prices earn about $200 to $245 a day alone and $275 to $300 with one worker. Neglect loses about $55 to $71 a day and falls to one star.
 
 ### Working in the shop
 
@@ -268,7 +274,7 @@ Status: merged in PR #132. `shop-business.js` holds every rule in whole cents, `
 - **Cafe:** take the order, pour to the line, squeeze, grill and flip, serve, add up, give change from a drawer of real money. The first ingredient that goes in is used up, so what ends in the bin is lost. Sold-out items need a "Sorry, sold out".
 - **Bakery:** choose what to bake (36 per batch), measure with real cups, mix, shape, set the timer, take it out when golden (24 if it got too dark), fill the shelf, bag the order, give change.
 - **Maple Market:** unpack deliveries onto 18 products' shelves, scan, and give change. Shelves show the real stock. In a store she does not own she can shop with a basket; apples, yogurt and cheese refill the fridge at 101 Maple Grove.
-- **Level.** Sprout has one-item orders, a register that adds up and arrows at once. Builder adds up and gets arrows after a pause. Planner gets longer orders, a 10% card on some bills, hidden items and late arrows.
+- **Level.** Sprout has one-item orders, a register that adds up and arrows at once. Builder adds up and gets arrows after a pause. Planner gets longer orders, hidden items and late arrows.
 
 My city plan reserves wallet money for supplies, home/bills, car care, treats and unexpected needs. Reservations are labels over existing wallet cash, not extra balances. Matching expenses reduce their own reservation first. If a purchase leaves other plans short, the player can wait or deliberately accept the shortfall; the journal records the choice. Goal changes preserve savings. The $10,000 gift is one-time. Optional neighbor work offers a $20 recovery path once a day; first-shift clothing/job-board work also exists. Preserve each job's eligibility and one-time protections rather than treating every small reward as interchangeable.
 
@@ -278,7 +284,7 @@ Courier contracts are nearby on-foot pickup and explicit handoff: Maple Bakery â
 
 Status: merged to main in PR #50; not verified as published to the private Site. Owner-approved design: a living design doc ("My City, My Choices: Learning Design") covering an adaptive 6 to 12 age band, a skills map, a mastery model, the Garden Club redo and a parent progress view.
 
-- **Skills.** `assets/learning/` defines 12 skills (coin values, counting money, making change, adding prices, affordability, business profit, saving for a goal, budgeting, risk, borrowing cost, reading for detail, time and order), each with five levels. Generators are pure and seeded by the save's `childId`, so reloads do not reroll a question. Options are shuffled with distractors from common mistakes; hint 1 never states the answer. All learning strings live in `content.en.js` so a Spanish file can follow.
+- **Skills.** `assets/learning/` defines 14 skills (setting prices, measuring, coin values, counting money, making change, adding prices, affordability, business profit, saving for a goal, budgeting, risk, borrowing cost, reading for detail, time and order), each with five levels. Generators are pure and seeded by the save's `childId`, so reloads do not reroll a question. Options are shuffled with distractors from common mistakes; hint 1 never states the answer. All learning strings live in `content.en.js` so a Spanish file can follow.
 - **Tiers.** Sprout 6 to 7, Builder 8 to 9, Planner 10 to 12, chosen from the child's age on the welcome screen (grown-up section with optional 4-digit PIN). Planner types numeric answers; younger tiers choose. Saves without learning data default to Builder.
 - **Placement.** On first launch Mom's wallet lesson becomes three warm-up questions (coins, change, prices). Results nudge starting levels and may suggest a tier on the Parents page; the tier changes only when a parent switches it (owner decision).
 - **Mastery.** Three first-try answers raise a skill's level; two misses lower it and show a worked example next time. Mastered = 4 of the last 5 first-try correct at the tier target level (Sprout 2, Builder 3, Planner 4). Mastered skills return to Needs review after two misses or seven in-game days; two first-try answers restore them. Hint ladder: strategy hint, partial work, then the worked solution which the child enters. Mistakes never block story progress.
@@ -738,6 +744,19 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2027-01-01: Strategy for the shop owner
+
+- Request / reason: owner chose "shop goals and surprises" and added: "I want her to understand and learn to strategize. If prices are too expensive, fewer people will come, if prices are too cheap she'll lose money. She should be able to set strategies and pricing."
+- Result and status: implemented on branch `shop-strategy` from `main` `00a05cc`, proposed for merge. Not merged or published.
+- Before: five fixed price labels, no way to sell below cost, and so many more customers than one person could serve that very high prices hardly mattered.
+- What it does: free pricing with a real best point that moves, three business plans, one bargain in the window, regular customers, six kinds of town news, five-day goals, an evening comparison with yesterday, a price table in the books, customers in the rush who remark on prices and do not tip when they are very high, and a new skill `biz.price` (five levels) in the evening question.
+- Balance: one person serves 30 instead of 26 a day, stars weigh a little less, and regulars add up to 8 or 16 customers.
+- Affected files / systems: new `shop-strategy.js`, `learning/generators/pricing.js`, `tests/shop-strategy.test.mjs`; changed `shop-business.js`, `owner.js`, the three `*-hands.js`, `learning/skills.js`, `learning/content.en.js`, `index.html` styles and tests.
+- State/save/migration or compatibility impact: shops gain `plan`, `deal`, `regulars`, `habit`; the business gains `goal`, `goalsWon`; history entries gain `level`, `kept`, `want`, `mark`. All are optional. A saved price step (0 to 4) becomes the price it stood for. Broken values fall back.
+- Validation actually run: `npm test` 416/416. Simulated twenty days for every shop, several team sizes, each plan and thirteen price levels. In the running game with software rendering: sixteen days of a stocked cafe at Builder with price rises and cuts, and the price, plan, goal, report, desk and books screens at 430x900.
+- Limits: balance comes from simulation, not from children. The remarks of customers during the rush were checked by automated tests only. No real device was used.
+- Remaining work / decisions: watch a younger and an older child set prices, then tune how strongly customers react. Taxes and insurance are the next proposed feature.
 
 ### 2027-01-01: Checking the shops
 
