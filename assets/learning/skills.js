@@ -1,6 +1,7 @@
 // Skill registry: which tiers see each skill and which generator makes its questions.
 import {coinsValue,coinsCount,changeMake} from './generators/money-basics.js';
 import {pricesAdd,affordCompare,bizProfit} from './generators/spending.js';
+import {bizPrice} from './generators/pricing.js';
 import {saveGoal,budgetPlan,riskChoose,borrowCost} from './generators/planning.js';
 import {readDetail,timeOrder} from './generators/everyday.js';
 import {fractionsMeasure} from './generators/kitchen.js';
@@ -14,6 +15,7 @@ export const SKILLS=Object.freeze([
   {id:'prices.add',name:'Adding prices',minTier:'sprout',generate:pricesAdd},
   {id:'afford.compare',name:'Can I afford it?',minTier:'sprout',generate:affordCompare},
   {id:'biz.profit',name:'Business profit',minTier:'builder',generate:bizProfit},
+  {id:'biz.price',name:'Setting prices',minTier:'sprout',generate:bizPrice},
   {id:'save.goal',name:'Saving for a goal',minTier:'sprout',generate:saveGoal},
   {id:'budget.plan',name:'Budget planning',minTier:'planner',generate:budgetPlan},
   {id:'risk.choose',name:'Risk and choices',minTier:'builder',generate:riskChoose},

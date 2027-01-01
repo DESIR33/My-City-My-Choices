@@ -144,7 +144,7 @@ export function createCafeHands({game,hands,guest,looks,picture,root,panel}){
   if(left){wrong++;miss(left>0?(wrong>1?'You need '+game.money(left)+' more to reach '+game.money(c.paid)+'.':'Not enough yet. Keep counting up to '+game.money(c.paid)+'.'):'That is too much. '+game.money(c.total)+' and your change should make '+game.money(c.paid)+'.');return;}
   attempt('change.make','Give change from '+game.money(c.paid)+' for '+game.money(c.total)+'.',wrong);phase='thanks';till.close();hands.tools(pauseTool);
   // The sale is saved together with the step to the next customer, so closing the game here can neither lose it nor repeat it.
-  const r=shop.sale(c.total,{tip:TIP}),done=!active();game.cue('save');say((r.careful?'“Just right! Thank you so much.” ':'“Thank you for taking your time with it.” ')+'+'+game.money(c.total)+(r.tip?' and a '+game.money(r.tip)+' tip':''),'yes');hands.ticket('');
+  const r=shop.sale(c.total,{tip:TIP}),done=!active();game.cue('save');say((r.careful?'“Just right! Thank you so much.” ':'“Thank you for taking your time with it.” ')+'+'+game.money(c.total)+(r.tip?' and a '+game.money(r.tip)+' tip':'')+r.remark,'yes');hands.ticket('');
   goodbye(props.shift());
   // The next one is already on the way in when this one leaves.
   if(done)later(2.6,end);else later(1.4,()=>start());
