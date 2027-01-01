@@ -6,6 +6,7 @@ import {TOWN} from './economy.js';
 import {CAFE_MENU,BAKERY_MENU,menuPrice} from './city-rules.js';
 import {GOODS,goodPrice} from './market-rules.js';
 import {pull,clampPrice,PLANS,planSense,planStrength,newsOn,newsEffect,GOAL_IDS,GOAL_DAYS} from './shop-strategy.js';
+import {PREMIUM,SLOW,accidentOn,accident,repairCost,freshTax,freshCover,restoreTax,restoreCover,restoreBroken} from './shop-safety.js';
 export const START_MONEY=1000000,SHOP_PRICE=500000,HIRE_DAY=3,TEAM_MAX=3,LOAN_STEP=100000,LOAN_FEE=.1,LOAN_MAX=300000,RUSH=4,SOLO=30,TIP=200;
 const supply=(name,uses,cost,start=1)=>Object.freeze({name,uses,cost,start});
 // A pack of each supply: how many it makes, what it costs, and how many packs come with the shop.
@@ -56,17 +57,17 @@ export function applicants({day,shop}){
 }
 // Something that asks for a decision, every other day.
 const EVENTS=Object.freeze([
- {id:'repair',text:'Something broke overnight and only half of your equipment works.',options:[{label:'Call the repair shop',cost:15000,demand:0,say:'Fixed before opening.'},{label:'Work around it today',cost:0,demand:-.4,say:'The line moves slowly, and some people give up.'}]},
+ {id:'repair',text:'An old part wore out and only half of your equipment works. Insurance does not pay for things that wear out.',options:[{label:'Call the repair shop',cost:15000,demand:0,say:'Fixed before opening.'},{label:'Work around it today',cost:0,demand:-.4,say:'The line moves slowly, and some people give up.'}]},
  {id:'school',text:'The school asks you to help pay for its sports day. Your name would be on the banner.',options:[{label:'Support the sports day',cost:10000,demand:.25,rating:.15,say:'Families come by to say thank you.'},{label:'Not this time',cost:0,demand:0,say:'The school understands.'}]},
  {id:'rain',text:'Heavy rain is on the way. Fewer people will walk past today.',options:[{label:'Offer free delivery',cost:5000,demand:-.05,rating:.05,say:'Customers order from home.'},{label:'Wait it out',cost:0,demand:-.3,say:'It is a quiet day.'}]},
  {id:'review',text:'A local writer is visiting shops on Maple Street today.',options:[{label:'Put out free samples',cost:6000,demand:.1,rating:.2,say:'“A lovely stop,” says the review.'},{label:'Carry on as usual',cost:0,demand:0,rating:-.05,say:'The review is short.'}]},
 ]);
 export function dayEvent({day,shop}){if(day<2||day%2)return null;return EVENTS[Math.floor(createRng(`event:${shop}:${day}`).next()*EVENTS.length)];}
 
-export const freshBusiness=()=>({version:1,shops:{},loan:0,gift:false,goal:null,goalsWon:0});
+export const freshBusiness=()=>({version:1,shops:{},loan:0,gift:false,goal:null,goalsWon:0,tax:freshTax()});
 export function buyShop(biz,id,day){
  if(!SHOPS[id]||biz.shops[id])return {ok:false,reason:'This shop already has an owner.'};const stock={};for(const [k,p] of Object.entries(SUPPLIES[id]))stock[k]=p.uses*p.start;
- const s={id,since:day,stock,shelf:id==='bakery'?{roll:6,croissant:6,muffin:6}:{},orders:{},boxes:{},prices:{},upgrades:[],ad:0,team:[],rating:3,earned:0,history:[],plan:null,deal:null,regulars:0,habit:1,today:freshToday(day)};
+ const s={id,since:day,stock,shelf:id==='bakery'?{roll:6,croissant:6,muffin:6}:{},orders:{},boxes:{},prices:{},upgrades:[],ad:0,team:[],rating:3,earned:0,history:[],plan:null,deal:null,regulars:0,habit:1,cover:freshCover(),broken:null,today:freshToday(day)};
  return {ok:true,state:{...biz,shops:{...biz.shops,[id]:s}}};
 }
 export const freshToday=day=>({day,rush:null,opened:false,sales:0,tips:0,served:0,careful:0,lost:0,used:0,spent:0,event:null});
@@ -94,7 +95,7 @@ export function demandOf(s,at){
 }
 // How many more would have come at the usual prices.
 export const scaredOff=s=>Math.max(0,demandOf(s,id=>fairPrice(s.id,id))-demandOf(s));
-export const capacityOf=s=>Math.round(((s.today.opened?SOLO:0)+s.team.reduce((n,t)=>n+t.speed,0)+(s.today.opened||s.team.length?s.upgrades.reduce((n,u)=>n+(UPGRADES[u].speed||0),0):0))*(1+planGives(s,'speed')));
+export const capacityOf=s=>Math.round(((s.today.opened?SOLO:0)+s.team.reduce((n,t)=>n+t.speed,0)+(s.today.opened||s.team.length?s.upgrades.reduce((n,u)=>n+(UPGRADES[u].speed||0),0):0))*(1+planGives(s,'speed'))*(s.broken?SLOW:1));
 // The rest of the day, after the rush the player worked by hand. Real stock goes out, and what has run out is missed.
 export function runDay(s){
  const rng=createRng(`day:${s.id}:${s.today.day}`),want=demandOf(s),room=capacityOf(s),stock={...s.stock},shelf={...s.shelf},out={},sold={},each=id=>eachCost(s,id);let served=0,missed=0,sales=0,used=0,baked=0;
@@ -113,19 +114,23 @@ export function closeShop(s){
  // Baked goods do not keep: what is left at night is given away.
  if(s.id==='bakery')for(const id of BAKED_IDS){const n=r.shelf[id]||0;if(n){stale[id]=n;waste+=n*unitCost('bakery',id,s);r.shelf[id]=0;}}
  // Whole dollars, so that the day is easy to add up. What was given away counts as stock used only once.
- const dollars=c=>Math.round(c/100)*100,sales=s.today.sales+r.sales,tips=s.today.tips,used=dollars(s.today.used+r.used),extra=s.today.spent,promise=s.plan?PLANS[s.plan.id].cost:0,profit=sales+tips-used-wages-running-extra-promise,served=s.today.served+r.served,missed=s.today.lost+r.missed;
+ const dollars=c=>Math.round(c/100)*100,sales=s.today.sales+r.sales,tips=s.today.tips,used=dollars(s.today.used+r.used),extra=s.today.spent,promise=s.plan?PLANS[s.plan.id].cost:0,cover=s.cover.on?PREMIUM[s.id]:0,profit=sales+tips-used-wages-running-extra-promise-cover,served=s.today.served+r.served,missed=s.today.lost+r.missed;
  const care=s.team.length?s.team.reduce((n,t)=>n+t.care,0)/s.team.length:.75,shareOut=missed/Math.max(1,served+missed),level=priceLevel(s),news=newsFor(s),fine=s.plan?.id==='quality'&&s.rating>=3.5?1.3:1.1,dear=Math.max(0,level-fine);
  let change=worked?(care-.6)*.25+(s.today.served?s.today.careful/s.today.served*.12:0)-Math.min(.5,shareOut*.9)-(r.crowded>r.room*.5?.06:0)-Math.min(.25,dear*.6)+(s.plan?.id==='quality'?.04:0):-.12;change+=s.today.event?.rating||0;
  // Regulars like a shop that is open, stocked, and costs what it did last time. A big jump sends them away.
  const jump=level/s.habit,gone=!worked?1:jump>1.1?Math.ceil((jump-1)*20):shareOut>.25?2:0,came=worked&&!gone&&jump<1.05&&s.rating>=2.8?s.plan?PLANS[s.plan.id].regulars:1:0,regulars=Math.max(0,Math.min(Math.max(regularsMax(s),s.regulars-1),s.regulars-gone+came));
  const loss=Object.entries(r.sold).reduce((n,[id,k])=>n+Math.max(0,unitCost(s.id,id,s)-priceOf(s,id))*k,0);
- const report={level,news,promise,plan:s.plan?.id||null,dear:worked?scaredOff(s):0,loss,regulars,regularsWas:s.regulars,room:r.room,event:s.today.event?.id||null,flyers:s.ad>0,day,worked,sales,tips,used,wages,running,extra,profit,served,missed,crowded:r.crowded,want:r.want,out:r.out,stale,waste,baked:r.baked,hand:s.today.served,rating:clampRating(s.rating+change),was:s.rating};
+ const report={cover,broken:s.broken?.id||null,level,news,promise,plan:s.plan?.id||null,dear:worked?scaredOff(s):0,loss,regulars,regularsWas:s.regulars,room:r.room,event:s.today.event?.id||null,flyers:s.ad>0,day,worked,sales,tips,used,wages,running,extra,profit,served,missed,crowded:r.crowded,want:r.want,out:r.out,stale,waste,baked:r.baked,hand:s.today.served,rating:clampRating(s.rating+change),was:s.rating};
  let next={...s,stock:r.stock,shelf:r.shelf,rating:report.rating,ad:Math.max(0,s.ad-1),earned:s.earned+profit,regulars,habit:worked?Math.round((s.habit+(level-s.habit)*.3)*1000)/1000:s.habit,history:[...s.history,{day,sales:sales+tips,profit,served,missed,level:Math.round(level*100),kept:sales+tips-used,want:r.want,mark:news?.id||(s.ad>0?'flyers':s.today.event?.demand?'event':'')}].slice(-14),today:freshToday(day+1)};
+ // What breaks in the night is found in the morning. Insurance counts only if it was paid for today.
+ const hit=s.broken?null:accidentOn(s.id,day+1,s.since);next={...next,cover:{...s.cover,paid:s.cover.paid+cover},broken:hit?{id:hit.id,covered:s.cover.on,seen:false}:s.broken};
  const orders=s.orders;next={...receive(next,orders),orders:{}};
  // Someone on the team unpacks deliveries overnight; without a team they wait for the player.
  if(s.id==='market'&&s.team.length)next=unpackAll(next);
- return {state:next,report,arrived:orders,cash:r.sales-wages-running-promise};
+ return {state:next,report,arrived:orders,cash:r.sales-wages-running-promise-cover};
 }
+// Repairs count as a cost of the day. What the insurance pays never touches her wallet.
+export function repair(s){const cost=repairCost(s.id,s.broken);if(!s.broken)return null;const back=s.broken.covered?accident(s.id,s.broken.id).cost-cost:0;return {cost,back,state:{...s,broken:null,cover:{...s.cover,back:s.cover.back+back},today:{...s.today,spent:s.today.spent+cost}}};}
 export function unpackAll(s){const stock={...s.stock};for(const [id,n] of Object.entries(s.boxes))stock[id]=(stock[id]||0)+n;return {...s,stock,boxes:{}};}
 export const rated=(s,change)=>({...s,rating:clampRating(s.rating+change)});
 export const worth=s=>Math.round(SHOP_PRICE*.6*(.5+s.rating/6));
@@ -136,12 +141,12 @@ export const rushLength=s=>s.id==='bakery'?3:s.id==='market'?3:RUSH+(s.rating>=4
 
 const whole=(v,hi=1e9)=>Number.isSafeInteger(v)&&v>=0&&v<=hi,counts=(o,ids,hi=5000)=>Object.fromEntries(ids.flatMap(id=>whole(o?.[id],hi)?[[id,o[id]]]:[]));
 export function restoreBusiness(saved){
- const b=freshBusiness();if(!saved||typeof saved!=='object')return b;if(whole(saved.loan,LOAN_MAX*2))b.loan=saved.loan;b.gift=saved.gift===true;if(whole(saved.goalsWon,1e5))b.goalsWon=saved.goalsWon;
+ const b=freshBusiness();if(!saved||typeof saved!=='object')return b;if(whole(saved.loan,LOAN_MAX*2))b.loan=saved.loan;b.gift=saved.gift===true;b.tax=restoreTax(saved.tax);if(whole(saved.goalsWon,1e5))b.goalsWon=saved.goalsWon;
  {const g=saved.goal;if(g&&GOAL_IDS.includes(g.id)&&whole(g.target)&&g.target&&whole(g.from,1e5)&&whole(g.days,GOAL_DAYS-1)&&Number.isSafeInteger(g.have))b.goal={id:g.id,target:g.target,from:g.from,days:g.days,have:g.have};}
  for(const id of Object.keys(SHOPS)){const q=saved.shops?.[id];if(!q||typeof q!=='object'||!whole(q.since,1e5))continue;const sup=Object.keys(SUPPLIES[id]),menu=menuOf(id).map(m=>m.id),t=q.today||{},r=t.rush;
   const s={id,since:q.since,stock:{...Object.fromEntries(sup.map(k=>[k,0])),...counts(q.stock,sup)},shelf:id==='bakery'?counts(q.shelf,BAKED_IDS):{},orders:counts(q.orders,sup,50),boxes:id==='market'?counts(q.boxes,sup):{},prices:Object.fromEntries(menu.flatMap(m=>{const v=q.prices?.[m];return !whole(v,1e5)?[]:[[m,v<5?priceAt(id,m,v):clampPrice(fairPrice(id,m),v)]];})),upgrades:Object.keys(UPGRADES).filter(u=>q.upgrades?.includes?.(u)),ad:whole(q.ad,30)?q.ad:0,
    team:(Array.isArray(q.team)?q.team:[]).filter(p=>p&&NAMES.includes(p.name)&&whole(p.wage,50000)&&whole(p.speed,60)&&Number.isFinite(p.care)&&p.care>=0&&p.care<=1).slice(0,TEAM_MAX).map(({name,wage,speed,care})=>({name,wage,speed,care})),rating:Number.isFinite(q.rating)?clampRating(q.rating):3,earned:Number.isSafeInteger(q.earned)?q.earned:0,
-   history:(Array.isArray(q.history)?q.history:[]).filter(h=>h&&whole(h.day,1e5)&&whole(h.sales)&&Number.isSafeInteger(h.profit)).slice(-14).map(h=>({day:h.day,sales:h.sales,profit:h.profit,served:whole(h.served)?h.served:0,missed:whole(h.missed)?h.missed:0,...(whole(h.level,400)&&h.level?{level:h.level,kept:Number.isSafeInteger(h.kept)?h.kept:0,want:whole(h.want)?h.want:0,mark:typeof h.mark==='string'&&/^[a-zA-Z]{0,12}$/.test(h.mark)?h.mark:''}:{})})),plan:PLANS[q.plan?.id]&&whole(q.plan.from,1e5)?{id:q.plan.id,from:q.plan.from}:null,deal:menu.includes(q.deal)?q.deal:null,regulars:whole(q.regulars,REGULARS*2)?q.regulars:0,habit:Number.isFinite(q.habit)&&q.habit>=.3&&q.habit<=2?q.habit:1,today:freshToday(whole(t.day,1e5)&&t.day>0?t.day:1)};
+   history:(Array.isArray(q.history)?q.history:[]).filter(h=>h&&whole(h.day,1e5)&&whole(h.sales)&&Number.isSafeInteger(h.profit)).slice(-14).map(h=>({day:h.day,sales:h.sales,profit:h.profit,served:whole(h.served)?h.served:0,missed:whole(h.missed)?h.missed:0,...(whole(h.level,400)&&h.level?{level:h.level,kept:Number.isSafeInteger(h.kept)?h.kept:0,want:whole(h.want)?h.want:0,mark:typeof h.mark==='string'&&/^[a-zA-Z]{0,12}$/.test(h.mark)?h.mark:''}:{})})),plan:PLANS[q.plan?.id]&&whole(q.plan.from,1e5)?{id:q.plan.id,from:q.plan.from}:null,deal:menu.includes(q.deal)?q.deal:null,regulars:whole(q.regulars,REGULARS*2)?q.regulars:0,habit:Number.isFinite(q.habit)&&q.habit>=.3&&q.habit<=2?q.habit:1,cover:restoreCover(q.cover),broken:restoreBroken(id,q.broken),today:freshToday(whole(t.day,1e5)&&t.day>0?t.day:1)};
   const d=s.today;d.opened=t.opened===true;for(const k of ['sales','tips','served','careful','lost','used','spent'])if(whole(t[k]))d[k]=t[k];
   const e=EVENTS.find(v=>v.id===t.event?.id),o=e?.options[t.event.choice];if(o)d.event={id:e.id,choice:t.event.choice,demand:o.demand||0,rating:o.rating||0};
   if(r&&whole(r.index,9)&&whole(r.step,3))d.rush={index:r.index,step:r.step,level:whole(r.level,5)&&r.level?r.level:1,misses:whole(r.misses,999)?r.misses:0,done:r.done===true,skip:(Array.isArray(r.skip)?r.skip:[]).filter(v=>menu.includes(v)),make:menu.includes(r.make)||r.make==='none'&&id==='bakery'?r.make:null};

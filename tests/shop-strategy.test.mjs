@@ -11,7 +11,7 @@ function days(id,x,{plan=null,hire=false}={}){
  for(let d=1;d<=20;d++){s=priced(B.unpackAll(s),x);if(plan&&d===2)s={...s,plan:{id:plan,from:2}};const orders={};for(const [k,p] of Object.entries(B.SUPPLIES[id])){const want=id==='bakery'?7:id==='market'?40:80;if((s.stock[k]||0)<want)orders[k]=Math.ceil((want-(s.stock[k]||0))/p.uses);}
   s={...s,orders,today:{...s.today,opened:true,served:4,careful:4,sales:Math.round(mean*8),tips:800,used:1000}};if(hire&&d===3&&s.rating>=2.5)s={...s,team:[B.applicants({day:3,shop:id})[1]]};
   if(id==='bakery')for(const b of B.BAKED_IDS){const q=(s.shelf[b]||0)<50&&B.useUp(s,B.BATCH_USES[b]);if(q)s={...q,shelf:{...q.shelf,[b]:(q.shelf[b]||0)+B.BATCH}};}
-  const r=B.closeShop(s);sum+=r.report.profit;s=r.state;}return sum/20;
+  const r=B.closeShop(s);sum+=r.report.profit;s=B.repair(r.state)?.state||r.state;}return sum/20;
 }
 test('Too cheap and too dear both cost money, and the best price is in between',()=>{
  for(const id of IDS)for(const hire of [false,true]){const at=Object.fromEntries([.5,.8,1,1.1,1.2,1.6,1.8].map(x=>[x,days(id,x,{hire})])),best=Math.max(at[1],at[1.1],at[1.2]),tag=id+hire+JSON.stringify(at);
