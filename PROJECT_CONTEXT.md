@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `hands-on-shops` branch replaces the market-stall story with owning a cafe, bakery or grocery store, worked by hand, and gives everyone one price list; see [A shop of your own](#2027-01-01-a-shop-of-your-own).
+The proposed `shop-check` branch fixes the mouse direction and removes a cafe discount only older players got; see [Checking the shops](#2027-01-01-checking-the-shops).
+
+Merged 2027-01-01 (PR #132): `hands-on-shops` replaces the market-stall story with owning a cafe, bakery or grocery store, worked by hand, and gives everyone one price list; see [A shop of your own](#2027-01-01-a-shop-of-your-own).
 
 Merged (PR #131): `shop-finish` draws everyone in the room properly on phones and re-bakes both shops' light; see [Real people in the phone cafe](#2026-12-31-real-people-in-the-phone-cafe).
 
@@ -98,9 +100,9 @@ The current source tree, runtime imports, module code, README and PR history thr
 | Jump, correct foot placement and different footsteps by surface | Physical height and grounding must agree with animation and sound | Jump integration, calibrated foot contact and surface sound profiles |
 | Congestion, horns and other city activity | City time affects bounded traffic demand and queues | Rush/quiet modes, queue horns, pedestrian yielding, manual horns/bells |
 | Door interaction feedback and attractive front-wall addresses on every house | Players must recognize an interactive entrance and identify properties from the street | 27 shared-atlas front-wall plaques, addressed Open/Close prompts and an address directory; physical-device visual acceptance remains open |
-| Hands-on shops like Burger Simulator and My Supermarket Simulator 3D, and a grocery store (Jan 2027) | Use real stations, shelves and a checkout instead of panels | All three shops are worked first person (proposed, `hands-on-shops`) |
-| Start with $10,000 and buy a cafe, bakery or grocery store for $5,000; be responsible for sales, restocking and investing; hire people and buy the other shops with time (Jan 2027) | Entrepreneurship, finance and consequences are the main story, not a job at someone else's counter | Proposed, `hands-on-shops`; replaces the market-stall chapter |
-| Prices and costs are the same regardless of age (Jan 2027) | One price list. Age and level change only how hard the math and reading are | Proposed, `hands-on-shops`; replaces tier-scaled money |
+| Hands-on shops like Burger Simulator and My Supermarket Simulator 3D, and a grocery store (Jan 2027) | Use real stations, shelves and a checkout instead of panels | All three shops are worked first person (PR #132) |
+| Start with $10,000 and buy a cafe, bakery or grocery store for $5,000; be responsible for sales, restocking and investing; hire people and buy the other shops with time (Jan 2027) | Entrepreneurship, finance and consequences are the main story, not a job at someone else's counter | Merged in PR #132; replaces the market-stall chapter |
+| Prices and costs are the same regardless of age (Jan 2027) | One price list. Age and level change only how hard the math and reading are | Merged in PR #132; replaces tier-scaled money |
 | Keep full project context updated after every change | Future people and agents should not repeat research or lose decisions | This document, root AGENTS instructions, PR checklist and CI policy |
 
 The design references are inspiration, not a claim of affiliation or a licensed recreation. The 18 uploaded images (`IMG_5227` through `IMG_5247`, selected filenames) and `IMG_5260.jpeg` informed prior discussions. They are user-provided reference material, not guaranteed repository assets or a reusable production asset license. Temporary `/workspace/scratch/...` paths are not durable project references. If a source image is missing, recover or request the relevant reference; do not invent visual details or block unrelated code work.
@@ -145,7 +147,7 @@ During the first story stage, the existing objective line now gives rounded dist
 
 | Situation | Desktop | Touch |
 | --- | --- | --- |
-| Walk / look | WASD/arrows; mouse look after capture | Left stick; drag the scene with another finger |
+| Walk / look | WASD/arrows; mouse look after capture: right turns right, up looks up | Left stick; drag the scene with another finger |
 | Run / jump | Shift / Space on foot | Run / Jump |
 | Interact / sit / stand / doors | E near a valid target | Contextual Interact/Sit/Stand button |
 | Enter/exit car; mount/dismount | F; E also mounts nearby two-wheelers | Contextual vehicle action |
@@ -250,7 +252,7 @@ Shared subdivision layout defines the same driveways/roads used by physics/navig
 
 ### Owning a shop
 
-Status: proposed on `hands-on-shops`. `shop-business.js` holds every rule in whole cents, `owner.js` the desk and books.
+Status: merged in PR #132. `shop-business.js` holds every rule in whole cents, `owner.js` the desk and books.
 
 - **Start.** Mom's money lesson ends with $10,000 once (`cityLife.business.gift`). Each of the three shops costs $5,000 and comes with about a day of stock. The rest is for stock, upgrades, clothes, a home or anything else. Talking to Maya, the City menu (My businesses) or entering a shop opens the offers.
 - **A day.** Open for the morning rush (4 or 5 cafe customers, 3 bakery batches with a customer each, 3 store customers), then close up. The rest of the day runs on the stock, prices, team, rating and upgrades she left. The day repeats exactly after a reload. An evening question (profit, or every second or third evening saving, comparing, borrowing or budgeting) can be skipped. The report shows sales, stock used, rent, wages and one piece of advice. Without a shop the day can still be ended.
@@ -287,7 +289,7 @@ Status: merged to main in PR #50; not verified as published to the private Site.
 
 ### One price list
 
-Status: proposed on `hands-on-shops`. Owner decision (2027-01-01): "Prices and costs should be the same regardless of age." This replaces the tier-scaled money of PR #51.
+Status: merged in PR #132. Owner decision (2027-01-01): "Prices and costs should be the same regardless of age." This replaces the tier-scaled money of PR #51.
 
 - **Where money lives.** `economy.js` has a fourth tier, `town`, which is always active. Catalogues keep their original cents and scale through `scaled(cents, category)`. Factors: core 10 (neighbor job $20, Garden Club $10), rent 150 ($300 a week), home projects 100, clothes 15, food 4, courier 20, cars 1000 ($4,000 and $6,000), fuel 25, service 100. A home costs $25,000 with $1,000 down. Savings goals are $600, $500 and $800.
 - **Weekly money.** Everyone earns 1% a week on savings, owes 0.5% a week on a home loan and 1% on a car loan. Nobody has payday, tax or monthly bills any more: rent and wages in the shop took that place. `money-life.js` still reads and pays out old entries.
@@ -679,7 +681,6 @@ For a requested runtime update, use the supported Sites source opening/credentia
 | Persistence | Browser-local plus manual backups; no multiplayer authoritative state or cross-device automatic sync |
 | Learning layer playtest | Merged in PR #50, not yet playtested. Simulated-DOM story flow and generator/mastery tests pass; needs a real playthrough at Sprout and Planner tiers, mobile layout checks of question/Garden/Parents panels, and tuning of level thresholds and hint wording |
 | Owning a shop, playtest | Proposed. Simulated only for the long run. Needs a real child's playthrough to check that the first profitable days feel fair, that running out is understood, and that the bank is not used carelessly |
-| Mouse look in the normal view | On desktop the third-person camera appears to turn left when the mouse moves right (`yaw-=e.movementX`). Read from the code, not confirmed by the owner. The first-person shops use the usual direction |
 | Documentation gate | Checks that the context actually changes per commit; cannot judge semantic completeness. Merge blocking requires the repository owner to mark the workflow check required in branch protection/rulesets |
 
 ### Regression checklist for the next runtime edit
@@ -737,6 +738,17 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2027-01-01: Checking the shops
+
+- Request / reason: owner said "merge and continue". PR #132 was merged. This works through what it listed as not checked.
+- Result and status: implemented on branch `shop-check` from `main` `d632899`, proposed for merge. Not merged or published.
+- Found and fixed: (1) on computers the mouse was reversed in the normal view, left for right and up for down, since the first 3D version. It now matches the first-person shops. Touch is unchanged. (2) At the cafe, some customers of Planner players had a 10% card, so the same order paid less at that age. The card is gone and a test requires the menu price at every level.
+- Affected files / systems: `index.html`, `cafe-shift.js`, `cafe-hands.js`, `tests/cafe-shift.test.mjs`, `tests/character-controls.test.mjs`.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 408/408. In the running game with software rendering: mouse direction measured before and after; five saves written by the previous version (`b0ceba2`) and then edited for stage, price list and savings all opened with their day, goal and converted money, and a second opening did not pay the gift again; a full cafe rush, bakery morning and grocery morning at Sprout and at Planner, the latter from a converted save; the New look outside the store with the whole city drawn, and inside the store and bakery with a shorter view.
+- Limits: the New look with the whole city ran out of memory on the 8 GB test machine, without a graphics card, when the camera went indoors. It showed the "Graphics paused" screen as designed. Memory on a real computer was not measured. No real phone, tablet or frame rate was checked.
+- Remaining work / decisions: play on a real MacBook, iPhone and iPad. Percentages are no longer practised at the cafe.
 
 ### 2027-01-01: A shop of your own
 
