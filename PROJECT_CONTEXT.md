@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `shop-realism` branch adds wall tile, panelling, woven cloth and better staff clothes to both food shops; see [Real surfaces in the cafe and bakery](#2026-12-31-real-surfaces-in-the-cafe-and-bakery).
+The proposed `shop-finish` branch draws everyone in the room properly on phones and re-bakes both shops' light; see [Real people in the phone cafe](#2026-12-31-real-people-in-the-phone-cafe).
+
+Merged 2026-12-31 (PR #130): `shop-realism` adds wall tile, panelling, woven cloth and better staff clothes to both food shops; see [Real surfaces in the cafe and bakery](#2026-12-31-real-surfaces-in-the-cafe-and-bakery).
 
 Merged 2026-12-31 (PR #129): `bakery-realism` makes Maple Bakery look like a working bakery; see [A working bakery](#2026-12-31-a-working-bakery).
 
@@ -712,6 +714,19 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2026-12-31: Real people in the phone cafe
+
+- Request / reason: owner said "merge and continue". PR #130 was merged. This finishes what it left open. While checking, phone pictures showed cafe customers as bald peg figures.
+- Result and status: implemented on branch `shop-finish` from `main` `144b735`, proposed for merge. Not merged or published.
+- Cause: phones draw the 8 nearest people in detail, chosen by distance alone, so people out in the street took places from people in the room. In eight samples of the phone cafe, 2 to 5 of its 9 to 13 people were stand-ins.
+- What it does: when the player is in a finished room, the people in it come first, up to 14 on phones (28 on computers). The usual limit still applies everywhere else. In the same eight samples there are now none. Both shops' stored light was baked again with the wall tile and panelling. Phones leave out the finest pattern layers on walls, rugs and upholstery.
+- Affected files / systems: `characters.js` (`detailedNear`), `shop-surfaces.js`, `facade-kit.js`, `civic-exteriors.js`, `civic-interiors.js`, `maple-shop.js`, `assets/cafe/`, `assets/bakery/`, tests, `docs/visuals/`.
+- Correction to the entry below: its phone timings came from single runs. Timed again twice each, phone mode with both changes together is about 4% slower in the cafe and 1% in the bakery than before PR #130, including the extra detailed people. Leaving out the fine pattern layers made no measurable difference in software rendering; it is kept because real phones are limited by per-pixel work.
+- State/save/migration or compatibility impact: none.
+- Validation actually run: `npm test` 393/393. In the running game: the eight phone samples, day views of both shops, the cafe in the evening, and the school dance quest by tap, which uses the same rule.
+- Cost / limits: a full phone cafe now draws up to 21 detailed people instead of 16. No real device was used. New look with the full city was not checked.
+- Remaining work / decisions: check on a real iPhone and iPad.
 
 ### 2026-12-31: Real surfaces in the cafe and bakery
 

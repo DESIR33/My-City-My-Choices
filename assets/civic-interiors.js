@@ -17,7 +17,7 @@ export function furnitureShadows(dark,name){
 // `only` names one room. `lite` keeps every piece but rounds it with about half the sides, for phones.
 export function buildCivicInteriors({visualKit,document=globalThis.document,furniture,only=null,lite=false,name='New look cafe and bakery'}){
  const wanted=id=>!only||id===only,seg=(n,least=4)=>lite?Math.max(least,Math.round(n*.45)):n;
- const kit=createFacadeKit({visualKit,name}),letters=kit.lettering(document,[{text:'ORDER HERE',colour:'#f0dfb6'},{text:'FRESHLY BAKED',colour:'#f0dfb6'},{text:'COFFEE  TEA  LUNCH',colour:'#f0dfb6'},...['TODAY’S BAKE','Bread rolls','Croissants','Blueberry muffins','Cold milk'].map(text=>({text,colour:'#ece6d6'}))]);
+ const kit=createFacadeKit({visualKit,name,lite}),letters=kit.lettering(document,[{text:'ORDER HERE',colour:'#f0dfb6'},{text:'FRESHLY BAKED',colour:'#f0dfb6'},{text:'COFFEE  TEA  LUNCH',colour:'#f0dfb6'},...['TODAY’S BAKE','Bread rolls','Croissants','Blueberry muffins','Cold milk'].map(text=>({text,colour:'#ece6d6'}))]);
  const dark=[];let at=new THREE.Matrix4(),n=11;const rnd=()=>{n=(n*16807+11)%2147483647;return n/2147483647;};
  const place=(x,y,z,turn=0)=>{at=new THREE.Matrix4().makeRotationY(turn).setPosition(x,y,z);};
  const put=(m,c,g,low=1,shadow=true)=>kit.shape(m,c,g.applyMatrix4(at),low,shadow);

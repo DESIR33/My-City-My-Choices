@@ -51,6 +51,15 @@ test('Walkers have their own detail budget, so they never push neighbours down t
  const shown=c.detailedNear(player);assert.ok(shown.has(player)&&shown.has(neighbours[0])&&!shown.has(neighbours[1])&&!shown.has(neighbours[2]));assert.ok(walkers.every(w=>shown.has(w)));
 });
 
+test('On phones, everyone in the room with the player is drawn properly before anyone outside',()=>{
+ const make=()=>{const c=createCharacterSystem(new THREE.Scene(),{onError:()=>{},baseURL:'file:///nowhere/',detailRadius:100,detailConcurrency:1,detailDrawRadius:70,detailDrawLimit:4}),player=c.create({x:0,z:0,model:'child'}),street=[1,2,3,4].map(x=>c.create({x,z:0,model:'mom'})),room=[5,6,7,8,9,10,11].map(x=>c.create({x,z:0,model:'mom'}));for(const a of c.actors)a.userData.character.ready=true;return {c,player,street,room};};
+ const {c,player,street,room}=make(),lively=on=>{for(const a of [player,...room.slice(0,4)])a.userData.character.lively=on;};
+ assert.ok(!c.detailedNear(player).has(room[0]),'by distance alone the street wins');
+ lively(true);let shown=c.detailedNear(player);assert.ok([player,...room.slice(0,4)].every(a=>shown.has(a)));assert.ok(street.every(a=>!shown.has(a)));
+ for(const a of room)a.userData.character.lively=true;assert.equal(c.detailedNear(player).size,7,'a crowd still has a ceiling');
+ player.userData.character.lively=false;shown=c.detailedNear(player);assert.ok(street.slice(0,3).every(a=>shown.has(a))&&shown.size===4,'seen from outside nothing changes');
+});
+
 test('Three regulars sit at free cafe tables by day, and every table keeps a seat for the player',async()=>{
  const {createCivicWorld}=await import('../assets/civic-world.js'),scene=new THREE.Scene(),obstacles=[];
  const kit={concrete:new THREE.MeshStandardMaterial(),brick:()=>new THREE.MeshStandardMaterial(),windowMaterial:()=>new THREE.MeshStandardMaterial(),stucco:()=>new THREE.MeshStandardMaterial(),shopSign:()=>new THREE.Group(),roofing:()=>new THREE.MeshStandardMaterial()};

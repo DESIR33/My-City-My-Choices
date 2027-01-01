@@ -15,8 +15,8 @@ const SHOPS=[
 ];
 export const CIVIC_SHOPS=Object.freeze(SHOPS.map(s=>Object.freeze(s)));
 // `only` builds one shop by itself; `without` builds everything but the named ones.
-export function buildCivicExteriors({visualKit,document=globalThis.document,only=null,without=[],name='New look civic'}){
- const kit=createFacadeKit({visualKit,name}),letters=kit.lettering(document,[{text:'MAPLE CAFE',colour:'#f0dfb6'},{text:'MAPLE BAKERY',colour:'#f0dfb6'},{text:'MAPLE STREET POLICE',colour:'#1f2c3a'},{text:'MAPLE FIRE & RESCUE',colour:'#6d1d16'},{text:'EMERGENCY? CALL 911',colour:'#f3efe4'}]);
+export function buildCivicExteriors({visualKit,document=globalThis.document,only=null,without=[],lite=false,name='New look civic'}){
+ const kit=createFacadeKit({visualKit,name,lite}),letters=kit.lettering(document,[{text:'MAPLE CAFE',colour:'#f0dfb6'},{text:'MAPLE BAKERY',colour:'#f0dfb6'},{text:'MAPLE STREET POLICE',colour:'#1f2c3a'},{text:'MAPLE FIRE & RESCUE',colour:'#6d1d16'},{text:'EMERGENCY? CALL 911',colour:'#f3efe4'}]);
  for(const s of SHOPS)if(only?s.id===only:!without.includes(s.id))shop(s);
  if(only){const result=kit.finish();result.materials=kit.materials;return result;}
  police();fire();

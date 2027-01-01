@@ -325,3 +325,9 @@ Rows 1 to 3: before and after. Below: the oven corner, the bread table, the bake
 Before on the left and after on the right. Last row: the cashier's apron and the cafe in the evening.
 
 ![Cafe and bakery surfaces](shop-realism.webp)
+
+## Real people in the phone cafe
+
+The customer at the back table was a stand-in figure on phones.
+
+![Phone cafe before and after](phone-people.webp)

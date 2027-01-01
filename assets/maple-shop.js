@@ -10,7 +10,7 @@ let host=null;
 export function createMapleShop({id,name,at,inside,light,classic,root,onLit=()=>{},scene,visualKit,document=globalThis.document,furniture,characters,mobile=false,load=light.load}){
  const LAMPS=Object.freeze({key:'maple-'+id,lamps:[]});let room,shop;
  try{
-  shop=buildCivicExteriors({visualKit,document,only:id,name:name+' shopfront'});
+  shop=buildCivicExteriors({visualKit,document,only:id,lite:mobile,name:name+' shopfront'});
   room=buildCivicInteriors({visualKit,document,furniture,only:id,lite:mobile,name:name+' room'});
  }catch(error){console.warn(name+' could not be finished; keeping the plain one.',error);return {update(){},lampRoom:()=>null,group:null,classic};}
  for(const set of [shop,room])for(const [key,m] of Object.entries(set.materials))if(!['brick','stucco','stone','roof','concrete'].includes(key)&&m.isMeshStandardMaterial&&!UNLIT.test(m.name))light.surface(m);

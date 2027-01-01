@@ -50,3 +50,8 @@ test('The cafe cashier puts on an apron once, when she stands still and someone 
  maya.userData.character.activity.type='idle';player.position.set(80,.21,0);cafe.update(player);assert.equal(torso.children.length,0,'not from far away');
  player.position.set(-25,.21,-36);cafe.update(player);cafe.update(player);assert.equal(torso.children.length,1);
 });
+
+test('Phones draw the shops with the finest pattern layers left out',()=>{
+ for(const lite of [false,true]){const {materials}=createFacadeKit({visualKit,lite});for(const kind of Object.keys(SURFACES))assert.equal('SHOP_LITE' in (materials[kind].defines||{}),lite,kind);}
+ for(const kind of ['rug','fabric','plastered'])assert.equal(SURFACES[kind].split('#ifndef SHOP_LITE\n').length,SURFACES[kind].split('\n#endif\n').length,kind);
+});
