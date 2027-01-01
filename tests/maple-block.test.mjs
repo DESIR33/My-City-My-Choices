@@ -21,10 +21,10 @@ function fixture(buildings=blocks()){
 // Every shop building that index.html places, read from its own source.
 function placed(){
  const list=[],line=html.split('\n').find(l=>l.startsWith('const coords=[')),towers=html.split('\n').find(l=>l.startsWith('/* Taller downtown landmarks')),building=(x,z,w,d,height)=>list.push({x,z,w,d,height,shop:true,mapleBlock:true});
- for(const src of [line,towers])new Function('building','glassTower','cube','scene','concrete',src)(building,()=>{},()=>{},null,null);return list;
+ for(const src of [line,towers])new Function('building','glassTower','cube','scene','concrete','buildings',src)(building,()=>{},()=>{},null,null,[]);return list;
 }
 test('every downtown shop building has a style, no style is left over, and phones never split them out',()=>{
- const keys=placed().map(b=>b.x+','+b.z);assert.equal(keys.length,24);assert.deepEqual([...keys].sort(),Object.keys(BLOCK_STYLES).sort());
+ const keys=placed().map(b=>b.x+','+b.z);assert.equal(keys.length,23);assert.deepEqual([...keys].sort(),Object.keys(BLOCK_STYLES).sort());
  for(const b of placed())assert.ok(isMapleBlock(b.x,b.z));assert.equal(isMapleBlock(42,30),false,'The clothing store is its own building');assert.match(html,/const mapleBlock=!mobileGraphics&&isMapleBlock\(x,z\)/);
  for(const [x,z] of [[18,90],[-42,30],[78,-38],[143,90],[-90,90]])assert.ok(html.includes(','+x+','+z+','),'Mission business keeps its name');
 });

@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import * as THREE from 'three';
 const ctx=new Proxy({},{get:(_,k)=>k==='measureText'?()=>({width:1}):()=>{},set:()=>true}),document=globalThis.document={createElement:()=>({getContext:()=>ctx})};
-const {createCityMaterials}=await import('../assets/city-materials.js'),{createCivicWorld}=await import('../assets/civic-world.js'),{createCafeActivity}=await import('../assets/cafe-activity.js'),{createMapleCafe}=await import('../assets/maple-cafe.js'),{createMapleBakery}=await import('../assets/maple-bakery.js'),{BAKERY_LIGHT:L}=await import('../assets/bakery-light.js'),{CAFE_LIGHT}=await import('../assets/cafe-light.js'),{orderModel,biteModel,FOOD}=await import('../assets/cafe-food.js'),{PICTURED,foodPicture}=await import('../assets/cafe-counter.js'),{CAFE_MENU,BAKERY_MENU,buyBakeryOrder,freshCityLife,restoreCityLife}=await import('../assets/city-rules.js');
+const {createCityMaterials}=await import('../assets/city-materials.js'),{createCivicWorld}=await import('../assets/civic-world.js'),{createCafeActivity}=await import('../assets/cafe-activity.js'),{createMapleCafe}=await import('../assets/maple-cafe.js'),{createMapleBakery}=await import('../assets/maple-bakery.js'),{BAKERY_LIGHT:L}=await import('../assets/bakery-light.js'),{CAFE_LIGHT}=await import('../assets/cafe-light.js'),{orderModel,biteModel,FOOD}=await import('../assets/cafe-food.js'),{PICTURED,foodPicture}=await import('../assets/cafe-counter.js'),{CAFE_MENU,BAKERY_MENU,menuPrice,buyBakeryOrder,freshCityLife,restoreCityLife}=await import('../assets/city-rules.js');
 const file=name=>new URL('../assets/bakery/'+name,import.meta.url),html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 function world(){
  const pbr=createCityMaterials(),visualKit={pbr,concrete:pbr.surface('concrete',0x888888),asphalt:pbr.surface('concrete',0x333333),brick:h=>pbr.surface('brick',h),masonry:h=>pbr.surface('stone',h),atmosphere:{registerGlow(){}}},scene=new THREE.Scene(),actors=[];
@@ -39,9 +39,9 @@ test('Walking from one shop to the other hands the people over, and only the nea
 });
 
 test('What you buy is in your hands, survives a reload, and cannot be invented by a save',()=>{
- for(const {id,price} of BAKERY_MENU){const r=buyBakeryOrder(freshCityLife(),price,id,2);assert.equal(r.wallet,0);assert.deepEqual(r.state.cafeService.held,{id,remaining:35});assert.deepEqual(restoreCityLife(JSON.parse(JSON.stringify(r.state))).cafeService.held,{id,remaining:35});}
+ for(const {id,price} of BAKERY_MENU){const r=buyBakeryOrder(freshCityLife(),menuPrice({price}),id,2);assert.equal(r.wallet,0);assert.deepEqual(r.state.cafeService.held,{id,remaining:35});assert.deepEqual(restoreCityLife(JSON.parse(JSON.stringify(r.state))).cafeService.held,{id,remaining:35});}
  const s=freshCityLife();s.cafeService.held={id:'cake',remaining:5};assert.equal(restoreCityLife(s).cafeService.held,undefined);assert.equal(buyBakeryOrder(freshCityLife(),0,'roll').state.cafeService.held,undefined);
- const w=world(),state=buyBakeryOrder(freshCityLife(),500,'muffin').state,p=at(-37.6,-85);w.cafeActivity.update(.1,state,p);assert.equal(p.userData.character.activity.type,'carry');
+ const w=world(),state=buyBakeryOrder(freshCityLife(),5000,'muffin').state,p=at(-37.6,-85);w.cafeActivity.update(.1,state,p);assert.equal(p.userData.character.activity.type,'carry');
 });
 
 test('Each bakery item looks like itself, is the size of the real thing and has its own picture',()=>{
@@ -55,4 +55,9 @@ test('The stored light belongs to the room as it is now, at full quality, and ne
  assert.ok(see(a,-45,1.6,-88)>see(a,-41.5,1.6,-91.5),'brighter under a lamp');assert.ok(see(b,-42,1.2,-81)>see(b,-42,1.2,-97)*1.3,'daylight comes from the front');
  const compile=light=>{const m=light.surface(new THREE.MeshStandardMaterial()),s={uniforms:{},vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader};m.onBeforeCompile(s);return {s,key:m.customProgramCacheKey()};},x=compile(L),y=compile(CAFE_LIGHT);
  assert.notEqual(x.key,y.key);assert.notEqual(x.s.uniforms.cafeA,y.s.uniforms.cafeA);assert.ok(x.s.fragmentShader.includes('vCafe.z<(vCafeN.z<-.5?-79.700:-80.020)'));
+});
+test('The grocery store’s stored light belongs to the room as it is now, at full quality',async()=>{
+ const {MARKET_LIGHT}=await import('../assets/market-light.js'),at=name=>new URL('../assets/market/'+name,import.meta.url),bake=JSON.parse(readFileSync(at('bake.json')));
+ assert.equal(bake.layout,MARKET_LIGHT.layout(world().civicWorld.furniture),'run node tools/bake-shop-light.mjs market after moving anything');assert.equal(bake.quality,'full');assert.ok(existsSync(at('floor.webp')));
+ const {a,b}=MARKET_LIGHT.decode(gunzipSync(readFileSync(at('light.bin.gz'))));assert.ok(a.some(v=>v>0)&&b.some(v=>v>0));
 });

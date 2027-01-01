@@ -1,6 +1,8 @@
+import {setEconomyTier} from '../assets/economy.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
+setEconomyTier('sprout'); // The amounts below are the catalogue's own, before the town's prices.
 const economyUrl=['../assets/economy.js','../dist/assets/economy.js'].map(p=>new URL(p,import.meta.url)).find(u=>existsSync(u)),withEconomy=s=>s.replace(/(from\s*['"])\.\/economy\.js(['"])/g,'$1'+economyUrl.href+'$2');
 const source=await readFile(new URL('../assets/vehicle-ownership.js',import.meta.url),'utf8').catch(()=>readFile(new URL('../dist/assets/vehicle-ownership.js',import.meta.url),'utf8'));
 const {freshCarOwnership,restoreCarOwnership,carBudget,fuelQuote,transactCar,useOwnedCar}=await import('data:text/javascript;base64,'+Buffer.from(withEconomy(source)).toString('base64'));

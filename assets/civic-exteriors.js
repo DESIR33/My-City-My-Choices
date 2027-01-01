@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {createFacadeKit,solidSpans} from './facade-kit.js';
 import {ROOM_LAMPS} from './room-lamps.js';
 import {CAFE,BAKERY,FIRE_STATION} from './city-rules.js';
+import {MARKET} from './market-rules.js';
 import {CLOTHING_STORE} from './wardrobe.js';
 import {POLICE_STATION} from './police-force.js';
 // New-look outsides for the places kids go into or ask for help. Cafe, bakery and clothing store are
@@ -11,12 +12,13 @@ import {POLICE_STATION} from './police-force.js';
 const SHOPS=[
  {id:'cafe',x:CAFE.x,front:-27,w:22,d:14,glass:[1.4,10.8],glassTop:3.91,ceiling:4.1,top:5.3,wall:['brick',0x96604a],trim:0xc4b79f,paint:0x22392f,awning:[0x2f5a48,0xe0d8c4],stock:'dining',sign:0,letters:1.05,plaster:0xd9cdb6,panel:0x5d4632,floor:0x8f6a47,pendants:ROOM_LAMPS.cafe.pendants,tracks:ROOM_LAMPS.cafe.tracks},
  {id:'bakery',x:BAKERY.x,front:-80,w:14,d:20,glass:[1.4,6.9],glassTop:3.71,ceiling:3.98,top:9.1,storey:4.25,wall:['stucco',0xc8b797],trim:0xd9cfba,paint:0x24454c,awning:[0x8c3f3a,0xe6dcc8],stock:'dining',sign:1,letters:.92,plaster:0xe2d6bf,panel:0x4d6a69,floor:0xa07d56,pendants:ROOM_LAMPS.bakery.pendants,tracks:ROOM_LAMPS.bakery.tracks},
+ {id:'market',x:MARKET.x,front:-80,w:14,d:20,glass:[1.4,6.9],glassTop:3.71,ceiling:3.98,top:9.1,storey:4.25,wall:['brick',0x8a5b4b],trim:0xcfc4ad,paint:0x2a4b3a,awning:[0x2f6b4a,0xf1e7cf],stock:'market',sign:5,letters:.92,plaster:0xe9e4d6,panel:0x6f8a72,floor:0xb59a78,pendants:ROOM_LAMPS.market.pendants,tracks:ROOM_LAMPS.market.tracks},
  {id:'clothing',x:CLOTHING_STORE.x,front:40,w:14,d:20,glass:[1.42,6.87],glassTop:3.61,ceiling:4.28,top:5.9,wall:['brick',0xd5a076],trim:0xcfc5b0,paint:0x193632,awning:[0x193632,0xf1e4cc],stock:'fashion',plaster:0xe0d8ca,panel:0xcfc3b0,floor:0x9b8264,pendants:ROOM_LAMPS.clothing.pendants,backShop:true},
 ];
 export const CIVIC_SHOPS=Object.freeze(SHOPS.map(s=>Object.freeze(s)));
 // `only` builds one shop by itself; `without` builds everything but the named ones.
 export function buildCivicExteriors({visualKit,document=globalThis.document,only=null,without=[],lite=false,name='New look civic'}){
- const kit=createFacadeKit({visualKit,name,lite}),letters=kit.lettering(document,[{text:'MAPLE CAFE',colour:'#f0dfb6'},{text:'MAPLE BAKERY',colour:'#f0dfb6'},{text:'MAPLE STREET POLICE',colour:'#1f2c3a'},{text:'MAPLE FIRE & RESCUE',colour:'#6d1d16'},{text:'EMERGENCY? CALL 911',colour:'#f3efe4'}]);
+ const kit=createFacadeKit({visualKit,name,lite}),letters=kit.lettering(document,[{text:'MAPLE CAFE',colour:'#f0dfb6'},{text:'MAPLE BAKERY',colour:'#f0dfb6'},{text:'MAPLE STREET POLICE',colour:'#1f2c3a'},{text:'MAPLE FIRE & RESCUE',colour:'#6d1d16'},{text:'EMERGENCY? CALL 911',colour:'#f3efe4'},{text:'MAPLE MARKET',colour:'#f3e6c4'}]);
  for(const s of SHOPS)if(only?s.id===only:!without.includes(s.id))shop(s);
  if(only){const result=kit.finish();result.materials=kit.materials;return result;}
  police();fire();

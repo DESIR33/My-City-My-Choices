@@ -25,7 +25,6 @@ export const BLOCK_STYLES=Object.freeze({
  '-145,90':S(['brick',0x98755c],0xbfb39c,0x2d3129,[0x55603c,0xd9d2ba],'ORCHARD OFFICES',{pilasters:true}),
  '143,90':S(['stucco',0xc0b49c],0xd8cfbb,0x2f4a45,[0x3e6a60,0xdfd8c6],'MAPLE HOMES',{keystones:true}),
  // North row
- '-18,-90':S(['brick',0x86594a],0xb4a793,0x26323a,[0x33506a,0xd8d3c4],'QUILL PAPER CO',{oriels:[0],escape:1}),
  '18,-90':S(['stucco',0xb7aa92],0xcfc6b2,0x3a2b24,[0x86592c,0xddd2b8],'GOLDEN CRUST',{pilasters:true}),
  '42,-90':S(['brick',0x7a6b60],0xafa594,0x233a30,[0x2f5a48,0xd6cfbd],'FERN & FIELD',{tank:true,escape:-1}),
  '78,-90':S(['brick',0x9c6a52],0xbeb29c,0x2b2f36,[0x6c3230,0xdcd1bb],'TINKER REPAIRS',{keystones:true}),

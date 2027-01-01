@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import {CAFE,BAKERY,FIRE_STATION} from './city-rules.js';
+import {MARKET_SOLIDS} from './market-rules.js';
 const unit=new THREE.BoxGeometry(1,1,1);
 export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurfaces,characters}){
-  const seats=[],wood=new THREE.MeshStandardMaterial({color:0x865d3d,roughness:.82}),metal=new THREE.MeshStandardMaterial({color:0x243a3a,metalness:.55,roughness:.44}),cream=new THREE.MeshStandardMaterial({color:0xd5c9ad,roughness:.85}),red=new THREE.MeshStandardMaterial({color:0xa72e24,roughness:.5,metalness:.18}),navy=new THREE.MeshStandardMaterial({color:0x253846,roughness:.76});
+  let shellsOfMarket=null;const seats=[],wood=new THREE.MeshStandardMaterial({color:0x865d3d,roughness:.82}),metal=new THREE.MeshStandardMaterial({color:0x243a3a,metalness:.55,roughness:.44}),cream=new THREE.MeshStandardMaterial({color:0xd5c9ad,roughness:.85}),red=new THREE.MeshStandardMaterial({color:0xa72e24,roughness:.5,metalness:.18}),navy=new THREE.MeshStandardMaterial({color:0x253846,roughness:.76});
   function box(parent,mat,x,y,z,w,h,d){const m=new THREE.Mesh(unit,mat);m.position.set(x,y+h/2,z);m.scale.set(w,h,d);m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
   // Pieces that the new look replaces. Shopfront glass, floors and colliders are never in this list.
   // `furniture` records where seats and tables stand, so civic-interiors.js can put better ones there.
   // The cafe and the bakery have their own lists: every look replaces them (maple-shop.js).
-  const classic=[],cafeClassic=[],bakeryClassic=[],furniture=[];let replaced=cafeClassic;const old=m=>{replaced.push(m);return m;};
+  const classic=[],cafeClassic=[],bakeryClassic=[],marketClassic=[],furniture=[];let replaced=cafeClassic;const old=m=>{replaced.push(m);return m;};
   const obstacle=(x,z,w,d)=>obstacles.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
   function label(parent,text,x,y,z,w=5,h=.7){const c=document.createElement('canvas');c.width=1024;c.height=160;const q=c.getContext('2d');q.fillStyle='#173837';q.fillRect(0,0,1024,160);q.fillStyle='#f1dfb3';q.textAlign='center';q.textBaseline='middle';q.font='bold 66px Arial';q.fillText(text,512,82);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.8,side:THREE.DoubleSide}));p.position.set(x,y,z);parent.add(p);return p;}
   function chair(x,z,heading=0,type='chair',{stand,guest=false}={}){
@@ -56,6 +57,8 @@ export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurf
   buildings.push({x:-30,z:-34,w:22,d:14,shop:false,height:4.45});
   // Drinks sideboard on the back wall.
   old(box(scene,wood,-32.9,.21,-40.46,2.2,.86,.46));obstacle(-32.9,-40.46,2.2,.46);
+  // The kitchen counter of the finished room (civic-interiors.js).
+  obstacle(-29.7,-40.42,3.6,.56);
   replaced=bakeryClassic;
   // Maple Bakery replaces the former solid shop at the same street address.
   const bakeryWalls=new THREE.Group();scene.add(bakeryWalls);
@@ -77,10 +80,20 @@ export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurf
   bistro(-46.5,-83.8);bistro(-37.6,-84);bistro(-37.6,-89.5);
   old(box(scene,wood,-38.5,.21,-97,5,1.05,1.3));obstacle(-38.5,-97,5,1.3);
   // Oven, back counter, the row along the west wall and the bread table of the finished room (civic-interiors.js).
-  obstacle(-46.75,-99.15,2.3,1.1);obstacle(-40.65,-99.4,9.1,.65);obstacle(-48.2,-96.6,.95,3);obstacle(-43.72,-92,2.3,1.02);old(box(scene,cream,-38.5,1.26,-97,5.2,.1,1.4));old(box(scene,glass,-38.5,1.36,-97,5,.55,1.2));old(label(scene,'FRESHLY BAKED • ORDER HERE',-40,2.5,-99.6,8,.6));
+  obstacle(-46.75,-99.15,2.3,1.1);obstacle(-40.65,-99.4,9.1,.65);obstacle(-48.2,-96.6,.95,3);obstacle(-43.72,-92,2.3,1.02);obstacle(-44.4,-96.75,2.4,.8);old(box(scene,cream,-38.5,1.26,-97,5.2,.1,1.4));old(box(scene,glass,-38.5,1.36,-97,5,.55,1.2));old(label(scene,'FRESHLY BAKED • ORDER HERE',-40,2.5,-99.6,8,.6));
   for(let i=0;i<7;i++){const bun=new THREE.Mesh(new THREE.SphereGeometry(.16,16,10),pastry);bun.scale.set(1,.6,.8);bun.position.set(-40+i*.5,1.48,-96.8);scene.add(old(bun));}
   buildings.push({x:-42,z:-90,w:14,d:20,shop:false,height:8.91});
   const bakeryInside=p=>p.x>-48.5&&p.x<-35.5&&p.z>-99.5&&p.z<-80;
+  // Maple Market, next door to the bakery: a walk-in grocery store where a solid shop used to stand.
+  replaced=marketClassic;
+  {const walls=new THREE.Group(),paint=visualKit.brick(0x86594a),shelf=new THREE.MeshStandardMaterial({color:0x8d9a8f,roughness:.8});scene.add(walls);
+   box(scene,visualKit.concrete,-18,.08,-90,14,.13,20);groundSurfaces.push({minX:-25,maxX:-11,minZ:-100,maxZ:-80,top:.21});box(scene,visualKit.concrete,-18,.08,-76,18,.13,8);groundSurfaces.push({minX:-27,maxX:-9,minZ:-80,maxZ:-72,top:.21});
+   for(const side of [-1,1]){old(box(walls,paint,-18+side*6.85,.21,-90,.3,8.4,20));obstacle(-18+side*6.85,-90,.3,20);box(walls,glass,-18+side*4.15,.21,-80,5.5,3.5,.12);obstacle(-18+side*4.15,-80,5.5,.12);}
+   old(box(walls,paint,-18,.21,-99.85,14,8.4,.3));obstacle(-18,-99.85,14,.3);old(box(walls,paint,-18,3.8,-80,14,4.8,.3));old(box(walls,cream,-18,4,-90,14,.2,20));paint.side=THREE.DoubleSide;
+   old(box(scene,metal,-18,8.61,-90,14.6,.3,20.6));old(box(scene,metal,-18,3.65,-79.2,14,.2,2));old(label(scene,'MAPLE MARKET',-18,3.85,-78.15,10,.8));
+   for(const [x,z,w,d] of MARKET_SOLIDS){obstacle(x,z,w,d);old(box(scene,shelf,x,.21,z,w,.95,d));}
+   if(!buildings.some(b=>b.market))buildings.push({x:-18,z:-90,w:14,d:20,shop:false,height:8.91});shellsOfMarket=walls;}
+  const marketInside=p=>p.x>-24.5&&p.x<-11.5&&p.z>-99.5&&p.z<-80;
   replaced=classic;
   // Fire station with two apparatus bays, a clear driveway, and a staffed forecourt.
   const f=new THREE.Group();f.position.set(FIRE_STATION.x,0,FIRE_STATION.z);f.rotation.y=-Math.PI/2;scene.add(old(f));
@@ -164,8 +177,8 @@ export function createCivicWorld({scene,visualKit,obstacles,buildings,groundSurf
     if(id==='sandwich'){box(servedOrder,cream,0,.025,0,.38,.05,.28);box(servedOrder,new THREE.MeshStandardMaterial({color:0xd7a841}),0,.075,0,.39,.025,.29);box(servedOrder,cream,0,.1,0,.38,.05,.28);}
     else if(id==='fruit'){const bowl=new THREE.Mesh(new THREE.CylinderGeometry(.2,.12,.12,16),cream);bowl.position.y=.085;servedOrder.add(bowl);for(let i=0;i<5;i++){const fruit=new THREE.Mesh(new THREE.SphereGeometry(.06,12,8),new THREE.MeshStandardMaterial({color:[0x9b3832,0x6a8f40,0xd29a36][i%3]}));fruit.position.set(Math.cos(i*1.3)*.1,.17,Math.sin(i*1.3)*.1);servedOrder.add(fruit);}}
     else{const cup=new THREE.Mesh(new THREE.CylinderGeometry(.11,.085,.23,16),cream);cup.position.y=.14;servedOrder.add(cup);const drink=new THREE.Mesh(new THREE.CircleGeometry(.098,16),new THREE.MeshStandardMaterial({color:id==='juice'?0xe2a13a:0x5f3624}));drink.rotation.x=-Math.PI/2;drink.position.y=.258;servedOrder.add(drink);}}
-  return {classic,cafeClassic,bakeryClassic,furniture,roomAt(p){return this.cafeInside(p)?'cafe':bakeryInside(p)?'bakery':null;},seats,chair,firefighters,fireEngine:engine,serveOrder,bakeryInside,cafeInside:p=>p.x>-40.5&&p.x<-19.5&&p.z>-40.5&&p.z<-27,
-    shells:[walls,roof,bakeryWalls,bakeryRoof],
-    interior(p){if(this.cafeInside(p))return {minX:-40.35,maxX:-19.65,minZ:-40.45,maxZ:-27.25,ceiling:4.2};if(bakeryInside(p))return {minX:-48.35,maxX:-35.65,minZ:-99.4,maxZ:-80.25,ceiling:4};return null;},
-    update(p){return this.cafeInside(p)||bakeryInside(p);}};
+  return {classic,cafeClassic,bakeryClassic,marketClassic,marketInside,furniture,roomAt(p){return this.cafeInside(p)?'cafe':bakeryInside(p)?'bakery':marketInside(p)?'market':null;},seats,chair,firefighters,fireEngine:engine,serveOrder,bakeryInside,cafeInside:p=>p.x>-40.5&&p.x<-19.5&&p.z>-40.5&&p.z<-27,
+    shells:[walls,roof,bakeryWalls,bakeryRoof,shellsOfMarket],
+    interior(p){if(this.cafeInside(p))return {minX:-40.35,maxX:-19.65,minZ:-40.45,maxZ:-27.25,ceiling:4.2};if(bakeryInside(p))return {minX:-48.35,maxX:-35.65,minZ:-99.4,maxZ:-80.25,ceiling:4};if(marketInside(p))return {minX:-24.35,maxX:-11.65,minZ:-99.4,maxZ:-80.25,ceiling:4};return null;},
+    update(p){return this.cafeInside(p)||bakeryInside(p)||marketInside(p);}};
 }

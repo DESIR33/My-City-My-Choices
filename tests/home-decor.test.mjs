@@ -1,3 +1,4 @@
+import {setEconomyTier} from '../assets/economy.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
@@ -6,6 +7,7 @@ import * as rules from '../assets/home-life.js';
 import {MODEL_HOME} from '../assets/house-rules.js';
 import {createLandmarkHouse} from '../assets/landmark-house.js';
 import {parseSaveFile,exportSave} from '../assets/save-backups.js';
+setEconomyTier('sprout'); // The amounts below are the catalogue's own, before the town's prices.
 
 const {freshHomeLife,restoreHomeLife,installHomeProject,restyleHome,TEXTILE_STYLES}=rules;
 const owner=restoreHomeLife(null,{choice:'owner',day:2});

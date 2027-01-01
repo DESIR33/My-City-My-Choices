@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {BATCHES,BAKE_STEPS,CARD_FOR,JUG,bakeCups,bakeBatch,canMeasure,measureHint,startBake,advanceBake,missBake} from '../assets/bake-shift.js';
+import {BATCHES,CARD_FOR,JUG,bakeCups,bakeBatch,canMeasure,measureHint,bakeSale} from '../assets/bake-shift.js';
 import {amountText,cupText,fractionsMeasure} from '../assets/learning/generators/kitchen.js';
-import {freshCityLife,restoreCityLife} from '../assets/city-rules.js';
 const each=f=>{for(const tier of ['sprout','builder','planner'])for(let level=1;level<=5;level++)for(let day=1;day<=60;day++)for(let index=0;index<BATCHES;index++)f(bakeBatch({day,index,tier,level}),tier,level,day,index);};
 
 test('Every batch can be measured exactly with the cups on the counter, and fits the jug',()=>{
@@ -25,10 +24,10 @@ test('Hints say which way to go, then show the sum, and are always true',()=>{
  assert.deepEqual([3,4,12,18,20,5,17,36].map(amountText),['¼','⅓','1','1½','1⅔','5/12','1 and 5/12','3']);assert.deepEqual([6,12,15].map(cupText),['½ cup','1 cup','1¼ cups']);
 });
 
-test('A shift is one per day, survives a reload and is separate from the cafe shift',()=>{
- const life=freshCityLife();let s=startBake(life.bakeryShift,{day:4,level:2}).state;s=missBake(s);s=advanceBake(s,2).state;assert.equal(BAKE_STEPS[s.active.step],'oven');life.bakeryShift=s;
- const back=restoreCityLife(JSON.parse(JSON.stringify(life)));assert.deepEqual(back.bakeryShift,s);assert.equal(back.cafeShift.active,null);assert.deepEqual(restoreCityLife({}).bakeryShift,{active:null,receipts:[]});
- let r=advanceBake(s,3);assert.equal(r.state.active.index,1);assert.equal(r.state.active.neat,0);for(let i=0;i<4;i++)r=advanceBake(r.state,3);assert.deepEqual(r.receipt,{day:4,served:3,neat:2});assert.equal(startBake(r.state,{day:4}).ok,false);assert.ok(startBake(r.state,{day:5}).ok);
+test('The owner picks what to bake, and customers only get what is on the shelf',()=>{
+ for(const make of ['roll','croissant','muffin'])for(const tier of ['sprout','builder','planner'])for(let day=1;day<30;day++)for(let index=0;index<3;index++){const b=bakeBatch({day,index,tier,level:2,make});assert.equal(b.make,make);assert.ok(b.parts.every(p=>canMeasure(p.need,b.tools)));
+  const shelf={roll:1,muffin:0,croissant:3},price=id=>({roll:175,muffin:650,croissant:525})[id],s=bakeSale({day,index,tier,level:2,make,price,shelf});for(const i of s.items)assert.ok(i.n>0&&i.n<=shelf[i.id]);assert.ok(!s.items.some(i=>i.id==='muffin'));assert.equal(s.total,s.items.reduce((n,i)=>n+i.n*price(i.id),0));assert.ok(s.change>0&&s.change===s.paid-s.total);if(make==='muffin')assert.ok(s.short.includes('muffin'));}
+ assert.equal(bakeSale({day:1,index:0,tier:'builder',level:1,shelf:{}}).items.length,0);
 });
 
 test('Fraction questions for the parent report have the right answers',()=>{

@@ -4,7 +4,7 @@ import {mountOnboarding,ownScriptError,LOAD_ERROR,LOAD_GRACE_MS,STARTER_GOALS,se
 import {convertDollars} from '../assets/economy.js';
 
 for(const value of ['',null,undefined,'3','-1','0.0','01',true,{},NaN])assert.equal(setupGoal(value),null);
-for(const goal of STARTER_GOALS){assert.equal(setupGoal(String(goal.id)),goal.id);for(const age of [6,7,8,9,10,11,12,''])assert.equal(setupTarget(goal.id,age),convertDollars(goal.target,'core','sprout',setupTier(age)));}
+for(const goal of STARTER_GOALS){assert.equal(setupGoal(String(goal.id)),goal.id);assert.equal(setupTarget(goal.id),goal.target*100);}
 assert.equal(setupTier(''),'builder');assert.equal(setupTier(7),'sprout');assert.equal(setupTier(8),'builder');assert.equal(setupTier(10),'planner');
 for(const pin of ['','0000','1234'])assert.ok(setupPinValid(pin));for(const pin of ['123','abcd','12345',' 123'])assert.equal(setupPinValid(pin),false);
 const saved={stage:'parent',goal:1,business:-1,cash:0,saved:0,earned:0,spent:0,investment:0,x:-83,z:-22,avatarName:'Existing',marketDay:1};

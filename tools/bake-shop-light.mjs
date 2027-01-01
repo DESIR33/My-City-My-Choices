@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Bakes the light of Maple Cafe or Maple Bakery into assets/cafe/ or assets/bakery/ (see assets/shop-light.js).
+// Bakes the light of Maple Cafe, Maple Bakery or Maple Market into assets/cafe/, assets/bakery/ or assets/market/ (see assets/shop-light.js).
 //   npm install --no-save three-mesh-bvh@0.9.16 sharp@0.35.5
-//   node tools/bake-shop-light.mjs cafe|bakery [--quick]
+//   node tools/bake-shop-light.mjs cafe|bakery|market [--quick]
 // Run it again after moving that shop's tables, seats or lamps, or changing civic-interiors.js.
 import {mkdir,writeFile} from 'node:fs/promises';import {gzipSync} from 'node:zlib';import * as THREE from 'three';
-const id=process.argv[2];if(!['cafe','bakery'].includes(id))throw Error('Which shop: cafe or bakery?');
+const id=process.argv[2];if(!['cafe','bakery','market'].includes(id))throw Error('Which shop: cafe, bakery or market?');
 const q=new Proxy({},{get:(_,k)=>k==='measureText'?()=>({width:1}):()=>{},set:()=>true}),document=globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>q})};
-const {createCityMaterials}=await import('../assets/city-materials.js'),{createCivicWorld}=await import('../assets/civic-world.js'),{buildCivicInteriors}=await import('../assets/civic-interiors.js'),{buildCivicExteriors}=await import('../assets/civic-exteriors.js'),{ROOM_LAMPS}=await import('../assets/room-lamps.js'),SHOP=id==='cafe'?(await import('../assets/cafe-light.js')).CAFE_LIGHT:(await import('../assets/bakery-light.js')).BAKERY_LIGHT,{grid:G,glows,walls}=SHOP,LAMPS=ROOM_LAMPS[SHOP.lamps];
+const {createCityMaterials}=await import('../assets/city-materials.js'),{createCivicWorld}=await import('../assets/civic-world.js'),{buildCivicInteriors}=await import('../assets/civic-interiors.js'),{buildCivicExteriors}=await import('../assets/civic-exteriors.js'),{ROOM_LAMPS}=await import('../assets/room-lamps.js'),SHOP=(await import('../assets/'+id+'-light.js'))[id.toUpperCase()+'_LIGHT'],{grid:G,glows,walls}=SHOP,LAMPS=ROOM_LAMPS[SHOP.lamps];
 const {MeshBVH}=await import('three-mesh-bvh'),sharp=(await import('sharp')).default,quick=process.argv.includes('--quick'),t0=Date.now(),say=m=>console.log(Math.round((Date.now()-t0)/1000)+'s',m);
 const pbr=createCityMaterials(),visualKit={pbr,concrete:pbr.surface('concrete',0x888888),asphalt:pbr.surface('concrete',0x333333),brick:h=>pbr.surface('brick',h),masonry:h=>pbr.surface('stone',h),atmosphere:{registerGlow(){}}};
 const {furniture}=createCivicWorld({scene:new THREE.Scene(),visualKit,obstacles:[],buildings:[],groundSurfaces:[],characters:{create:()=>new THREE.Group()}});

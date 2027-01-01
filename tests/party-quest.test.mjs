@@ -1,8 +1,10 @@
+import {setEconomyTier} from '../assets/economy.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {freshErrand,restoreErrand,readJobBoard,wearOutfit,clockInForJob} from '../assets/city-errands.js';
 import {PARTY_TALKS,PARTY_ITEM,freshParty,restoreParty,ownsGown,wearsGown,invite,enterParty,answerParty,partyDone,finishParty,partySteps,partyPay} from '../assets/party-quest.js';
 import {CLOTHES,freshWardrobe,restoreWardrobe,buyClothes,wearClothing,wardrobeAppearance,ownedGift} from '../assets/wardrobe.js';
+setEconomyTier('sprout'); // The amounts below are the catalogue's own, before the town's prices.
 
 const reload=party=>restoreParty(JSON.parse(JSON.stringify(party)));
 const attend=(party,day,pick=()=>0)=>{let p=invite(party,{day,gown:true});p=enterParty(p,{day,gown:true}).state;for(const t of PARTY_TALKS)p=answerParty(p,t.id,t.replies[pick(t)].id).state;return p;};

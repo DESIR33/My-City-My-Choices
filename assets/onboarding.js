@@ -1,5 +1,5 @@
 import {tierForAge,AGES,TIERS} from './learning/tiers.js';
-import {convertDollars,formatDollars} from './economy.js';
+import {TOWN,goalTarget,formatDollars} from './economy.js';
 import {parseSaveFile} from './save-backups.js';
 
 export const STARTER_GOALS=Object.freeze([
@@ -9,7 +9,7 @@ export const STARTER_GOALS=Object.freeze([
 ]);
 export function setupGoal(value){return typeof value==='string'&&/^[012]$/.test(value)?Number(value):Number.isInteger(value)&&value>=0&&value<3?value:null;}
 export function setupTier(age){return AGES.includes(Number(age))?tierForAge(Number(age)):'builder';}
-export function setupTarget(id,age){const goal=STARTER_GOALS.find(g=>g.id===setupGoal(id));return goal?convertDollars(goal.target,'core','sprout',setupTier(age)):null;}
+export function setupTarget(id){const goal=STARTER_GOALS.find(g=>g.id===setupGoal(id));return goal?goalTarget(goal.id,TOWN)/100:null;}
 export function setupPinValid(pin){return pin===''||/^\d{4}$/.test(pin);}
 export function existingSetupStory(raw){try{return parseSaveFile(raw).save;}catch{return null;}}
 
@@ -37,10 +37,10 @@ export function mountOnboarding(doc,win){
   function refresh(){
     const id=selected(),age=get('childAge').value,tier=setupTier(age),pin=get('parentPinSetup').value;
     for(const button of goals){const chosen=Number(button.dataset.goal)===id;button.classList.toggle('selected',chosen);button.setAttribute('aria-pressed',String(chosen));}
-    for(const price of root.querySelectorAll('[data-goal-price]'))price.textContent='Savings target · '+formatDollars(setupTarget(price.dataset.goalPrice,age));
+    for(const price of root.querySelectorAll('[data-goal-price]'))price.textContent='Savings target · '+formatDollars(setupTarget(price.dataset.goalPrice));
     get('setupName').textContent=get('avatarName').value.trim().slice(0,16)||'Player';
     get('setupGoalName').textContent=STARTER_GOALS.find(g=>g.id===id)?.name||'Choose a goal';
-    get('setupTarget').textContent=id===null?'—':formatDollars(setupTarget(id,age));get('setupTier').textContent=TIERS[tier].name;
+    get('setupTarget').textContent=id===null?'—':formatDollars(setupTarget(id));get('setupTier').textContent=TIERS[tier].name;
     get('setupGoalHint').textContent=id===null?'Choose one goal to continue.':STARTER_GOALS[id].name+' selected. You can change your mind before starting.';
     get('setupNext').disabled=step===1&&id===null;
     get('setupPinError').textContent=setupPinValid(pin)?'':'Use exactly four digits, or leave the PIN blank.';
