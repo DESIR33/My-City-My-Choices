@@ -141,7 +141,7 @@ export const rushLength=s=>s.id==='bakery'?3:s.id==='market'?3:RUSH+(s.rating>=4
 
 const whole=(v,hi=1e9)=>Number.isSafeInteger(v)&&v>=0&&v<=hi,counts=(o,ids,hi=5000)=>Object.fromEntries(ids.flatMap(id=>whole(o?.[id],hi)?[[id,o[id]]]:[]));
 export function restoreBusiness(saved){
- const b=freshBusiness();if(!saved||typeof saved!=='object')return b;if(whole(saved.loan,LOAN_MAX*2))b.loan=saved.loan;b.gift=saved.gift===true;b.tax=restoreTax(saved.tax);if(whole(saved.goalsWon,1e5))b.goalsWon=saved.goalsWon;
+ const b=freshBusiness();if(!saved||typeof saved!=='object')return b;if(whole(saved.loan,LOAN_MAX*2))b.loan=saved.loan;b.gift=saved.gift===true;if(saved.all===true)b.all=true;b.tax=restoreTax(saved.tax);if(whole(saved.goalsWon,1e5))b.goalsWon=saved.goalsWon;
  {const g=saved.goal;if(g&&GOAL_IDS.includes(g.id)&&whole(g.target)&&g.target&&whole(g.from,1e5)&&whole(g.days,GOAL_DAYS-1)&&Number.isSafeInteger(g.have))b.goal={id:g.id,target:g.target,from:g.from,days:g.days,have:g.have};}
  for(const id of Object.keys(SHOPS)){const q=saved.shops?.[id];if(!q||typeof q!=='object'||!whole(q.since,1e5))continue;const sup=Object.keys(SUPPLIES[id]),menu=menuOf(id).map(m=>m.id),t=q.today||{},r=t.rush;
   const s={id,since:q.since,stock:{...Object.fromEntries(sup.map(k=>[k,0])),...counts(q.stock,sup)},shelf:id==='bakery'?counts(q.shelf,BAKED_IDS):{},orders:counts(q.orders,sup,50),boxes:id==='market'?counts(q.boxes,sup):{},prices:Object.fromEntries(menu.flatMap(m=>{const v=q.prices?.[m];return !whole(v,1e5)?[]:[[m,v<5?priceAt(id,m,v):clampPrice(fairPrice(id,m),v)]];})),upgrades:Object.keys(UPGRADES).filter(u=>q.upgrades?.includes?.(u)),ad:whole(q.ad,30)?q.ad:0,

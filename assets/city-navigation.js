@@ -76,7 +76,7 @@ export function routeProgress(route,position,{heading=0,speed=0}={}){
  const remaining=Math.max(0,route.total-nearest.along),arrived=distance(position,p.at(-1))<(route.mode==='walk'?2.4:6),next=p[nearest.index];let until=distance(nearest.point,next),turn='Continue straight';
  for(let i=nearest.index;i<p.length-1;i++){const a=p[i-1],b=p[i],c=p[i+1],inX=b.x-a.x,inZ=b.z-a.z,outX=c.x-b.x,outZ=c.z-b.z,angle=Math.atan2(inZ*outX-inX*outZ,inX*outX+inZ*outZ);if(Math.abs(angle)>.6&&distance(b,c)>4&&distance(a,b)>4){turn=angle<0?'Turn right':'Turn left';break;}if(i+1<p.length-1)until+=distance(b,c);else until=remaining;}
  const direction=Math.atan2(next.x-position.x,next.z-position.z),wrongWay=speed>1.3&&Math.abs(Math.atan2(Math.sin(direction-heading),Math.cos(direction-heading)))>2.1;
- const message=arrived?(route.mode==='walk'?'You have arrived':route.walkDistance>3?'Park safely and continue on foot':'You have arrived · park safely'):wrongWay?'Turn around when safe':turn==='Continue straight'?'Continue straight':until<8?turn:Math.round(until)+' m · '+turn.toLowerCase();
+ const message=arrived?(route.mode==='walk'?'You have arrived':route.walkDistance>3?'Park safely and continue on foot':'You have arrived · park safely'):wrongWay?'Turn around when safe':turn==='Continue straight'?'Continue straight':until<8?turn:turn+' in '+Math.round(until)+' m';
  return {...nearest,remaining,arrived,message,turn,distanceToTurn:until,etaSeconds:remaining/(route.mode==='walk'?1.7:route.mode==='bicycle'?4.5:9),remainingPoints:[nearest.point,...p.slice(nearest.index)]};
 }
 export function formatRouteDistance(metres){return metres>=1000?(metres/1000).toFixed(1)+' km':Math.max(0,Math.round(metres))+' m';}
