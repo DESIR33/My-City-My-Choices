@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `city-shares` branch adds shares in city companies; see [Shares in the city](#2027-01-01-shares-in-the-city).
+The proposed `greenhouse` branch adds a greenhouse for growing plants and running fair tests; see [The greenhouse](#2027-01-01-the-greenhouse).
+
+Merged 2027-01-01 (PR #136): `city-shares` adds shares in city companies; see [Shares in the city](#2027-01-01-shares-in-the-city).
 
 Merged 2027-01-01 (PR #135): `shop-tax-insurance` adds tax, insurance and accidents; see [Tax, insurance and accidents](#2027-01-01-tax-insurance-and-accidents).
 
@@ -269,7 +271,8 @@ Status: merged in PR #132. `shop-business.js` holds every rule in whole cents, `
 - **Goals** (PR #134). One of three for five days, $200 when reached, no cost when missed. The evening report compares today with yesterday: price change, customers, what was left on each, profit. The books keep the same as a table.
 - **Tax** (PR #135). Every five days one tenth of the joint profit of all shops, counted on whole ten dollars, losses included. 0, 10 or 20% of each day's profit can go into a tax jar. Paid from the jar, then the wallet. What is missing is owed with a 10% fee (at least $5) and comes with the next tax. Rules in `shop-safety.js`.
 - **Accidents and insurance** (PR #135). One accident in every 12 days as owner, never in the first five, $260 to $420. Until repaired, the shop serves 55% as many people after the rush. Insurance costs $24 to $30 a day per shop and leaves her $50 of a repair. It costs slightly more than it pays back on average, on purpose, so an emergency fund is an equally good choice.
-- **Shares** (proposed, `city-shares`). Reached from My businesses or the bank; no shop needed. City Metro, Maple Airport, Flamingo Hotel, Bright Sky Drones and a City Mix of all four. `city-shares.js` holds the rules, `investor.js` the panels. Prices move overnight from a seed in the save (`cityLife.shares`), so a reload never changes them. News is told after the price has moved. Every 40 days or so all prices fall for three days and recover over two weeks. Metro and airport pay a little every five days. In 400 simulated saves, 30 days gain 7 to 17% on average, and the worst twentieth ends at 98% (metro), 93% (mix), 91% (airport), 85% (hotel) or 54% (drones). No trading fee and no tax on gains.
+- **Shares** (PR #136). Reached from My businesses or the bank; no shop needed. City Metro, Maple Airport, Flamingo Hotel, Bright Sky Drones and a City Mix of all four. `city-shares.js` holds the rules, `investor.js` the panels. Prices move overnight from a seed in the save (`cityLife.shares`), so a reload never changes them. News is told after the price has moved. Every 40 days or so all prices fall for three days and recover over two weeks. Metro and airport pay a little every five days. In 400 simulated saves, 30 days gain 7 to 17% on average, and the worst twentieth ends at 98% (metro), 93% (mix), 91% (airport), 85% (hotel) or 54% (drones). No trading fee and no tax on gains.
+- **Greenhouse** (proposed, `greenhouse`). A glasshouse beside Maple Cafe at (32, -36), reached from the City menu and the map, no shop needed. Six beds, four crops, and first-person work with a watering can, compost, seeds, a soil meter and blinds (`shop-hands.js`). `greenhouse-rules.js` holds growth, which follows from care without luck. What each crop likes is hidden until a fair test shows it: beds 1 and 2 are twins, and after three nights the game checks what really differed. If anything else differed, the test cannot tell. Twelve discoveries win $60 each, once. Seeds cost $8. A harvest goes to a shop she owns or sells for $32 to $42. Saved in `cityLife.greenhouse`.
 - **Growth.** Four upgrades ($400 to $1,200), flyers, up to three workers per shop from the third day at 2.5 stars ($60 to $115 a day each), and the other two shops at $5,000 each. A team keeps a shop open when the player is elsewhere.
 - **Money trouble.** The bank lends $1,000 for $100, up to $3,000. Bills larger than the wallet become a loan with the same 10% fee, so the wallet never goes below zero and there is no game over.
 - **Tuning.** In `tests/shop-business.test.mjs` and `tests/shop-strategy.test.mjs`, twenty well-stocked days at usual prices earn about $180 to $225 a day alone and $260 to $280 with one worker, after uninsured repairs and before tax. Neglect loses about $55 to $90 a day and falls to one star.
@@ -291,7 +294,7 @@ Courier contracts are nearby on-foot pickup and explicit handoff: Maple Bakery â
 
 Status: merged to main in PR #50; not verified as published to the private Site. Owner-approved design: a living design doc ("My City, My Choices: Learning Design") covering an adaptive 6 to 12 age band, a skills map, a mastery model, the Garden Club redo and a parent progress view.
 
-- **Skills.** `assets/learning/` defines 15 skills (shares and their value, setting prices, measuring, coin values, counting money, making change, adding prices, affordability, business profit, saving for a goal, budgeting, risk, borrowing cost, reading for detail, time and order), each with five levels. Generators are pure and seeded by the save's `childId`, so reloads do not reroll a question. Options are shuffled with distractors from common mistakes; hint 1 never states the answer. All learning strings live in `content.en.js` so a Spanish file can follow.
+- **Skills.** `assets/learning/` defines 16 skills (fair tests and results, shares and their value, setting prices, measuring, coin values, counting money, making change, adding prices, affordability, business profit, saving for a goal, budgeting, risk, borrowing cost, reading for detail, time and order), each with five levels. Generators are pure and seeded by the save's `childId`, so reloads do not reroll a question. Options are shuffled with distractors from common mistakes; hint 1 never states the answer. All learning strings live in `content.en.js` so a Spanish file can follow.
 - **Tiers.** Sprout 6 to 7, Builder 8 to 9, Planner 10 to 12, chosen from the child's age on the welcome screen (grown-up section with optional 4-digit PIN). Planner types numeric answers; younger tiers choose. Saves without learning data default to Builder.
 - **Placement.** On first launch Mom's wallet lesson becomes three warm-up questions (coins, change, prices). Results nudge starting levels and may suggest a tier on the Parents page; the tier changes only when a parent switches it (owner decision).
 - **Mastery.** Three first-try answers raise a skill's level; two misses lower it and show a worked example next time. Mastered = 4 of the last 5 first-try correct at the tier target level (Sprout 2, Builder 3, Planner 4). Mastered skills return to Needs review after two misses or seven in-game days; two first-try answers restore them. Hint ladder: strategy hint, partial work, then the worked solution which the child enters. Mistakes never block story progress.
@@ -751,6 +754,18 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2027-01-01: The greenhouse
+
+- Request / reason: owner said "merge and continue" after a science job with a greenhouse was proposed as the next step.
+- Result and status: implemented on branch `greenhouse` from `main` `a1cf6de`, proposed for merge. Not merged or published.
+- What it does: a new building on the empty lot beside Maple Cafe; planting, watering, feeding, measuring, shading and harvesting by hand; a notebook with a table for every bed; fair tests with results, a question and a prize; harvests that stock the cafe, bakery or market; morning news in the evening report; a new skill `science.test` (five levels, all ages), asked in the evening only while something grows.
+- Affected files / systems: new `greenhouse-rules.js`, `greenhouse-world.js`, `greenhouse.js`, `learning/generators/science.js`, `tests/greenhouse.test.mjs`; changed `index.html`, `owner.js` (`stockUp`), `learning/skills.js`, `learning/content.en.js`, `tests/shop-play.mjs` and the tests that list skills or city names.
+- State/save/migration or compatibility impact: `cityLife.greenhouse` is new and optional. Broken values are dropped. A tree can no longer stand on the lot.
+- Validation actually run: `npm test` 437/437. Every crop and question tested for a true answer. In the running game with software rendering: walking in, one complete fair test with lettuce, a harvest panel, the saved discovery, and all panels at 430x900.
+- Limits: daylight does not change growth, and rain and night are not part of the rules. The New look, a real phone and frame rate were not checked. The workspace restarted once during this work; the files were checked and the tests repeated afterwards.
+- Also fixed: the story test failed about once in 400 runs, because its range for a Garden Club result left out five poor seasons in a row ($48.59).
+- Remaining work / decisions: watch whether a 6 year old understands a fair test without help.
 
 ### 2027-01-01: Shares in the city
 

@@ -3,6 +3,7 @@ import {coinsValue,coinsCount,changeMake} from './generators/money-basics.js';
 import {pricesAdd,affordCompare,bizProfit} from './generators/spending.js';
 import {bizPrice} from './generators/pricing.js';
 import {sharesValue} from './generators/shares.js';
+import {scienceTest} from './generators/science.js';
 import {saveGoal,budgetPlan,riskChoose,borrowCost} from './generators/planning.js';
 import {readDetail,timeOrder} from './generators/everyday.js';
 import {fractionsMeasure} from './generators/kitchen.js';
@@ -24,6 +25,7 @@ export const SKILLS=Object.freeze([
   {id:'borrow.cost',name:'Cost of paying over time',minTier:'planner',generate:borrowCost},
   {id:'read.detail',name:'Reading for detail',minTier:'sprout',generate:readDetail},
   {id:'time.order',name:'Time and order',minTier:'sprout',generate:timeOrder},
+  {id:'science.test',name:'Fair tests and results',minTier:'sprout',generate:scienceTest},
   {id:'fractions.measure',name:'Fractions and measuring',minTier:'sprout',generate:fractionsMeasure}
 ].map(Object.freeze));
 

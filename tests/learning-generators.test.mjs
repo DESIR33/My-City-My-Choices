@@ -73,9 +73,9 @@ test('typed answers parse money, cents and time',()=>{
 });
 
 test('tier skill lists grow with age',()=>{
-  assert.equal(skillsForTier('sprout').length,10);
-  assert.equal(skillsForTier('builder').length,13);
-  assert.equal(skillsForTier('planner').length,15);
+  assert.equal(skillsForTier('sprout').length,11);
+  assert.equal(skillsForTier('builder').length,14);
+  assert.equal(skillsForTier('planner').length,16);
 });
 
 test('market payments get harder with level and always cover the price',()=>{
