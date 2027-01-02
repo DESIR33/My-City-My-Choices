@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as F from '../assets/first-days.js';
 import * as B from '../assets/shop-business.js';
 import {play} from './shop-play.mjs';
-const IDS=['cafe','bakery','market'],own=(id,day=1)=>B.buyShop(B.freshBusiness(),id,day).state,ALL=['prices','books','team','plan','invest','tax','goal','insurance','money'];
+const IDS=['cafe','bakery','market'],own=(id,day=1)=>B.buyShop(B.freshBusiness(),id,day).state,ALL=['clean','prices','books','team','plan','invest','tax','goal','insurance','money'];
 const has=(html,name)=>html.includes('onclick="shopOwner.'+name+'()"');
 test('Each part opens on its own day, counted from the first shop, and what is in use never closes',()=>{
  assert.equal(F.shopDay(B.freshBusiness(),9),0);assert.equal(F.comingUp(B.freshBusiness(),9),null);const b=own('cafe',7);let before=0;
@@ -25,6 +25,7 @@ test('A new owner who follows the next step gets through the first week, and ear
     for(const k of ['prices','plan','goal','invest','team','insurance','tax','books'])assert.equal(has(html,k),F.isOpen(w.city().business,k,day),tier+' '+id+' day '+day+' '+k);
     if(day<F.GUIDE_DAYS){assert.equal(html.split('Do this next').length,2);assert.equal((html.match(/class="primary"/g)||[]).length,1,'one clear button');assert.match(html,/Show me everything now/);assert.ok(w.owner.objective()[0].length>5);}else{assert.doesNotMatch(html,/Do this next|Show me everything/);assert.ok(has(html,'open')||w.shop(id).today.rush?.done);}
     if(step==='open'){w.set(s=>({[id]:{...s[id],today:{...s[id].today,opened:true,rush:{index:4,step:0,level:1,misses:0,done:true,skip:[],make:null}},...(id==='bakery'?{shelf:{roll:12,croissant:10,muffin:10}}:{})}}));}
+    else if(step==='clean'){assert.ok(has(html,'clean'));w.set(s=>({[id]:s[id].mess.reduce(B.cleaned,s[id])}));}
     else if(step==='unpack')w.set(s=>({[id]:B.unpackAll(s[id])}));
     else if(step==='supplies'){o.supplies();if(day<F.GUIDE_DAYS)assert.ok(has(w.last(),'suggest'));o.suggest();o.place();if(!Object.keys(w.shop(id).orders).length)break;}
     else if(step==='close')break;}

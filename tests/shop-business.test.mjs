@@ -7,7 +7,7 @@ import {setEconomyTier} from '../assets/economy.js';
 const IDS=['cafe','bakery','market'],fresh=(id,day=1)=>B.buyShop(B.freshBusiness(),id,day).state.shops[id];
 const opened=s=>({...s,today:{...s.today,opened:true}});
 // The same after a careful rush by hand.
-const worked=s=>({...s,today:{...s.today,opened:true,served:4,careful:4,sales:4000,tips:800,used:1000}});
+const worked=s=>({...s,mess:[],today:{...s.today,cleaned:s.mess.length,opened:true,served:4,careful:4,sales:4000,tips:800,used:1000}});
 // Keeps enough of everything and bakes two of each, as a careful owner would.
 function tend(s,more=0){const order={};for(const [k,p] of Object.entries(B.SUPPLIES[s.id])){const have=(s.stock[k]||0)+(s.boxes[k]||0)+(s.orders[k]||0)*p.uses,want=(s.id==='bakery'?5:s.id==='market'?22:40)*(1+more);if(have<want)order[k]=Math.ceil((want-have)/p.uses);}return order;}
 function run(id,days,{care=true,hire=false}={}){
