@@ -31,9 +31,10 @@ export const PANTRY=Object.freeze({apples:'apple',yogurt:'yogurt',cheese:'sandwi
 // Who comes to the checkout in the morning. `price` is what the owner asks and `stock` what is on the shelves: whatever
 // a customer looked for and did not find is listed in `short`. `tier` only decides how much there is to scan and count.
 export const MARKET_PEOPLE=Object.freeze(['Nora','Sam','Lily','Mr. Reed']);
-export function marketCustomer({day,index,tier,price=goodPrice,stock}){
- const rng=createRng(`market-customer:${day}:${index}:${tier}`),n=(a,b)=>a+Math.floor(rng.next()*(b-a+1)),wish=rng.shuffle(GOODS.map(g=>g.id)).slice(0,tier==='sprout'?n(2,3):tier==='builder'?n(3,4):n(4,5));
- if(tier!=='sprout')wish.splice(1,0,wish[0]);const left={...stock},items=wish.filter(id=>!stock||(left[id]||0)>0&&left[id]--),short=[...new Set(wish.filter(id=>!items.includes(id)))];
+// The first customer of a new owner (`easy`) wants two things, and finds both.
+export function marketCustomer({day,index,tier,price=goodPrice,stock,easy=false}){
+ const rng=createRng(`market-customer:${day}:${index}:${tier}`),n=(a,b)=>a+Math.floor(rng.next()*(b-a+1)),wish=rng.shuffle(GOODS.map(g=>g.id).filter(id=>!easy||!stock||stock[id]>0)).slice(0,easy?2:tier==='sprout'?n(2,3):tier==='builder'?n(3,4):n(4,5));
+ if(tier!=='sprout'&&!easy)wish.splice(1,0,wish[0]);const left={...stock},items=wish.filter(id=>!stock||(left[id]||0)>0&&left[id]--),short=[...new Set(wish.filter(id=>!items.includes(id)))];
  const total=basketTotal(items,price),step=total<1500?500:1000,paid=Math.ceil((total+1)/step)*step,look=(index+day)%MARKET_PEOPLE.length;
  return {name:MARKET_PEOPLE[look],look,items,short,total,paid,change:paid-total};
 }

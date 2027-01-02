@@ -61,13 +61,14 @@ export function createMarket(game){
 
  // Working in the player's own store.
  const later=(t,f)=>after.push({t,f});
- const customer=()=>order??=marketCustomer({day:game.day(),index:active().index,tier:tier(),price:shop.price,stock:shop.shop().stock});
+ const first=()=>!!shop.first?.(),easy=()=>first()&&active()?.index===0;
+ const customer=()=>order??=marketCustomer({easy:easy(),day:game.day(),index:active().index,tier:tier(),price:shop.price,stock:shop.shop().stock});
  const pauseTool={label:'Take a break',use:()=>leave()},tools=()=>phase==='unpack'?(active()?[{label:'Open the checkout',use:()=>{if(held)putDown();clearBoxes();openDesk();}},pauseTool]:[{label:'Done for now',use:()=>{hands.end();game.desk('market');}}]):[pauseTool],BOX_AT=i=>[-22.35+i*.78,.38,-99.08];
  // With a rush on, the shop opens after unpacking. Without one, this is only about the boxes.
  function enter(){
   if(hands.active())return;
   if(!shop.shop()||!civicWorld.marketInside(player.position)||!ready())return;const waiting=Object.keys(shop.shop().boxes).length>0,a=active();if(!a&&!waiting)return;const desk=a&&(!waiting||a.step>0||a.index>0);
-  away('market',{pause:()=>leave(),undo:()=>till?.undo(),floor:STAFF_FLOOR,start:desk?{at:DESK,yaw:-Math.PI/2,pitch:-.25}:{at:[-21.6,-97],yaw:Math.PI,pitch:-.42},targets,guide,update,end});
+  away('market',{pause:()=>leave(),undo:()=>till?.undo(),floor:STAFF_FLOOR,start:desk?{at:DESK,yaw:-Math.PI/2,pitch:-.25}:{at:[-21.6,-97],yaw:Math.PI,pitch:-.42},targets,guide,coach,update,end});
   till??=createTill({hands,root:store().root,at:TILL_AT,turn:Math.PI/2,dish:[-22.6,TOP+.03,-83.12],view:TILL_VIEW});store().away=true;sync();for(let i=0;i<game.looks;i++)game.guest(i);
   if(desk){resume();hands.tools(tools());}else{phase='unpack';putBoxes();say('Your delivery is here. Pick up a box and find its shelf.');hands.tools(tools());card();}
  }
@@ -126,7 +127,12 @@ export function createMarket(game){
   if(phase==='scan')return belt.map(b=>({id:'item-'+b.i,at:[b.o.position.x,TOP+.08,b.o.position.z],r:.11,reach:2.6,stand:DESK,label:'Scan',name:'Scan the '+good(b.id).name.toLowerCase(),use:()=>scan(b)}));return [];
  }
  function guide(){
-  const wait=tier()==='sprout'?0:tier()==='builder'?8:16;if(phase==='unpack')return held?{id:'shelf-'+held.id,after:wait,always:!wait}:boxes[0]?{id:'box-'+boxes[0].id,always:true}:null;if(phase==='walk')return {id:'desk',always:true};if(phase==='scan')return {id:'item-0',after:wait,always:!wait};return null;
+  const wait=tier()==='sprout'||first()?0:tier()==='builder'?8:16;if(phase==='unpack')return held?{id:'shelf-'+held.id,after:wait,always:!wait}:boxes[0]?{id:'box-'+boxes[0].id,always:true}:null;if(phase==='walk')return {id:'desk',always:true};if(phase==='scan')return {id:'item-0',after:wait,always:!wait};return null;
+ }
+ // In words what to do now, all through the first morning.
+ function coach(){
+  if(!first())return '';if(phase==='unpack')return held?'Put the '+good(held.id).name.toLowerCase()+' on its shelf':boxes.length?'Pick up a box':'';const who=now?customer().name:'';
+  return {walk:'Go to the checkout',coming:who+' is looking around',scan:'Scan the '+(belt[0]?good(belt[0].id).name.toLowerCase():'groceries'),change:'Count out the change'}[phase]||'';
  }
  function update(dt){
   for(const q of after.slice())if((q.t-=dt)<=0){after.splice(after.indexOf(q),1);q.f();if(!hands.active())return;}

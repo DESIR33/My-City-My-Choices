@@ -2,7 +2,7 @@
 // mix, shape, bake, fill the shelf and sell from it. A batch takes ingredients out of the storeroom, and every sale goes
 // into the wallet. Rules are in bake-shift.js and shop-business.js. `game` is the bridge that cafe-counter.js uses.
 import * as THREE from 'three';
-import {BAKE_STEPS,CARD_FOR,JUG,BAKED,ONE,bakeBatch,bakeSale,bagHint,measureHint} from './bake-shift.js';
+import {BAKE_STEPS,CARD_FOR,JUG,BAKED,ONE,bakeBatch,bakeSale,cupFor,bagHint,measureHint} from './bake-shift.js';
 import {BATCH_USES,BATCH,BURNT,SUPPLIES,TIP} from './shop-business.js';
 import {shiftMoney} from './cafe-shift.js';
 import {mixingBowl,measuringCup,ingredient,INGREDIENTS,bakingTray,serveTray,paperBag,bagStack,bin} from './shop-props.js';
@@ -26,7 +26,7 @@ export function createBakeryKitchen(root){
 }
 export function createBakeryHands({game,hands,guest,looks,picture,root,kitchen,people,panel}){
  const {characters}=game,$=s=>document.querySelector(s),tier=()=>game.tier(),shop=game.shop('bakery'),active=()=>{const r=shop.rush();return r&&!r.done?r:null;},data=a=>a.userData.character;
- const shelf_=()=>shop.shop().shelf,at=()=>{const a=active();return {day:game.day(),index:a.index,tier:tier(),level:levelFor(game.learning(),SKILL),make:a.make&&a.make!=='none'?a.make:undefined};},batch=()=>bakeBatch(at()),step=()=>BAKE_STEPS[active()?.step];
+ const shelf_=()=>shop.shop().shelf,first=()=>!!shop.first?.(),easy=()=>first()&&active()?.index===0,at=()=>{const a=active();return {easy:easy(),day:game.day(),index:a.index,tier:tier(),level:levelFor(game.learning(),SKILL),make:a.make&&a.make!=='none'?a.make:undefined};},batch=()=>bakeBatch(at()),step=()=>BAKE_STEPS[active()?.step];
  // Who buys: they ask for what was just baked first, or for what there is most of.
  const sale=()=>{const a=at();return bakeSale({...a,make:a.make||Object.keys(BAKED).sort((x,y)=>(shelf_()[y]||0)-(shelf_()[x]||0))[0],price:shop.price,shelf:shelf_()});};
  // phase: choose, scoop, mix, mixing, shape, load, set, baking, shelve, coming, order, bag, change, thanks
@@ -133,14 +133,20 @@ export function createBakeryHands({game,hands,guest,looks,picture,root,kitchen,p
   if(!hands.active()||!active()||['change','thanks','choose'].includes(phase))return;const a=active(),label='<div class="label">Batch '+(a.index+1)+' of '+shop.length();
   if(['coming','order','bag'].includes(phase)){const s=sale();hands.ticket(label+' · '+s.name+'</div>'+(phase==='bag'?'<p>“'+s.line+'”</p>'+(bag?'<div class="label">In the bag</div><ul class="handsItems">'+(Object.keys(BAKED).filter(id=>bag[id]).map(id=>'<li>'+picture(id)+'<span>'+bag[id]+' '+(bag[id]===1?ONE[id]:BAKED[id])+'</span></li>').join('')||'<li>Nothing yet</li>')+'</ul>':''):'<b>'+(phase==='order'?s.name+' is at the counter':s.name+' is coming in')+'</b>'));return;}
   const b=batch(),steps=[['scoop','Measure into the bowl'],['mix','Mix the dough'],['shape','Shape six on the tray'],['load','Bake until golden'],['shelve','Put them on the counter']],order={scoop:0,mix:1,mixing:1,shape:2,load:3,set:3,baking:3,shelve:4}[phase]??0;
-  hands.ticket(label+'</div><b>Make '+b.count+' '+b.name+'</b>'+(phase==='scoop'?'<table class="handsCard"><thead><tr><th></th><th>Card for '+CARD_FOR+'</th><th>In the bowl</th></tr></thead><tbody>'+b.parts.map(p=>{const v=inBowl(p.id);return '<tr><th scope="row">'+NAMES[p.id]+'</th><td>'+cupText(p.card)+'</td><td>'+(v?cupText(v):'–')+'</td></tr>';}).join('')+'</tbody></table>'+(b.times===1?'':'<small>The card is for '+CARD_FOR+'. We need '+b.count+'.</small>'):'')+'<ol class="handsSteps">'+steps.map(([,t],i)=>'<li class="'+(i<order?'done':'')+'">'+t+'</li>').join('')+'</ol>');
+  hands.ticket(label+'</div><b>Make '+b.count+' '+b.name+'</b>'+(phase==='scoop'?'<table class="handsCard"><thead><tr><th></th><th>Card for '+CARD_FOR+'</th><th>In the bowl</th></tr></thead><tbody>'+b.parts.map(p=>{const v=inBowl(p.id);return '<tr><th scope="row">'+NAMES[p.id]+'</th><td>'+cupText(p.card)+'</td><td>'+(v?cupText(v):'–')+'</td></tr>';}).join('')+'</tbody></table>'+(b.times===1?'':'<small>The card is for '+CARD_FOR+'. We need '+b.count+'.</small>'):'')+(first()?'':'<ol class="handsSteps">'+steps.map(([,t],i)=>'<li class="'+(i<order?'done':'')+'">'+t+'</li>').join('')+'</ol>'));
  }
  function guide(){
-  const wait=tier()==='sprout'?0:tier()==='builder'?8:16,to=id=>id?{id,after:wait,always:!wait}:null;
-  if(phase==='scoop'){const b=batch(),p=b.parts.find(q=>inBowl(q.id)!==q.need);if(!p)return tier()==='planner'?to('bowl'):{id:'bowl',always:true};const left=p.need-inBowl(p.id);if(left<0)return null;if(tier()==='planner')return null;const i=b.tools.findIndex(c=>c.value<=left);return to(held?.cup===i?p.id:'cup-'+i);}
+  const wait=tier()==='sprout'||easy()||first()&&phase!=='scoop'?0:tier()==='builder'?8:16,to=id=>id?{id,after:wait,always:!wait}:null;
+  if(phase==='scoop'){const b=batch(),p=b.parts.find(q=>inBowl(q.id)!==q.need);if(!p)return tier()==='planner'&&!easy()?to('bowl'):{id:'bowl',always:true};const left=p.need-inBowl(p.id);if(left<0)return null;if(tier()==='planner'&&!easy())return null;const i=cupFor(left,b.tools);return i<0?null:to(held?.cup===i?p.id:'cup-'+i);}
   if(phase==='mix'||phase==='mixing'&&mix>=1)return {id:'mixer',always:true};if(phase==='shape'||phase==='load'&&!held)return {id:'tray',always:true};if(phase==='load'||phase==='set'||phase==='baking'&&(heat>=BAKE.gold||burnt))return {id:'oven',always:true};
   if(phase==='shelve')return {id:'shelf-'+batch().make,always:true};if(phase==='order')return {id:'customer',always:true};
   if(phase==='bag'){if(!bag)return to('bags');const s=sale(),i=s.items.find(q=>(bag[q.id]||0)<q.n);return to(i?'shelf-'+i.id:'customer');}return null;
+ }
+ // In words what to do now, all through the first morning.
+ function coach(){
+  if(!first()||!active())return '';if(phase==='scoop'){const b=batch(),p=b.parts.find(q=>inBowl(q.id)!==q.need);if(!p)return 'Take the bowl to the mixer';if(!easy()&&tier()!=='sprout')return 'Measure what the recipe needs. The bowl shows what is in it';const left=p.need-inBowl(p.id);const i=cupFor(left,b.tools);if(i<0)return left<0?'That is too much '+p.id+'. Press Undo':'No cup fits the rest of the '+p.id+'. Press Undo';return held?.cup===i?'Scoop '+p.id+' into the bowl':'Take the '+b.tools[i].name.toLowerCase()+' scoop for the '+p.id;}
+  const s=['coming','order','bag'].includes(phase)?sale():null;if(phase==='bag'){if(!bag)return 'Take a paper bag';const i=s.items.find(q=>(bag[q.id]||0)!==q.n);return !i?'Hand the bag to '+s.name:(bag[i.id]||0)>i.n?'That is too many. Press Undo':'Put '+i.n+' '+(i.n===1?ONE[i.id]:BAKED[i.id])+' in the bag';}
+  return {mix:'Put the bowl in the mixer',mixing:mix>=1?'Take the dough out of the mixer':'Wait for the mixer',shape:'Shape six on the tray',load:held==='tray'?'Put the tray in the oven':'Pick up the tray',set:'Set the oven timer',baking:burnt?'Take the burnt tray out':heat>=BAKE.gold?'Take the tray out of the oven':'Wait until they are golden',shelve:'Put them on the shelf behind the till',coming:s?.name+' is coming in',order:'Take the order from '+s?.name,change:'Count out the change'}[phase]||'';
  }
  const on=(...list)=>()=>list.includes(phase),T=(id,r,name,use,when,extra={})=>({id,at:[AT[id][0],AT[id][1]+(extra.up??.08),AT[id][2]],r,name,label:extra.label||'Use',use,when,...(extra.stand?{stand:extra.stand}:{}),...(extra.reach?{reach:extra.reach}:{}),...(extra.tall?{tall:extra.tall}:{}),...(extra.plain?{plain:true}:{})});
  const fixed=[
@@ -160,7 +166,7 @@ export function createBakeryHands({game,hands,guest,looks,picture,root,kitchen,p
   if(s==='measure'){measure();return;}if(s==='oven'){tray=bakingTray(batch().make);for(let i=0;i<6;i++)tray.userData.add();phase='set';refresh();later(.6,clockQuestion);return;}visitor();
  }
  function clear(){hold(null,null);for(const o of loose)o.removeFromParent();loose=[];cups=[];bowl=tray=bag=null;given=[];hands.gauge(null);}
- const session={id:'bakery',pause:()=>pause(),undo,floor:BAKERY_FLOOR,start:{at:[-44.15,-97.8],yaw:-.3,pitch:-.42},guide,
+ const session={id:'bakery',pause:()=>pause(),undo,floor:BAKERY_FLOOR,start:{at:[-44.15,-97.8],yaw:-.3,pitch:-.42},guide,coach,
   targets:()=>phase==='change'?till.targets():[...fixed,...(phase==='scoop'?batch().tools.map((c,i)=>({id:'cup-'+i,at:[CUP_AT(i)[0],BENCH+.03,CUP_AT(i)[2]],r:.07,name:c.name,label:'Take',stand:[-43.7,-97.6],use:()=>cup(i)})):[])],
   update(dt){
    for(const q of after.slice())if((q.t-=dt)<=0){after.splice(after.indexOf(q),1);q.f();if(!hands.active())return;}

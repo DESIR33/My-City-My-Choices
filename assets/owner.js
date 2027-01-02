@@ -225,7 +225,9 @@ export function createOwner(game){
  // What the hands-on rush needs from the business.
  function counter(id){
   const s=()=>shopOf(id),rush=()=>s()?.today.rush,save=q=>keep(q);
-  return {id,shop:s,rush,length:()=>rushLength(s()),price:item=>priceOf(s(),item),has:ids=>has(s(),ids),can:item=>canMake(s(),item),
+  return {id,shop:s,rush,
+   // Nobody has closed this shop for the night yet: the very first rush in it.
+   first:()=>!s()?.history.length,length:()=>rushLength(s()),price:item=>priceOf(s(),item),has:ids=>has(s(),ids),can:item=>canMake(s(),item),
    use(ids){const q=useUp(s(),ids);if(!q)return false;save(q);return true;},
    miss(){const q=s();save({...q,today:{...q.today,rush:{...q.today.rush,misses:q.today.rush.misses+1}}});},
    step(n){this.note({step:n});},note(change){const q=s();save({...q,today:{...q.today,rush:{...q.today.rush,...change}}});},

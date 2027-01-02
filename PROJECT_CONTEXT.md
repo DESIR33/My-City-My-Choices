@@ -6,7 +6,9 @@ Last updated: 2026-12-30 (America/New_York). Maintained project handoff, product
 
 ## Integration status
 
-The proposed `first-days` branch introduces the shop business one new thing a day; see [The first days](#2027-01-01-the-first-days).
+The proposed `first-rush` branch guides the very first rush in each shop; see [The first rush](#2027-01-01-the-first-rush).
+
+Merged 2027-01-01 (PR #138): `first-days` introduces the shop business one new thing a day; see [The first days](#2027-01-01-the-first-days).
 
 Merged 2027-01-01 (PR #137): `greenhouse` adds a greenhouse for growing plants and running fair tests; see [The greenhouse](#2027-01-01-the-greenhouse).
 
@@ -274,7 +276,8 @@ Status: merged in PR #132. `shop-business.js` holds every rule in whole cents, `
 - **Tax** (PR #135). Every five days one tenth of the joint profit of all shops, counted on whole ten dollars, losses included. 0, 10 or 20% of each day's profit can go into a tax jar. Paid from the jar, then the wallet. What is missing is owed with a 10% fee (at least $5) and comes with the next tax. Rules in `shop-safety.js`.
 - **Accidents and insurance** (PR #135). One accident in every 12 days as owner, never in the first five, $260 to $420. Until repaired, the shop serves 55% as many people after the rush. Insurance costs $24 to $30 a day per shop and leaves her $50 of a repair. It costs slightly more than it pays back on average, on purpose, so an emergency fund is an equally good choice.
 - **Shares** (PR #136). Reached from My businesses or the bank; no shop needed. City Metro, Maple Airport, Flamingo Hotel, Bright Sky Drones and a City Mix of all four. `city-shares.js` holds the rules, `investor.js` the panels. Prices move overnight from a seed in the save (`cityLife.shares`), so a reload never changes them. News is told after the price has moved. Every 40 days or so all prices fall for three days and recover over two weeks. Metro and airport pay a little every five days. In 400 simulated saves, 30 days gain 7 to 17% on average, and the worst twentieth ends at 98% (metro), 93% (mix), 91% (airport), 85% (hotel) or 54% (drones). No trading fee and no tax on gains.
-- **First days** (proposed, `first-days`). `first-days.js` opens the parts of the business by day, counted from the first purchase: day 1 rush, orders and closing; day 2 prices and books; day 3 helpers and plan; day 4 upgrades and tax; day 5 goal and insurance; day 6 shares and the Garden Club buttons. Anything already in use stays open. Until day 6 the desk shows one "Do this next" step, what is new today and what comes next, and "Show me everything now" opens it all (`cityLife.business.all`). Only buttons are held back; the rules underneath, such as the tax count, run from day 1.
+- **First rush** (proposed, `first-rush`). Until a shop has closed for its first night (`counter.first()`), a session's `coach()` puts a "Next" line on top of the card, the guide arrow stays on, and the first customer or batch is `easy`. For everyone, `#handsTurn` shows which way to look when the arrow points at something out of view, and the arrow also comes when a step takes long.
+- **First days** (merged, PR #138). `first-days.js` opens the parts of the business by day, counted from the first purchase: day 1 rush, orders and closing; day 2 prices and books; day 3 helpers and plan; day 4 upgrades and tax; day 5 goal and insurance; day 6 shares and the Garden Club buttons. Anything already in use stays open. Until day 6 the desk shows one "Do this next" step, what is new today and what comes next, and "Show me everything now" opens it all (`cityLife.business.all`). Only buttons are held back; the rules underneath, such as the tax count, run from day 1.
 - **Greenhouse** (merged, PR #137). A glasshouse beside Maple Cafe at (32, -36), reached from the City menu and the map, no shop needed. Six beds, four crops, and first-person work with a watering can, compost, seeds, a soil meter and blinds (`shop-hands.js`). `greenhouse-rules.js` holds growth, which follows from care without luck. What each crop likes is hidden until a fair test shows it: beds 1 and 2 are twins, and after three nights the game checks what really differed. If anything else differed, the test cannot tell. Twelve discoveries win $60 each, once. Seeds cost $8. A harvest goes to a shop she owns or sells for $32 to $42. Saved in `cityLife.greenhouse`.
 - **Growth.** Four upgrades ($400 to $1,200), flyers, up to three workers per shop from the third day at 2.5 stars ($60 to $115 a day each), and the other two shops at $5,000 each. A team keeps a shop open when the player is elsewhere.
 - **Money trouble.** The bank lends $1,000 for $100, up to $3,000. Bills larger than the wallet become a loan with the same 10% fee, so the wallet never goes below zero and there is no game over.
@@ -757,6 +760,17 @@ This requirement comes directly from the owner: the context must be updated afte
 ```
 
 ## Change ledger and history
+
+### 2027-01-01: The first rush
+
+- Request / reason: owner said "merge and continue" after testing the morning rush from a beginner's view was proposed.
+- Result and status: implemented on branch `first-rush` from `main` `d2755c9`, proposed for merge. Not merged or published.
+- Found by playing and by a test that uses only what the arrow points at: the rush never explained looking, walking or using; after the first order the cups were out of view and the arrow came after 7 seconds, over something off screen; the first cafe customer asked for two things in a trick sentence; the first store customer could ask for something the shop never stocked; the bakery arrow suggested a cup that left an amount no cup fits (for example 1/2 cup for 2/3); on phones the card covered the small bills in the store's drawer and the filling bar.
+- What it does now: "Next" in words and the controls on the first rush; a turn button at the side for anything out of view (always); one plain coffee, one batch straight from the card, or two things that are on the shelf for the first customer; the first spill is free; `cupFor` only suggests cups that can finish the amount; at the till phones show the total without the item list, and the filling bar has its own place.
+- Affected files / systems: `shop-hands.js`, `cafe-hands.js`, `bakery-hands.js`, `market-hands.js`, `cafe-shift.js`, `bake-shift.js`, `market-rules.js` (`easy`), `owner.js` (`first`), `index.html`; new `tests/first-rush.test.mjs`, three shop tests pass `easy`.
+- State/save/migration or compatibility impact: no new saved fields. Somebody in the middle of their first rush may see the first customer's order change once.
+- Validation actually run: `npm test` 447/447. The test beginner serves the first customer in all three shops at all three levels, and finishes the whole first rush at the youngest level. In the running game with software rendering: the first coffee on a computer view, and the first steps of all three shops at 390x844.
+- Limits: no child, real phone or frame rate was checked.
 
 ### 2027-01-01: The first days
 
