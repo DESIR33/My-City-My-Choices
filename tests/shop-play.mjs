@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 const fields={},ctx=new Proxy({},{get:(_,k)=>k==='measureText'?()=>({width:1}):()=>{},set:()=>true});
 globalThis.document={querySelector:s=>fields[s]??=({textContent:'',innerHTML:'',className:'',classList:{add(){}},scrollIntoView(){}}),querySelectorAll:()=>[],createElement:()=>({width:0,height:0,getContext:()=>ctx})};globalThis.window=globalThis;
-const {createOwner}=await import('../assets/owner.js'),{createCafeCounter}=await import('../assets/cafe-counter.js'),{createBakeryCounter}=await import('../assets/bakery-counter.js'),{createBakeryKitchen}=await import('../assets/bakery-hands.js'),{createMarket}=await import('../assets/market-hands.js'),{createGoods}=await import('../assets/market-goods.js');
+const {createOwner}=await import('../assets/owner.js'),{createCafeCounter}=await import('../assets/cafe-counter.js'),{createBakeryCounter}=await import('../assets/bakery-counter.js'),{createBakeryKitchen}=await import('../assets/bakery-hands.js'),{createMarket}=await import('../assets/market-hands.js'),{createGoods}=await import('../assets/market-goods.js'),{createCleaning}=await import('../assets/shop-cleaning.js');
 const {restoreGreenhouse}=await import('../assets/greenhouse-rules.js'),{restoreBusiness}=await import('../assets/shop-business.js'),{restoreCityLife,freshCityLife}=await import('../assets/city-rules.js'),{freshLearning,levelFor}=await import('../assets/learning/mastery.js'),{formatMoney}=await import('../assets/economy.js');
 export {levelFor};
 export function play(tier,{cash=1000000,day=1}={}){
@@ -14,7 +14,7 @@ export function play(tier,{cash=1000000,day=1}={}){
  const player=actor(),base={show:h=>{for(const k in fields)delete fields[k];log.panels.push(h);},close(){},notify:t=>log.notes.push(t),money:formatMoney,city:()=>city,wallet:()=>wallet,tier:()=>tier,day:()=>now,cue(){},learning:()=>learning,learn:f=>{learning=f(learning);},
   save(){const c=JSON.parse(JSON.stringify(city));city={...restoreCityLife(c),business:restoreBusiness(c.business),...(c.greenhouse?{greenhouse:restoreGreenhouse(c.greenhouse)}:{})};if(wallet<0||!Number.isSafeInteger(wallet))throw Error('wallet '+wallet);},
   pay(c){wallet-=c;base.save();},gain(c){wallet+=c;base.save();},note(){base.save();},inside:()=>true,guide(){},busy:()=>!!session,sync(){},enter:id=>({cafe:w.cafe,bakery:w.bakery,market:w.store})[id].enter(),endDay(change,reports){wallet+=change;now++;log.nights.push(reports);base.save();return '';}};
- const owner=globalThis.shopOwner=createOwner(base),root=new THREE.Group(),characters={create:o=>{const a=actor(o.x,o.z);made.push(a);return a;},setAppearance(){},setActivity(a,type){a.userData.character.activity=type;}};
+ base.clean=id=>w.cleaning.enter(id);const owner=globalThis.shopOwner=createOwner(base),root=new THREE.Group(),characters={create:o=>{const a=actor(o.x,o.z);made.push(a);return a;},setAppearance(){},setActivity(a,type){a.userData.character.activity=type;}};
  const game={...base,hands,player,characters,shop:id=>owner.counter(id),desk:(id,m)=>owner.desk(id,m),modal:{classList:{add(){}}},name:()=>'Ana',cafeActivity:{cashier:actor(),root,queue:[],customers:[]},civicWorld:{cafeInside:()=>true,bakeryInside:()=>true,marketInside:()=>true},planNote:()=>'',review:()=>false,spend(c){wallet-=c;}};
  const w={game:base,owner,log,made,hands,player,counter:id=>owner.counter(id),shop:id=>owner.shop(id),city:()=>city,wallet:()=>wallet,set(change){city.business.shops={...city.business.shops,...change(city.business.shops)};},earn:c=>{wallet+=c;},learning:()=>learning,day:()=>now,last:()=>log.panels.at(-1)||'',
   cafe:createCafeCounter(game),
@@ -25,5 +25,5 @@ export function play(tier,{cash=1000000,day=1}={}){
   // Answers the question on screen: the right choice, or the value typed in.
   answer(handler,label,typed){const m=[...w.last().matchAll(/class="choice"[^>]*>([^<]+)<\/button>/g)].map(x=>x[1]),i=m.indexOf(label);handler(m.length?i:typed);}};
  globalThis.mapleBakery={root,people:{away:false},kitchen:createBakeryKitchen(root),baker:()=>null};w.bakery=createBakeryCounter({...game,guest:w.cafe.guest,looks:w.cafe.looks,panel:h=>base.show(h)});
- globalThis.mapleMarket={root,goods:createGoods(root,{lite:true}),away:false};w.store=createMarket({...game,guest:w.cafe.guest,looks:w.cafe.looks,panel:h=>base.show(h)});return w;
+ globalThis.mapleMarket={root,goods:createGoods(root,{lite:true}),away:false};w.cleaning=createCleaning({...game,scene:new THREE.Scene()});w.store=createMarket({...game,guest:w.cafe.guest,looks:w.cafe.looks,panel:h=>base.show(h)});return w;
 }

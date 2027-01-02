@@ -9,13 +9,13 @@ import {RECIPE_USES,rushLength} from '../assets/shop-business.js';
 import {skillState} from '../assets/learning/mastery.js';
 import {formatMoney} from '../assets/economy.js';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const who=(w,tier)=>{const r=w.shop('cafe').today.rush;return shiftCustomer({day:w.day(),index:r.index,tier,level:r.level,price:w.counter('cafe').price,skip:r.skip});};
+const who=(w,tier)=>{const r=w.shop('cafe').today.rush;return shiftCustomer({easy:w.counter('cafe').first()&&r.index===0,day:w.day(),index:r.index,tier,level:r.level,price:w.counter('cafe').price,skip:r.skip});};
 // Makes one thing by walking its recipe, and stops every pour inside the line.
 function make(w,id){
  const work=w.cafe.work;w.use(KITCHEN[id].base);for(const s of KITCHEN[id].left){w.use(s);if(work.pour){w.until(()=>!work.pour||work.pour.level>=.8);if(work.pour)w.use(s);}}
  if(id==='sandwich'){for(const side of [0,1]){w.until(()=>work.grill.side===side&&work.grill.t>4.6);w.use('grill');}}
 }
-function open(tier,day=1){const w=play(tier,{day});w.owner.buy('cafe');w.owner.desk('cafe');if(/A decision to make/.test(w.last()))w.owner.decide(1);w.owner.open();return w;}
+function open(tier,day=1,first=true){const w=play(tier,{day});w.owner.buy('cafe');if(!first)w.set(s=>({cafe:{...s.cafe,history:[{day:0,sales:1,profit:0}]}}));w.owner.desk('cafe');if(/A decision to make/.test(w.last()))w.owner.decide(1);w.owner.open();return w;}
 test('The whole rush can be worked at every level, for the same prices, and every sale lands in the wallet once',()=>{
  for(const tier of ['sprout','builder','planner']){const w=open(tier),work=w.cafe.work;let sold=0,uses={};assert.equal(w.wallet(),500000);
   for(let n=0;n<rushLength(w.shop('cafe'));n++){w.until(()=>work.phase==='order');const p=who(w,tier);w.use('customer');assert.equal(work.phase,'make');
@@ -31,7 +31,7 @@ test('The whole rush can be worked at every level, for the same prices, and ever
 const DAY=[...Array(40).keys()].map(d=>d+1).find(day=>{const [a,b]=shiftCustomer({day,index:0,tier:'builder',level:1}).items;return !RECIPE_USES[a].some(k=>RECIPE_USES[b].includes(k));});
 test('Sold out: the player says sorry, the customer takes the rest or leaves, and it costs reputation',()=>{
  // A day whose first order shares no supplies.
- const w=open('builder',DAY),work=w.cafe.work;w.until(()=>work.phase==='order');const p=who(w,'builder'),rating=w.shop('cafe').rating;
+ const w=open('builder',DAY,false),work=w.cafe.work;w.until(()=>work.phase==='order');const p=who(w,'builder'),rating=w.shop('cafe').rating;
  w.set(s=>({cafe:{...s.cafe,stock:Object.fromEntries(Object.keys(s.cafe.stock).map(k=>[k,RECIPE_USES[p.items[0]].includes(k)?0:9]))}}));w.use('customer');assert.ok(w.tools().includes('Sorry, sold out'));w.use(KITCHEN[p.items[0]].base);assert.match(w.log.said.at(-1),/left\. Say sorry/);assert.equal(work.held,null);
  w.tool('Sorry, sold out');assert.equal(w.shop('cafe').today.lost,1);assert.ok(w.shop('cafe').rating<rating);assert.deepEqual(w.shop('cafe').today.rush.skip,[p.items[0]]);assert.ok(!who(w,'builder').items.includes(p.items[0]));
  w.set(s=>({cafe:{...s.cafe,stock:Object.fromEntries(Object.keys(s.cafe.stock).map(k=>[k,0]))}}));w.run();if(work.phase==='make'){w.hands.active();work.pause();w.owner.open();w.until(()=>work.phase==='make');w.tool('Sorry, sold out');}

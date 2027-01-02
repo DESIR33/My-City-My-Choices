@@ -18,13 +18,15 @@ const CARDS={
 };
 const TIMES={sprout:[2],builder:[2,.5,3],planner:[1.5,.5,2.5]};
 export function canMeasure(amount,tools){const ok=[true];for(let v=1;v<=amount;v++)ok[v]=tools.some(c=>v>=c.value&&ok[v-c.value]);return Number.isInteger(amount)&&amount>0&&!!ok[amount];}
+// The biggest cup that still leaves something the cups can measure, or -1 when too much is in already.
+export const cupFor=(left,tools)=>tools.findIndex(c=>c.value===left||c.value<left&&canMeasure(left-c.value,tools));
 // The owner picks what to bake with `make`.
-export function bakeBatch({day,index,tier,level,make:chosen}){
+export function bakeBatch({day,index,tier,level,make:chosen,easy=false}){
  const key=`bake-shift:${day}`,rng=createRng(`${key}:${index}:${tier}`),n=(a,b)=>a+Math.floor(rng.next()*(b-a+1)),make=chosen||createRng(key).shuffle(Object.keys(BAKED))[index%BATCHES],tools=bakeCups(tier,level),card=Object.entries(CARDS[tier][make]);
  // The rolls only come out even with the usual sum, so the other two take a different one and every shift mixes them.
  const [usual,...others]=TIMES[tier],order=make==='roll'?[usual]:[...rng.shuffle(others),usual];
- // The youngest bake the first batch straight from the card.
- const times=tier==='sprout'&&index===0?1:order.find(f=>card.every(([,v])=>v*f<=JUG&&canMeasure(v*f,tools)));
+ // The first batch in a new bakery is baked straight from the card, and the youngest always start like that.
+ const times=easy||tier==='sprout'&&index===0?1:order.find(f=>card.every(([,v])=>v*f<=JUG&&canMeasure(v*f,tools)));
  const trays=tier==='planner'?2:1,bake=tier==='sprout'?30:tier==='builder'?5*n(3,5):5*n(3,5),start=tier==='sprout'?60*n(8,11):tier==='builder'?60*n(8,11)+5*n(6,10):60*n(8,11)+5*n(4,11);
  return {make,name:BAKED[make],tools,times,count:CARD_FOR*times,parts:card.map(([id,amount])=>({id,card:amount,need:amount*times})),oven:{start,bake,trays,out:start+bake*trays}};
 }
@@ -32,8 +34,8 @@ export function bakeBatch({day,index,tier,level,make:chosen}){
 export const ONE={roll:'bread roll',croissant:'croissant',muffin:'blueberry muffin'},COUNT=['no','one','two','three','four','five','half a dozen'];
 export const SHOPPERS=Object.freeze(['Nora','Sam','Lily','Mr. Reed']);
 // `price` is what the owner asks, and `shelf` what there is to sell: whatever is missing is counted in `short`.
-export function bakeSale({day,index,tier,level,make:chosen,price=id=>menuPrice(BAKERY_MENU.find(m=>m.id===id)),shelf}){
- const {make}=bakeBatch({day,index,tier,level,make:chosen}),rng=createRng(`bake-sale:${day}:${index}:${tier}`),n=(a,b)=>a+Math.floor(rng.next()*(b-a+1)),kinds=[make,...rng.shuffle(Object.keys(BAKED).filter(k=>k!==make))].slice(0,tier==='sprout'?1:tier==='builder'?2:n(2,3));
+export function bakeSale({day,index,tier,level,make:chosen,easy=false,price=id=>menuPrice(BAKERY_MENU.find(m=>m.id===id)),shelf}){
+ const {make}=bakeBatch({day,index,tier,level,make:chosen,easy}),rng=createRng(`bake-sale:${day}:${index}:${tier}`),n=(a,b)=>a+Math.floor(rng.next()*(b-a+1)),kinds=[make,...rng.shuffle(Object.keys(BAKED).filter(k=>k!==make))].slice(0,easy||tier==='sprout'?1:tier==='builder'?2:n(2,3));
  const wish=kinds.map(id=>({id,n:tier==='sprout'?n(2,4):tier==='builder'?n(1,4):n(2,6)})),items=wish.map(i=>({id:i.id,n:shelf?Math.min(i.n,shelf[i.id]||0):i.n})).filter(i=>i.n),short=wish.filter(i=>!items.some(q=>q.id===i.id)).map(i=>i.id),total=items.reduce((sum,i)=>sum+i.n*price(i.id),0);
  const step=total<1500?500:1000,paid=Math.ceil((total+1)/step)*step,look=(index+day+1)%SHOPPERS.length,words=items.map(i=>(tier==='planner'?COUNT[i.n]:String(i.n))+' '+(i.n===1?ONE[i.id]:BAKED[i.id])),list=words.length>1?words.slice(0,-1).join(', ')+' and '+words.at(-1):words[0];
  return {name:SHOPPERS[look],look,items,short,prices:Object.fromEntries(items.map(i=>[i.id,price(i.id)])),total,paid,change:paid-total,line:'It smells so good in here! May I have '+(list||'something fresh')+', please?'};

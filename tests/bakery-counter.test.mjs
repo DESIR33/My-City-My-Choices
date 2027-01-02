@@ -9,7 +9,7 @@ import {formatValue} from '../assets/learning/format.js';
 import {createCharacterSystem} from '../assets/characters.js';
 const scoops=(b,need)=>{const ok=[[]];for(let v=1;v<=need;v++)for(const [i,c] of b.tools.entries())if(v>=c.value&&ok[v-c.value]&&(!ok[v]||ok[v].length>ok[v-c.value].length+1))ok[v]=[...ok[v-c.value],i];return ok[need];};
 function open(tier){const w=play(tier);w.owner.buy('bakery');w.owner.desk('bakery');w.owner.open();return w;}
-const at=w=>{const r=w.shop('bakery').today.rush;return {day:w.day(),index:r.index,tier:w.learning().tier,level:levelFor(w.learning(),'fractions.measure'),make:r.make&&r.make!=='none'?r.make:undefined};};
+const at=w=>{const r=w.shop('bakery').today.rush;return {easy:w.counter('bakery').first()&&r.index===0,day:w.day(),index:r.index,tier:w.learning().tier,level:levelFor(w.learning(),'fractions.measure'),make:r.make&&r.make!=='none'?r.make:undefined};};
 function bake(w,make,{burn=false,slip=false}={}){
  const work=w.bakery.work;w.until(()=>work.phase==='choose');w.bakery.choose(make);const b=bakeBatch(at(w));
  if(slip){w.use('cup-0');w.use(b.parts[0].id);w.use('bowl');assert.equal(w.shop('bakery').today.rush.misses,1);assert.match(w.log.said.at(-1),/Not enough|too much|none in the bowl/);work.undo();}

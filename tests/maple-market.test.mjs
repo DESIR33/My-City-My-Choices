@@ -8,7 +8,7 @@ import {onFloor,routeOn} from '../assets/shop-hands.js';
 const canPay=(cents,money)=>{let left=cents;for(const d of [...money].sort((a,b)=>b.value-a.value))left%=d.value;return left===0;};
 function open(tier,order){const w=play(tier);w.owner.buy('market');if(order){w.owner.desk('market');w.owner.supplies();for(const [id,n] of Object.entries(order))w.owner.add(id,n);w.owner.fast(true);w.owner.place();}w.owner.desk('market');w.owner.open();return w;}
 function serve(w,tier){
- const r=w.shop('market').today.rush,c=marketCustomer({day:w.day(),index:r.index,tier,price:w.counter('market').price,stock:w.shop('market').stock});w.until(()=>w.store.phase==='scan');while(w.store.belt.length)w.use('item-'+w.store.belt[0].i);w.until(()=>w.store.phase==='change');
+ const r=w.shop('market').today.rush,c=marketCustomer({easy:w.counter('market').first()&&r.index===0,day:w.day(),index:r.index,tier,price:w.counter('market').price,stock:w.shop('market').stock});w.until(()=>w.store.phase==='scan');while(w.store.belt.length)w.use('item-'+w.store.belt[0].i);w.until(()=>w.store.phase==='change');
  const before=w.wallet();w.store.give();assert.equal(w.wallet(),before);w.change(w.store.till,c.change);w.store.give();w.store.give();assert.equal(w.wallet()-before,c.total,'paid once, and no tip after a slip');return c;
 }
 test('Every shelf can be reached, and customers only get what is there, at the price on the card',()=>{

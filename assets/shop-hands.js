@@ -31,7 +31,7 @@ export function pickTarget(eye,dir,targets,{loose=.03,far=16}={}){
 export const lookFor=(eye,at)=>({yaw:Math.atan2(-(at[0]-eye.x),at[2]-eye.z),pitch:Math.atan2(at[1]-eye.y,Math.hypot(at[0]-eye.x,at[2]-eye.z))});
 const turnTo=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
 export function createShopHands({scene,camera,canvas,player,keys,touch,document=globalThis.document,blocked=()=>false,lock=()=>{},cue=()=>{}}){
- let s=null,x=0,z=0,yaw=0,pitch=0,way=[],then=null,focus=null,held=null,bob=0,fixed=null,idle=0,clock=0,flying=[],press=null,sayTimer=0,glance=null;
+ let s=null,x=0,z=0,yaw=0,pitch=0,way=[],then=null,focus=null,held=null,bob=0,fixed=null,idle=0,clock=0,flying=[],press=null,sayTimer=0,glance=null,card='',next='',side='',uses=0,lastGuide=null,stuck=0;
  const pose={position:new THREE.Vector3(),target:new THREE.Vector3(),fov:64},shown={position:new THREE.Vector3(),target:new THREE.Vector3(),fov:0},dir=new THREE.Vector3(),eye=new THREE.Vector3(),v=new THREE.Vector3(),ray=new THREE.Raycaster();
  // The guide: a bouncing arrow over what to do next, and a ring on what is in reach of the eyes.
  const arrow=new THREE.Group();{const m=new THREE.MeshBasicMaterial({name:'Shop guide',color:0xffd35a,depthTest:false,transparent:true}),cone=new THREE.Mesh(new THREE.ConeGeometry(.045,.09,16).rotateX(Math.PI),m),stem=new THREE.Mesh(new THREE.CylinderGeometry(.016,.016,.07,10),m);stem.position.y=.075;arrow.add(cone,stem);for(const o of arrow.children)o.renderOrder=20;arrow.visible=false;arrow.name='Shop guide';scene.add(arrow);}
@@ -40,12 +40,12 @@ export function createShopHands({scene,camera,canvas,player,keys,touch,document=
  const active=()=>!!s;
  const live=()=>s?s.targets().filter(t=>t&&(!t.when||t.when())):[];
  function begin(session){
-  end();s=session;[x,z]=s.start.at;glance=null;yaw=s.start.yaw??0;pitch=s.start.pitch??-.2;way=[];then=null;fixed=null;idle=0;shown.fov=0;document.body?.classList.add('hands-on');
+  end();s=session;[x,z]=s.start.at;glance=null;card=next='';uses=0;lastGuide=null;stuck=0;turn('');yaw=s.start.yaw??0;pitch=s.start.pitch??-.2;way=[];then=null;fixed=null;idle=0;shown.fov=0;document.body?.classList.add('hands-on');
   const box=$('#hands');if(box){box.hidden=false;$('#handsTicket').innerHTML='';$('#handsSay').textContent='';$('#handsGauge').hidden=true;$('#handsTools').innerHTML='';}
   player.visible=false;place();return api;
  }
  function end(){
-  if(!s)return;const was=s;s=null;hold(null);for(const f of flying)f.o.removeFromParent();flying=[];arrow.visible=ring.visible=false;focus=null;document.body?.classList.remove('hands-on');const box=$('#hands');if(box)box.hidden=true;player.visible=true;was.end?.();
+  if(!s)return;const was=s;s=null;hold(null);for(const f of flying)f.o.removeFromParent();flying=[];arrow.visible=ring.visible=false;turn('');focus=null;document.body?.classList.remove('hands-on','at-till');const box=$('#hands');if(box)box.hidden=true;player.visible=true;was.end?.();
  }
  function place(){
   eye.set(x,(s.floorY??.21)+EYE+Math.sin(bob)*.012,z);dir.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
@@ -63,7 +63,7 @@ export function createShopHands({scene,camera,canvas,player,keys,touch,document=
  const reach=t=>Math.hypot(t.at[0]-x,t.at[2]-z)<=(t.reach??REACH);
  // Uses something now if it is close enough, and otherwise walks there first.
  function use(t=focus){
-  if(!s||blocked()||!t||t.when&&!t.when())return false;idle=0;if(fixed||reach(t)){way=[];then=null;if(!fixed)glance={at:[...t.at],t:.7};t.use();return true;}
+  if(!s||blocked()||!t||t.when&&!t.when())return false;idle=0;if(fixed||reach(t)){way=[];then=null;if(!fixed)glance={at:[...t.at],t:.7};uses++;t.use();return true;}
   if(moveTo(t)){then=t;return true;}t.use();return true;
  }
  function toolUse(){return use(focus);}
@@ -75,9 +75,15 @@ export function createShopHands({scene,camera,canvas,player,keys,touch,document=
  // `drag` is a finger pulling the picture along; otherwise the mouse turns the head.
  function look(dx,dy,drag=false){if(!s||fixed)return;const k=drag?-.005:.0021;yaw+=dx*k;pitch=clamp(pitch-dy*(drag?-.004:.0018),-1.25,.7);glance=null;if(then||way.length){way=[];then=null;}}
  // A still view, as at the till. Null gives the head back.
- function view(next){fixed=next;way=[];then=null;if(next)document.exitPointerLock?.();}
+ function view(next){fixed=next;document.body?.classList.toggle('at-till',!!next);way=[];then=null;if(next)document.exitPointerLock?.();}
  function say(text,kind=''){const o=$('#handsSay');if(!o)return;o.textContent=text;o.className=kind;sayTimer=text?Math.max(3.2,text.length*.075):0;}
- function ticket(html){const o=$('#handsTicket');if(o&&o.innerHTML!==html)o.innerHTML=html;}
+ function ticket(html){card=html;paint();}
+ // The card: what to do next on top, if the shop coaches, and then what the shop shows.
+ function paint(){const o=$('#handsTicket'),html=(next?'<div class="handsNext"><small>Next</small>'+next+(s?.coach&&uses<3&&!fixed?'<small class="how">'+(touch?.enabled?'Drag to look around. Tap a thing to walk there and use it.':'Move the mouse to look around. Click or press E to use a thing. Walk with W A S D.')+'</small>':'')+'</div>':'')+card;if(o&&o.innerHTML!==html)o.innerHTML=html;}
+ // Something to do that cannot be seen from here: an arrow at the edge of the picture shows which way to turn.
+ function outside(at){const a=lookFor(eye,at),dy=Math.atan2(Math.sin(a.yaw-yaw),Math.cos(a.yaw-yaw)),dp=a.pitch-pitch,tall=pose.fov*Math.PI/360,wide=Math.atan(Math.tan(tall)*(camera.aspect||1.6));return Math.abs(dy)>wide*.9?dy>0?'right':'left':Math.abs(dp)>tall*.9?dp>0?'up':'down':'';}
+ let turnAt=null;
+ function turn(to,at=null){turnAt=at;if(to===side)return;side=to;const o=$('#handsTurn');if(!o)return;o.hidden=!to;if(to){o.className=to;o.textContent={left:'◀ Look left',right:'Look right ▶',up:'▲ Look up',down:'▼ Look down'}[to];o.onclick=()=>{if(turnAt&&!blocked())glance={at:[...turnAt],t:1.6};};}}
  function tools(list){const o=$('#handsTools');if(!o)return;o.innerHTML=list.map((b,i)=>'<button type="button" data-i="'+i+'"'+(b.primary?' class="primary"':'')+'>'+b.label+'</button>').join('');o.onclick=e=>{const i=e.target.closest?.('button')?.dataset.i;if(i!==undefined&&!blocked())list[i].use();};}
  // A filling bar with the good part marked. Null hides it.
  function gauge(g){const o=$('#handsGauge');if(!o)return;o.hidden=!g;if(!g)return;o.querySelector('span').textContent=g.label;const bar=o.querySelector('i'),good=o.querySelector('b');bar.style.width=clamp(g.value,0,1)*100+'%';good.style.left=g.from*100+'%';good.style.width=(g.to-g.from)*100+'%';o.dataset.good=String(g.value>=g.from&&g.value<=g.to);}
@@ -87,7 +93,7 @@ export function createShopHands({scene,camera,canvas,player,keys,touch,document=
    const t=touch?.state||{};let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+(t.forward||0),r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+(t.x||0);const l=Math.hypot(f,r);
    if(l>.05){way=[];then=null;if(l>1){f/=l;r/=l;}const k=WALK*dt,n=stepOn(s.floor,{x,z},(-Math.sin(yaw)*f-Math.cos(yaw)*r)*k,(Math.cos(yaw)*f-Math.sin(yaw)*r)*k);bob+=Math.hypot(n.x-x,n.z-z)*7;x=n.x;z=n.z;}
    else if(way.length){const p=way[0],dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz),k=Math.min(d,WALK*1.25*dt);if(d>.001){x+=dx/d*k;z+=dz/d*k;bob+=k*7;}if(d-k<.02)way.shift();}
-   if(then){const a=lookFor({x,y:eye.y,z},then.at),k=1-Math.exp(-dt*7);yaw=turnTo(yaw,a.yaw,k);pitch+=(a.pitch-pitch)*k;if(!way.length&&Math.abs(Math.atan2(Math.sin(a.yaw-yaw),Math.cos(a.yaw-yaw)))<.25){const t=then;then=null;if(!t.when||t.when())t.use();if(!s)return;}}
+   if(then){const a=lookFor({x,y:eye.y,z},then.at),k=1-Math.exp(-dt*7);yaw=turnTo(yaw,a.yaw,k);pitch+=(a.pitch-pitch)*k;if(!way.length&&Math.abs(Math.atan2(Math.sin(a.yaw-yaw),Math.cos(a.yaw-yaw)))<.25){const t=then;then=null;if(!t.when||t.when()){uses++;t.use();}if(!s)return;}}
   }
   // Turns the head to what was just used, if it was off to the side.
   if(glance&&!fixed){const a=lookFor(eye,glance.at),off=Math.hypot(Math.atan2(Math.sin(a.yaw-yaw),Math.cos(a.yaw-yaw)),a.pitch-pitch),k=1-Math.exp(-dt*6);if(off>.3){yaw=turnTo(yaw,a.yaw,k);pitch+=(a.pitch-pitch)*k;}if((glance.t-=dt)<=0||off<=.3)glance=null;}
@@ -95,7 +101,11 @@ export function createShopHands({scene,camera,canvas,player,keys,touch,document=
   const targets=live();focus=fixed?null:pickTarget(eye,dir,targets);
   // The ring and the arrow.
   const t=focus;ring.visible=!!t&&!t.plain&&!blocked();if(t){ring.position.set(...t.at);ring.scale.setScalar((t.r??RADIUS)*(1+Math.sin(clock*5)*.04));ring.lookAt(pose.position);}
-  const hint=s.guide?.(),next=hint&&(hint.always||idle>(hint.after??0))?targets.find(q=>q.id===hint.id):null;arrow.visible=!!next&&!blocked();if(next){arrow.position.set(next.at[0],next.at[1]+(next.tall??(next.r??RADIUS))+.1+Math.abs(Math.sin(clock*3.4))*.06,next.at[2]);arrow.rotation.y=clock*1.5;}
+  // Trying things out keeps `idle` low, so somebody who stays on the same step for long gets the arrow as well.
+  const hint=s.guide?.();if(hint?.id!==lastGuide){lastGuide=hint?.id;stuck=0;}else stuck+=dt;
+  const aim=hint&&(hint.always||idle>(hint.after??0)||stuck>(hint.after??0)*2.5)?targets.find(q=>q.id===hint.id):null;arrow.visible=!!aim&&!blocked();if(aim){arrow.position.set(aim.at[0],aim.at[1]+(aim.tall??(aim.r??RADIUS))+.1+Math.abs(Math.sin(clock*3.4))*.06,aim.at[2]);arrow.rotation.y=clock*1.5;}
+  turn(aim&&!fixed&&!then&&!way.length&&!glance&&!blocked()?outside(aim.at):'',aim?.at);
+  const said=s.coach?.()||'';if(said!==next||s.coach&&uses===3){if(uses===3)uses++;next=said;paint();}
   for(const f of flying.slice()){f.t+=dt;const k=Math.min(1,f.t/f.time),e=k*k*(3-2*k);f.o.position.set(f.from[0]+(f.to[0]-f.from[0])*e,f.from[1]+(f.to[1]-f.from[1])*e+Math.sin(k*Math.PI)*.12,f.from[2]+(f.to[2]-f.from[2])*e);if(k>=1){flying.splice(flying.indexOf(f),1);f.o.removeFromParent();f.done?.();if(!s)return;}}
   if(held){held.rise+=(0-held.rise)*(1-Math.exp(-dt*12));const c=Math.cos(yaw),n=Math.sin(yaw);held.o.position.set(eye.x-n*held.hz-c*held.hx,eye.y+held.hy+held.rise+Math.sin(bob)*.008+Math.min(0,pitch)*.12,eye.z+c*held.hz-n*held.hx);held.o.rotation.set(held.tilt,-yaw+held.turn,0,'YXZ');held.o.visible=!fixed;}
  }

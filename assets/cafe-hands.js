@@ -33,7 +33,8 @@ const TILL_VIEW={from:[-21.84,2.14,-40.04],to:[-21.76,1.28,-38.98],fov:52,tall:7
 export function createCafeHands({game,hands,guest,looks,picture,root,panel}){
  const {characters,cafeActivity}=game,cashier=cafeActivity.cashier,tier=()=>game.tier(),shop=game.shop('cafe'),active=()=>{const r=shop.rush();return r&&!r.done?r:null;};
  let held=null,grill=null,pour=null,served=[],props=[],walkers=[],now=null,phase='idle',till=null,wrong=0,question=null,hidden=[],after=[],home=null;
- const customer=()=>{const a=active();return shiftCustomer({day:game.day(),index:a.index,tier:tier(),level:a.level,price:shop.price,skip:a.skip});},item=id=>CAFE_MENU.find(m=>m.id===id),price=id=>shop.price(id),data=a=>a.userData.character;
+ const first=()=>!!shop.first?.(),easy=()=>first()&&active()?.index===0;
+ const customer=()=>{const a=active();return shiftCustomer({easy:easy(),day:game.day(),index:a.index,tier:tier(),level:a.level,price:shop.price,skip:a.skip});},item=id=>CAFE_MENU.find(m=>m.id===id),price=id=>shop.price(id),data=a=>a.userData.character;
  const steps=()=>shiftSteps(null,tier()),step=()=>{const a=active();return a?steps()[Math.min(a.step,steps().length-1)]:null;},advance=()=>shop.step(active().step+1),later=(t,f)=>after.push({t,f});
  const say=(text,kind)=>hands.say(text,kind),miss=text=>{shop.miss();say(text,'no');};
  function attempt(skill,missed,misses){game.learn(l=>recordAttempt(l,skill,{correct:true,firstTry:!misses,hints:Math.min(3,misses),seconds:0,missed:misses?missed:undefined},game.day()));}
@@ -69,7 +70,7 @@ export function createCafeHands({game,hands,guest,looks,picture,root,panel}){
   const p=pour;pour=null;p.stream.removeFromParent();p.mesh.removeFromParent();hands.gauge(null);held=useStation(held,p.station).held;game.cue('tap');
   if(ready(held)){grab(held);game.cue('save');say(cap(SAID[held.id])+', ready to serve!','yes');}else{show(p.mesh);say(STEP_WORDS[nextStep(held)]+'.');refresh();}
  }
- function spill(){pour.level=0;pour.on=false;shop.miss();shop.use([pour.station==='milk'?'milk':'beans']);say('Oops, it ran over! That was a bit of stock down the drain. Pour again.','no');}
+ function spill(){pour.level=0;pour.on=false;if(easy()){say('Oops, it ran over! No harm done while you learn. Pour again, and press when the bar is in the green part.');return;}shop.miss();shop.use([pour.station==='milk'?'milk':'beans']);say('Oops, it ran over! That was a bit of stock down the drain. Pour again.','no');}
  function grillUse(){
   if(grill){
    if(held){say('Your hands are full. Put that down first.');return;}
@@ -161,16 +162,24 @@ export function createCafeHands({game,hands,guest,looks,picture,root,panel}){
   if(!hands.active()||phase==='change'||phase==='thanks')return;const a=active();if(!a)return;const c=customer();
   if(!['make','paying','total'].includes(phase)){hands.ticket('<div class="label">Customer '+(a.index+1)+' of '+shop.length()+'</div><b>'+(phase==='order'?c.name+' is waiting to order':'Get ready')+'</b>');return;}
   const out=soldOut();hands.tools(out.length?[{label:'Sorry, sold out',primary:true,use:sorry},...pauseTool]:pauseTool);
-  const young=tier()==='sprout',items=c.items.map(id=>served.includes(id)?'<li class="done">'+picture(id)+'<span>'+item(id).name+'</span></li>':young?'<li>'+picture(id)+'<span>'+item(id).name+(out.includes(id)?' · sold out':'')+'</span></li>':out.includes(id)?'<li><span>'+item(id).name+' · sold out</span></li>':'<li class="open"><i>?</i><span>One more thing</span></li>').join('');
-  let recipe='';const making=held&&!held.burnt?held:null;if(making&&tier()!=='planner'){const all=KITCHEN[making.id].left,left=[...making.left],seen={};recipe='<ol class="handsSteps">'+all.map(s=>{const n=seen[s]=(seen[s]||0)+1,done=n<=all.filter(q=>q===s).length-left.filter(q=>q===s).length;return '<li class="'+(done?'done':'')+'">'+STEP_WORDS[s]+'</li>';}).join('')+'</ol>';}
+  const young=tier()==='sprout'||easy(),items=c.items.map(id=>served.includes(id)?'<li class="done">'+picture(id)+'<span>'+item(id).name+'</span></li>':young?'<li>'+picture(id)+'<span>'+item(id).name+(out.includes(id)?' · sold out':'')+'</span></li>':out.includes(id)?'<li><span>'+item(id).name+' · sold out</span></li>':'<li class="open"><i>?</i><span>One more thing</span></li>').join('');
+  let recipe='';const making=held&&!held.burnt?held:null;if(making&&!easy()&&tier()!=='planner'){const all=KITCHEN[making.id].left,left=[...making.left],seen={};recipe='<ol class="handsSteps">'+all.map(s=>{const n=seen[s]=(seen[s]||0)+1,done=n<=all.filter(q=>q===s).length-left.filter(q=>q===s).length;return '<li class="'+(done?'done':'')+'">'+STEP_WORDS[s]+'</li>';}).join('')+'</ol>';}
   hands.ticket('<div class="label">'+c.name+' · Customer '+(a.index+1)+' of '+shop.length()+'</div><p>“'+c.line+'”</p><ul class="handsItems">'+items+'</ul>'+(recipe?'<div class="label">'+item(making.id).name+'</div>'+recipe:''));
  }
  function guide(){
-  const after=tier()==='sprout'?0:tier()==='builder'?7:16,to=id=>id?{id,after,always:!after}:null;if(phase==='order'||phase==='total')return {id:'customer',always:true};if(phase!=='make')return null;
-  if(pour)return {id:pour.station,always:pour.level>LINE.from};if(grill&&!held&&(isGolden(grill)||grill.burnt))return {id:'grill',always:true};
+  // In the first rush the arrow is always there, except while reading an order is the task.
+  const after=tier()==='sprout'||easy()||first()&&held?0:tier()==='builder'?7:16,to=id=>id?{id,after,always:!after}:null;if(phase==='order'||phase==='total')return {id:'customer',always:true};if(phase!=='make')return null;
+  if(pour)return {id:pour.station,always:!pour.on||pour.level>LINE.from};if(grill&&!held&&(isGolden(grill)||grill.burnt))return {id:'grill',always:true};
   const c=customer(),gone=soldOut(),open=c.items.filter(id=>!served.includes(id)&&!gone.includes(id));
   if(held){if(held.burnt||!open.includes(held.id))return to('bin');return to(ready(held)?'customer':nextStep(held));}
   return to(KITCHEN[open.find(id=>!(id==='sandwich'&&grill))]?.base);
+ }
+ // In words what the arrow points at, all through the first rush.
+ function coach(){
+  if(!first())return '';const c=active()&&customer(),who=c?.name;if(phase==='coming')return who+' is coming in';if(phase==='order')return 'Take the order from '+who;if(phase==='total')return 'Ring it up';if(phase==='change')return 'Count out the change';if(phase!=='make')return '';
+  if(pour)return pour.on?tier()==='sprout'?'Watch it fill up':'Press again when the bar is in the green part':'Pour a little more';if(grill&&!held&&grill.burnt)return 'Take the burnt sandwich off the grill';if(grill&&!held&&isGolden(grill))return grill.side?'Take the sandwich off the grill':'Flip the sandwich';
+  const gone=soldOut(),open=c.items.filter(id=>!served.includes(id)&&!gone.includes(id));if(gone.length&&!open.length)return 'Press Sorry, sold out';if(held){if(held.burnt||!open.includes(held.id))return 'Put it in the bin';return ready(held)?'Bring it to '+who:STEP_WORDS[nextStep(held)];}
+  const id=open.find(id=>!(id==='sandwich'&&grill));if(!id)return grill?'Wait until the sandwich is golden':'';return tier()==='sprout'||easy()?STEP_WORDS[KITCHEN[id].base]+' for '+SAID[id].replace(/^an? /,'the '):'Read what '+who+' wants, then take the right cup, bowl or bread';
  }
  const R={mug:.085,small:.085,big:.1,red:.085,brew:.17,choc:.09,cream:.09,shot:.16,milk:.16,bowl:.11,berry:.11,blue:.11,orange:.11,squeeze:.15,glass:.085,bread:.17,cheese:.13,grill:.24,bin:.28},MID={brew:.22,shot:.2,milk:.2,squeeze:.16,bin:.4,grill:.12};
  const stations=Object.keys(R).map(id=>({id,at:[AT[id][0],AT[id][1]+(MID[id]??.06),AT[id][2]],r:R[id],tall:id==='brew'?.3:id==='bin'?.35:undefined,
@@ -179,7 +188,7 @@ export function createCafeHands({game,hands,guest,looks,picture,root,panel}){
  const person={id:'customer',at:[GUEST,1.5,FRONT],r:.38,tall:.42,plain:true,reach:3.3,stand:[GUEST,-39.9],name:()=>phase==='order'?'Take the order':phase==='total'?'Ring it up':held&&ready(held)?'Serve '+customer().name:'Talk to '+customer().name,label:'Serve',when:()=>!!now&&['order','make','total'].includes(phase)&&!pour,use:talk};
  const pauseTool=[{label:'Take a break',use:()=>pause()}];
  const session={id:'cafe',pause:()=>pause(),undo:()=>till?.undo(),floor:CAFE_FLOOR,start:{at:[GUEST-.1,-39.95],yaw:0,pitch:-.12},
-  targets:()=>phase==='change'?till.targets():[person,...stations],guide,
+  targets:()=>phase==='change'?till.targets():[person,...stations],guide,coach,
   update(dt){
    for(const q of after.slice())if((q.t-=dt)<=0){after.splice(after.indexOf(q),1);q.f();if(!hands.active())return;}
    for(const w of walkers.slice()){const p=w.points[0],a=w.actor.position,dx=p[0]-a.x,dz=p[1]-a.z,d=Math.hypot(dx,dz),k=Math.min(d,dt*2);if(d>.001){a.x+=dx/d*k;a.z+=dz/d*k;w.actor.rotation.y=Math.atan2(dx,dz);}if(d-k<.02)w.points.shift();if(!w.points.length){walkers.splice(walkers.indexOf(w),1);w.done?.();}}
